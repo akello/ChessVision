@@ -23,6 +23,7 @@ import dev.chessvision.app.vision.FrameClassifier
 import dev.chessvision.app.vision.PositionCandidate
 import dev.chessvision.app.vision.VisionPipeline
 import dev.chessvision.app.game.BayesianMoveTracker
+import dev.chessvision.app.game.BeamMoveTracker
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -42,7 +43,7 @@ class CameraSession(
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private val vision = VisionPipeline(classifier)
-    private val tracker = BayesianMoveTracker()
+    private val tracker = BeamMoveTracker()
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null

@@ -10,13 +10,14 @@ import kotlin.math.min
 import kotlin.math.pow
 
 /**
- * Single-history port of ChessCamRecorder v0.4.2 src/vision/bayesianTracker.ts.
+ * Single-history kernel port of ChessCamRecorder v0.4.2 src/vision/bayesianTracker.ts.
  * MIT, Copyright (c) 2026 ChessCam. Chesslib generates legal moves and SAN.
  * A move remains provisional until a legal reply confirms it, as in upstream.
- * Beam-based correction of confirmed moves is not yet ported.
+ * BeamMoveTracker keeps alternative kernels to revisit confirmed moves.
  */
 class BayesianMoveTracker(startFen: String = START_FEN) {
     data class Snapshot(val fen: String, val moves: String, val provisionalSan: String?)
+    data class Observation(val confirmedSan: String?)
     private data class First(val move: Move, val san: String, val uci: String, val group: Int)
     private data class Hypothesis(val first: Int, val parent: Int, val second: Move?, val labels: IntArray)
 
@@ -65,8 +66,49 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
     private var next = DoubleArray(0)
     private var none = 1.0
     private var lastTime: Long? = null
+    var frameLogLikelihood: Double = 0.0
+        private set
 
     init { rebuild() }
+
+    /** Independent posterior for one alternative game history. */
+    fun fork(): BayesianMoveTracker = BayesianMoveTracker(initialFen).also { copy ->
+        copy.board.loadFromFen(board.fen)
+        copy.committed.addAll(committed)
+        copy.provisional = provisional
+        copy.firsts = firsts
+        copy.hypotheses = hypotheses
+        copy.root = root
+        copy.replyCounts = replyCounts
+        copy.groupCount = groupCount
+        copy.belief = belief.copyOf()
+        copy.next = DoubleArray(next.size)
+        copy.none = none
+        copy.lastTime = lastTime
+        copy.frameLogLikelihood = frameLogLikelihood
+    }
+
+    /** Drop all hypotheses through a played SAN and renormalize the rest. */
+    fun exclude(san: String): Double {
+        var dropped = 0.0
+        for (i in hypotheses.indices) if (firsts[hypotheses[i].first].san == san) {
+            dropped += belief[i]
+            belief[i] = 0.0
+        }
+        val kept = 1 - dropped
+        if (kept > 0) {
+            none /= kept
+            for (i in belief.indices) belief[i] /= kept
+        }
+        provisional = null
+        return dropped
+    }
+
+    fun playConfirmed(san: String) {
+        val index = firsts.indexOfFirst { it.san == san }
+        require(index >= 0) { "Illegal tracked move: $san" }
+        commit(index)
+    }
 
     fun snapshot(): Snapshot {
         val moves = if (committed.isEmpty()) "" else MoveList(initialFen).apply { addAll(committed) }
@@ -97,11 +139,19 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
     }
 
     fun update(classes: FloatArray, nowMs: Long): Snapshot {
+        observe(classes, nowMs).confirmedSan?.let(::playConfirmed)
+        return snapshot()
+    }
+
+    /** Update the posterior without changing the board; caller may split on a confirmed move. */
+    fun observe(classes: FloatArray, nowMs: Long): Observation {
         require(classes.size == 64 * 13)
-        if (classes.any { !it.isFinite() }) return snapshot()
+        if (classes.any { !it.isFinite() }) {
+            frameLogLikelihood = 0.0
+            return Observation(null)
+        }
         val interval = lastTime?.let { min(max((nowMs - it).toDouble(), 0.0), MAX_INTERVAL) } ?: REFERENCE_INTERVAL
         lastTime = nowMs
-        if (hypotheses.isEmpty()) return snapshot()
         val steps = interval / REFERENCE_INTERVAL
         val moveChance = if (steps == 1.0) MOVE_CHANCE else 1 - (1 - MOVE_CHANCE).pow(steps)
         val evidenceWeight = EVIDENCE_WEIGHT * steps
@@ -140,6 +190,8 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
         val uprightPrior = ln(1 - FLIP_CHANCE)
         val turnedPrior = ln(FLIP_CHANCE)
         val unchanged = logSumExp(uprightPrior + upright, turnedPrior + turned)
+        frameLogLikelihood = evidenceWeight * unchanged
+        if (hypotheses.isEmpty()) return Observation(null)
         val evidence = DoubleArray(hypotheses.size)
         var top = 0.0
         for (i in hypotheses.indices) {
@@ -161,7 +213,8 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
             next[i] *= exp(evidence[i] - top)
             normalizer += next[i]
         }
-        if (!normalizer.isFinite() || normalizer == 0.0) return snapshot()
+        if (!normalizer.isFinite() || normalizer == 0.0) return Observation(null)
+        frameLogLikelihood += top + ln(normalizer)
         newNone = newNone * exp(-top) / normalizer
         for (i in next.indices) next[i] /= normalizer
         none = newNone
@@ -179,19 +232,19 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
             groupShares[group] += belief[i]
             if (hypotheses[i].parent >= 0) replied[group] += belief[i]
         }
-        val bestReplyGroup = replied.indices.maxByOrNull { replied[it] } ?: return snapshot()
+        val bestReplyGroup = replied.indices.maxByOrNull { replied[it] } ?: return Observation(null)
         if (replied[bestReplyGroup] > THRESHOLD) {
             val chosen = firsts.indices.filter { firsts[it].group == bestReplyGroup }.maxBy { shares[it] }
-            commit(chosen)
-            return snapshot()
+            provisional = null
+            return Observation(firsts[chosen].san)
         }
-        val bestGroup = groupShares.indices.maxByOrNull { groupShares[it] } ?: return snapshot()
+        val bestGroup = groupShares.indices.maxByOrNull { groupShares[it] } ?: return Observation(null)
         if (groupShares[bestGroup] > THRESHOLD) {
             val chosen = firsts.indices.filter { firsts[it].group == bestGroup }.maxBy { shares[it] }
-            if (replyCounts[singleIndex(chosen)] == 0) commit(chosen)
-            else provisional = firsts[chosen].san
+            if (replyCounts[singleIndex(chosen)] == 0) return Observation(firsts[chosen].san)
+            provisional = firsts[chosen].san
         } else provisional = null
-        return snapshot()
+        return Observation(null)
     }
 
     private fun singleIndex(first: Int): Int = hypotheses.indexOfFirst { it.first == first && it.parent < 0 }
