@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
                 state = uiState,
                 onRecord = { session?.startRecording() },
                 onStop = { session?.stopRecording() },
+                onCorrect = { session?.correctMoves(it) },
             )
         }
         if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
@@ -56,6 +57,8 @@ class MainActivity : ComponentActivity() {
                 onInference = { count, ms ->
                     uiState = uiState.copy(inferences = count, inferenceMs = ms)
                 },
+                onPosition = { candidate -> uiState = uiState.copy(position = candidate) },
+                onGame = { game -> uiState = uiState.copy(game = game) },
                 onRecording = { active, file ->
                     uiState = uiState.copy(recording = active, savedFile = file ?: uiState.savedFile)
                 },

@@ -1,0 +1,251 @@
+package dev.chessvision.app.game
+
+import com.github.bhlangonijr.chesslib.Board
+import com.github.bhlangonijr.chesslib.move.Move
+import com.github.bhlangonijr.chesslib.move.MoveList
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.pow
+
+/**
+ * Single-history port of ChessCamRecorder v0.4.2 src/vision/bayesianTracker.ts.
+ * MIT, Copyright (c) 2026 ChessCam. Chesslib generates legal moves and SAN.
+ * A move remains provisional until a legal reply confirms it, as in upstream.
+ * Beam-based correction of confirmed moves is not yet ported.
+ */
+class BayesianMoveTracker(startFen: String = START_FEN) {
+    data class Snapshot(val fen: String, val moves: String, val provisionalSan: String?)
+    private data class First(val move: Move, val san: String, val uci: String, val group: Int)
+    private data class Hypothesis(val first: Int, val parent: Int, val second: Move?, val labels: IntArray)
+
+    companion object {
+        const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+        private const val REFERENCE_INTERVAL = 250.0
+        private const val MAX_INTERVAL = 1000.0
+        private const val MOVE_CHANCE = 0.01
+        private const val TEMPERATURE = 3.0
+        private const val FLOOR = 0.05
+        private const val EVIDENCE_WEIGHT = 2.5
+        private const val THRESHOLD = 0.95
+        private const val FLIP_CHANCE = 0.05
+        private const val CLASSES = ".PNBRQKpnbrqk"
+
+        private fun labels(fen: String): IntArray {
+            val result = IntArray(64)
+            var index = 0
+            for (symbol in fen.substringBefore(' ')) {
+                when {
+                    symbol == '/' -> Unit
+                    symbol in '1'..'8' -> repeat(symbol.digitToInt()) { result[index++] = 0 }
+                    else -> result[index++] = CLASSES.indexOf(symbol).also { require(it >= 0) }
+                }
+            }
+            require(index == 64)
+            return result
+        }
+
+        private fun logSumExp(a: Double, b: Double): Double {
+            val top = max(a, b)
+            return if (top == Double.NEGATIVE_INFINITY) top else top + ln(exp(a - top) + exp(b - top))
+        }
+    }
+
+    private val initialFen = startFen
+    private val board = Board().apply { loadFromFen(startFen) }
+    private val committed = mutableListOf<Move>()
+    private var provisional: String? = null
+    private var firsts = emptyList<First>()
+    private var hypotheses = emptyList<Hypothesis>()
+    private var root = IntArray(64)
+    private var replyCounts = IntArray(0)
+    private var groupCount = 0
+    private var belief = DoubleArray(0)
+    private var next = DoubleArray(0)
+    private var none = 1.0
+    private var lastTime: Long? = null
+
+    init { rebuild() }
+
+    fun snapshot(): Snapshot {
+        val moves = if (committed.isEmpty()) "" else MoveList(initialFen).apply { addAll(committed) }
+            .toSanWithMoveNumbers()
+        return Snapshot(board.fen, moves, provisional)
+    }
+
+    /** User edits become authoritative. Parse and validate before replacing any current state. */
+    fun replaceMoves(sanText: String): Snapshot {
+        val parsed = if (sanText.isBlank()) emptyList() else MoveList(initialFen).apply {
+            loadFromSan(sanText.trim())
+            val entered = sanText.replace(Regex("\\d+\\.(\\.\\.)?"), " ").trim()
+                .split(Regex("\\s+")).filter { it.isNotEmpty() }
+            require(toSanArray().toList() == entered) { "Check the SAN move list" }
+        }.toList()
+        val checked = Board().apply { loadFromFen(initialFen) }
+        for (move in parsed) require(checked.doMove(move)) { "Illegal move: $move" }
+        board.loadFromFen(initialFen)
+        committed.clear()
+        for (move in parsed) {
+            check(board.doMove(move))
+            committed += move
+        }
+        provisional = null
+        lastTime = null
+        rebuild()
+        return snapshot()
+    }
+
+    fun update(classes: FloatArray, nowMs: Long): Snapshot {
+        require(classes.size == 64 * 13)
+        if (classes.any { !it.isFinite() }) return snapshot()
+        val interval = lastTime?.let { min(max((nowMs - it).toDouble(), 0.0), MAX_INTERVAL) } ?: REFERENCE_INTERVAL
+        lastTime = nowMs
+        if (hypotheses.isEmpty()) return snapshot()
+        val steps = interval / REFERENCE_INTERVAL
+        val moveChance = if (steps == 1.0) MOVE_CHANCE else 1 - (1 - MOVE_CHANCE).pow(steps)
+        val evidenceWeight = EVIDENCE_WEIGHT * steps
+        val oldNone = none
+        for (i in hypotheses.indices) {
+            val h = hypotheses[i]
+            next[i] = if (h.parent < 0) {
+                val onward = if (replyCounts[i] > 0) moveChance else 0.0
+                belief[i] * (1 - onward) + oldNone * moveChance / firsts.size
+            } else {
+                belief[i] + belief[h.parent] * moveChance / replyCounts[h.parent]
+            }
+        }
+        var newNone = oldNone * (1 - moveChance)
+
+        val logs = DoubleArray(64 * 13)
+        for (square in 0 until 64) {
+            var total = 0.0
+            for (label in 0 until 13) {
+                val value = max(classes[square * 13 + label].toDouble(), 1e-30).pow(1 / TEMPERATURE)
+                logs[square * 13 + label] = value
+                total += value
+            }
+            for (label in 0 until 13) {
+                logs[square * 13 + label] = ln(
+                    (1 - FLOOR) * logs[square * 13 + label] / total + FLOOR / 13
+                )
+            }
+        }
+        var upright = 0.0
+        var turned = 0.0
+        for (square in 0 until 64) {
+            upright += logs[square * 13 + root[square]]
+            turned += logs[(63 - square) * 13 + root[square]]
+        }
+        val uprightPrior = ln(1 - FLIP_CHANCE)
+        val turnedPrior = ln(FLIP_CHANCE)
+        val unchanged = logSumExp(uprightPrior + upright, turnedPrior + turned)
+        val evidence = DoubleArray(hypotheses.size)
+        var top = 0.0
+        for (i in hypotheses.indices) {
+            val h = hypotheses[i]
+            var sum = 0.0
+            var turnedSum = 0.0
+            for (square in 0 until 64) {
+                val label = h.labels[square]
+                if (label == root[square]) continue
+                sum += logs[square * 13 + label] - logs[square * 13 + root[square]]
+                turnedSum += logs[(63 - square) * 13 + label] - logs[(63 - square) * 13 + root[square]]
+            }
+            val adjusted = logSumExp(uprightPrior + upright + sum, turnedPrior + turned + turnedSum) - unchanged
+            evidence[i] = evidenceWeight * adjusted
+            if (evidence[i] > top) top = evidence[i]
+        }
+        var normalizer = newNone * exp(-top)
+        for (i in hypotheses.indices) {
+            next[i] *= exp(evidence[i] - top)
+            normalizer += next[i]
+        }
+        if (!normalizer.isFinite() || normalizer == 0.0) return snapshot()
+        newNone = newNone * exp(-top) / normalizer
+        for (i in next.indices) next[i] /= normalizer
+        none = newNone
+        val previous = belief
+        belief = next
+        next = previous
+
+        val shares = DoubleArray(firsts.size)
+        val groupShares = DoubleArray(groupCount)
+        val replied = DoubleArray(groupCount)
+        for (i in hypotheses.indices) {
+            val first = hypotheses[i].first
+            val group = firsts[first].group
+            shares[first] += belief[i]
+            groupShares[group] += belief[i]
+            if (hypotheses[i].parent >= 0) replied[group] += belief[i]
+        }
+        val bestReplyGroup = replied.indices.maxByOrNull { replied[it] } ?: return snapshot()
+        if (replied[bestReplyGroup] > THRESHOLD) {
+            val chosen = firsts.indices.filter { firsts[it].group == bestReplyGroup }.maxBy { shares[it] }
+            commit(chosen)
+            return snapshot()
+        }
+        val bestGroup = groupShares.indices.maxByOrNull { groupShares[it] } ?: return snapshot()
+        if (groupShares[bestGroup] > THRESHOLD) {
+            val chosen = firsts.indices.filter { firsts[it].group == bestGroup }.maxBy { shares[it] }
+            if (replyCounts[singleIndex(chosen)] == 0) commit(chosen)
+            else provisional = firsts[chosen].san
+        } else provisional = null
+        return snapshot()
+    }
+
+    private fun singleIndex(first: Int): Int = hypotheses.indexOfFirst { it.first == first && it.parent < 0 }
+
+    private fun commit(firstIndex: Int) {
+        val played = firsts[firstIndex]
+        val oldHypotheses = hypotheses
+        val oldBelief = belief
+        val oldFirsts = firsts
+        check(board.doMove(played.move))
+        committed += played.move
+        provisional = null
+        rebuild()
+        val singles = firsts.indices.associate { firsts[it].uci to singleIndex(it) }
+        var carriedNone = 0.0
+        for (i in oldHypotheses.indices) {
+            val h = oldHypotheses[i]
+            if (oldFirsts[h.first].uci != played.uci) continue
+            if (h.parent < 0) carriedNone += oldBelief[i]
+            else singles[h.second.toString()]?.let { belief[it] += oldBelief[i] }
+        }
+        val total = carriedNone + belief.sum()
+        if (total > 0) {
+            none = carriedNone / total
+            for (i in belief.indices) belief[i] /= total
+        }
+    }
+
+    private fun rebuild() {
+        root = labels(board.fen)
+        val builtFirsts = mutableListOf<First>()
+        val builtHypotheses = mutableListOf<Hypothesis>()
+        val groups = mutableMapOf<String, Int>()
+        for (move in board.legalMoves()) {
+            val uci = move.toString()
+            val group = groups.getOrPut(uci.take(4)) { groups.size }
+            val san = MoveList(board.fen).apply { add(move) }.toSanArray().single()
+            val afterFirst = board.clone().apply { check(doMove(move)) }
+            val firstIndex = builtFirsts.size
+            val parent = builtHypotheses.size
+            builtFirsts += First(move, san, uci, group)
+            builtHypotheses += Hypothesis(firstIndex, -1, null, labels(afterFirst.fen))
+            for (reply in afterFirst.legalMoves()) {
+                val afterReply = afterFirst.clone().apply { check(doMove(reply)) }
+                builtHypotheses += Hypothesis(firstIndex, parent, reply, labels(afterReply.fen))
+            }
+        }
+        firsts = builtFirsts
+        hypotheses = builtHypotheses
+        groupCount = groups.size
+        replyCounts = IntArray(hypotheses.size)
+        for (h in hypotheses) if (h.parent >= 0) replyCounts[h.parent]++
+        belief = DoubleArray(hypotheses.size)
+        next = DoubleArray(hypotheses.size)
+        none = 1.0
+    }
+}

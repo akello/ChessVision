@@ -45,4 +45,6 @@ dependencies {
     implementation("androidx.camera:camera-view:1.7.0")
     implementation("androidx.camera:camera-video:1.7.0")
     implementation("com.google.ai.edge.litert:litert:2.4.0")
+    implementation("com.github.bhlangonijr:chesslib:1.3.7")
+    testImplementation("junit:junit:4.13.2")
 }

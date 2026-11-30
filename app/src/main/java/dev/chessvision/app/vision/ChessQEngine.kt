@@ -2,7 +2,11 @@ package dev.chessvision.app.vision
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RectF
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.Interpreter
 import java.nio.ByteBuffer
@@ -14,13 +18,19 @@ data class ChessQObservation(
     val attention: FloatArray,
     val positions: FloatArray,
     val inferenceMs: Double,
+    val readRect: Roi,
+    val frameWidth: Int,
+    val frameHeight: Int,
 )
 
 interface FrameClassifier : AutoCloseable {
-    fun classify(bitmap: Bitmap, rotationDegrees: Int): ChessQObservation
+    fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi? = null): ChessQObservation
 }
 
-/** Raw ChessQ v2 inference; board localization and move tracking are separate stages. */
+/**
+ * Raw ChessQ v2 inference; crop preprocessing follows ChessCamRecorder v0.4.2 model.ts.
+ * MIT, Copyright (c) 2026 ChessCam.
+ */
 class ChessQEngine(context: Context) : FrameClassifier {
     private val interpreter: Interpreter
     private val outputIndices: Map<Int, Int>
@@ -49,12 +59,31 @@ class ChessQEngine(context: Context) : FrameClassifier {
         require(outputIndices.keys == expected.keys) { "ChessQ must have 13, 2 and 3 channel outputs" }
     }
 
-    override fun classify(bitmap: Bitmap, rotationDegrees: Int): ChessQObservation {
+    override fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi?): ChessQObservation {
         val upright = if (rotationDegrees == 0) bitmap else {
             val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
             Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
         }
-        val scaled = Bitmap.createScaledBitmap(upright, 320, 320, true)
+        val rect = roi ?: Roi(0.0, 0.0, upright.width.toDouble(), upright.height.toDouble())
+        require(rect.width > 0 && rect.height > 0)
+        val scaled = if (roi == null) Bitmap.createScaledBitmap(upright, 320, 320, true) else {
+            Bitmap.createBitmap(320, 320, Bitmap.Config.ARGB_8888).also { output ->
+                val canvas = Canvas(output)
+                canvas.drawColor(Color.BLACK)
+                val sx = 320.0 / roi.width
+                val sy = 320.0 / roi.height
+                canvas.drawBitmap(
+                    upright, null,
+                    RectF(
+                        (-roi.x * sx).toFloat(),
+                        (-roi.y * sy).toFloat(),
+                        ((upright.width - roi.x) * sx).toFloat(),
+                        ((upright.height - roi.y) * sy).toFloat(),
+                    ),
+                    Paint(Paint.FILTER_BITMAP_FLAG),
+                )
+            }
+        }
         try {
             val colors = IntArray(320 * 320)
             scaled.getPixels(colors, 0, 320, 0, 0, 320, 320)
@@ -80,7 +109,7 @@ class ChessQEngine(context: Context) : FrameClassifier {
                 outputs.getValue(width).rewind()
                 outputs.getValue(width).asFloatBuffer().get(values)
             }
-            return ChessQObservation(result(13), result(2), result(3), elapsedMs)
+            return ChessQObservation(result(13), result(2), result(3), elapsedMs, rect, upright.width, upright.height)
         } finally {
             if (scaled !== upright) scaled.recycle()
             if (upright !== bitmap) upright.recycle()

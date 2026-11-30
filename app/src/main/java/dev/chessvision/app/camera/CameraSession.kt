@@ -20,6 +20,9 @@ import androidx.camera.video.VideoRecordEvent
 import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import dev.chessvision.app.vision.FrameClassifier
+import dev.chessvision.app.vision.PositionCandidate
+import dev.chessvision.app.vision.VisionPipeline
+import dev.chessvision.app.game.BayesianMoveTracker
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -31,11 +34,16 @@ class CameraSession(
     private val onStatus: (String) -> Unit,
     private val onReady: () -> Unit,
     private val onInference: (Int, Double) -> Unit,
+    private val onPosition: (PositionCandidate?) -> Unit,
+    private val onGame: (BayesianMoveTracker.Snapshot) -> Unit,
     private val onRecording: (Boolean, String?) -> Unit,
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
+    private val vision = VisionPipeline(classifier)
+    private val tracker = BayesianMoveTracker()
+    private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     private var videoCapture: VideoCapture<Recorder>? = null
@@ -84,15 +92,24 @@ class CameraSession(
             lastAnalyzedAt = now
             val bitmap = image.toBitmap()
             try {
-                val observation = classifier.classify(bitmap, image.imageInfo.rotationDegrees)
-                inferenceCount++
+                val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now)
+                result.probabilities?.let { probabilities ->
+                    val game = tracker.update(probabilities, now)
+                    if (game != lastGame) {
+                        Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
+                        lastGame = game
+                        main.post { if (!closed) onGame(game) }
+                    }
+                }
+                inferenceCount += result.inferenceCount
                 if (inferenceCount == 1 || inferenceCount % 40 == 0) {
-                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${observation.inferenceMs}")
+                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma}")
                 }
                 if (inferenceCount % 4 == 0 || inferenceCount == 1) {
                     val count = inferenceCount
-                    main.post { if (!closed) onInference(count, observation.inferenceMs) }
+                    main.post { if (!closed) onInference(count, result.inferenceMs) }
                 }
+                main.post { if (!closed) onPosition(result.candidate) }
             } finally {
                 bitmap.recycle()
             }
@@ -134,6 +151,25 @@ class CameraSession(
     fun stopRecording() {
         recording?.stop()
         recording = null
+    }
+
+    fun correctMoves(sanText: String) {
+        if (closed) return
+        executor.execute {
+            try {
+                val corrected = tracker.replaceMoves(sanText)
+                lastGame = corrected
+                Log.i(tag, "GAME_CORRECTED moves=${corrected.moves} fen=${corrected.fen}")
+                main.post {
+                    if (!closed) {
+                        onGame(corrected)
+                        onStatus("Ходы исправлены")
+                    }
+                }
+            } catch (error: Exception) {
+                main.post { if (!closed) onStatus("Не удалось исправить ходы: ${error.message}") }
+            }
+        }
     }
 
     override fun close() {

@@ -1,20 +1,36 @@
 package dev.chessvision.app.ui
 
 import androidx.camera.view.PreviewView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import dev.chessvision.app.vision.PositionCandidate
+import dev.chessvision.app.game.BayesianMoveTracker
 
 data class CameraUiState(
     val status: String = "Подготовка камеры…",
@@ -23,6 +39,8 @@ data class CameraUiState(
     val inferences: Int = 0,
     val inferenceMs: Double = 0.0,
     val savedFile: String? = null,
+    val position: PositionCandidate? = null,
+    val game: BayesianMoveTracker.Snapshot = BayesianMoveTracker.Snapshot(BayesianMoveTracker.START_FEN, "", null),
 )
 
 @Composable
@@ -31,24 +49,45 @@ fun ChessVisionScreen(
     state: CameraUiState,
     onRecord: () -> Unit,
     onStop: () -> Unit,
+    onCorrect: (String) -> Unit,
 ) {
+    var editedMoves by remember(state.game.moves) { mutableStateOf(state.game.moves) }
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("ChessVision", style = MaterialTheme.typography.headlineMedium)
                 AndroidView(
                     factory = { previewView },
-                    modifier = Modifier.fillMaxWidth().height(430.dp),
+                    modifier = Modifier.fillMaxWidth().height(280.dp),
                 )
                 Text(state.status)
                 if (state.inferences > 0) {
                     Text("Кадров проанализировано: ${state.inferences} · последний инференс: %.0f мс"
                         .format(state.inferenceMs))
                 }
-                Text("Позиция: пока не определена", style = MaterialTheme.typography.bodyMedium)
+                Text("Партия", style = MaterialTheme.typography.titleMedium)
+                BoardGrid(squaresFromFen(state.game.fen))
+                Text("Распознанные ходы (проверьте): ${state.game.moves.ifEmpty { "—" }}")
+                state.game.provisionalSan?.let { Text("Возможный ход (ещё не записан): $it") }
+                Text("FEN: ${state.game.fen}", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = editedMoves,
+                    onValueChange = { editedMoves = it },
+                    label = { Text("Исправить ходы (SAN)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+                Button(onClick = { onCorrect(editedMoves) }) { Text("Применить исправление") }
+                Text(
+                    if (state.position == null) "Ищем доску…" else "Доска найдена; проверяем ходы",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                state.position?.let {
+                    Text("Прогноз модели: ${it.piecePlacement}", style = MaterialTheme.typography.bodySmall)
+                }
                 Button(
                     onClick = if (state.recording) onStop else onRecord,
                     enabled = state.ready,
@@ -57,6 +96,40 @@ fun ChessVisionScreen(
                 }
                 state.savedFile?.let { Text("Видео сохранено: $it") }
             }
+        }
+    }
+}
+
+@Composable
+private fun BoardGrid(squares: String) {
+    val pieces = mapOf(
+        'K' to "♔", 'Q' to "♕", 'R' to "♖", 'B' to "♗", 'N' to "♘", 'P' to "♙",
+        'k' to "♚", 'q' to "♛", 'r' to "♜", 'b' to "♝", 'n' to "♞", 'p' to "♟",
+    )
+    Column(modifier = Modifier.fillMaxWidth().height(300.dp)) {
+        for (rank in 0 until 8) {
+            Row(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                for (file in 0 until 8) {
+                    val piece = squares[rank * 8 + file]
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .background(if ((rank + file) % 2 == 0) Color(0xFFF0D9B5) else Color(0xFFB58863)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(pieces[piece] ?: "", fontSize = 28.sp, color = Color.Black)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun squaresFromFen(fen: String): String = buildString {
+    for (symbol in fen.substringBefore(' ')) {
+        when {
+            symbol == '/' -> Unit
+            symbol in '1'..'8' -> repeat(symbol.digitToInt()) { append('.') }
+            else -> append(symbol)
         }
     }
 }

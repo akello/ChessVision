@@ -1,0 +1,73 @@
+package dev.chessvision.app.vision
+
+import android.graphics.Bitmap
+
+data class PositionCandidate(val squaresFenOrder: String, val piecePlacement: String)
+data class VisionFrameResult(
+    val candidate: PositionCandidate?,
+    val fit: BoardFit?,
+    val cropActive: Boolean,
+    val inferenceCount: Int,
+    val inferenceMs: Double,
+    val probabilities: FloatArray?,
+)
+
+/**
+ * Follows ChessCamRecorder v0.4.2 recorder.ts: full-frame search, proposal, then crop-only reads.
+ * MIT, Copyright (c) 2026 ChessCam.
+ */
+class VisionPipeline(private val classifier: FrameClassifier) {
+    private val autoCrop = AutoCrop()
+
+    fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long): VisionFrameResult {
+        var observation = classifier.classify(bitmap, rotationDegrees, autoCrop.roi)
+        var inferenceCount = 1
+        var elapsedMs = observation.inferenceMs
+        var fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        val proposed = autoCrop.propose(fit, observation.frameWidth, observation.frameHeight)
+        if (proposed != null) {
+            observation = classifier.classify(bitmap, rotationDegrees, proposed)
+            inferenceCount++
+            elapsedMs += observation.inferenceMs
+            fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        }
+        if (observation.classes.any { !it.isFinite() }) {
+            return VisionFrameResult(null, fit, autoCrop.roi != null, inferenceCount, elapsedMs, null)
+        }
+        val useRead = autoCrop.update(fit, observation.frameWidth, observation.frameHeight, nowMs)
+        val candidate = if (useRead) decodeCandidate(observation.classes) else null
+        return VisionFrameResult(candidate, fit, autoCrop.roi != null, inferenceCount, elapsedMs,
+            if (useRead) observation.classes else null)
+    }
+
+    companion object {
+        private val symbols = charArrayOf('.', 'P', 'N', 'B', 'R', 'Q', 'K', 'p', 'n', 'b', 'r', 'q', 'k')
+
+        /** Model classes are already in FEN order a8…h1. Side to move and legal history are unknown. */
+        fun decodeCandidate(classes: FloatArray): PositionCandidate {
+            require(classes.size == 64 * 13)
+            val squares = CharArray(64) { square ->
+                val start = square * 13
+                var best = 0
+                for (label in 1 until 13) if (classes[start + label] > classes[start + best]) best = label
+                symbols[best]
+            }
+            val placement = buildString {
+                for (rank in 0 until 8) {
+                    if (rank > 0) append('/')
+                    var empty = 0
+                    for (file in 0 until 8) {
+                        val piece = squares[rank * 8 + file]
+                        if (piece == '.') empty++ else {
+                            if (empty > 0) append(empty)
+                            empty = 0
+                            append(piece)
+                        }
+                    }
+                    if (empty > 0) append(empty)
+                }
+            }
+            return PositionCandidate(String(squares), placement)
+        }
+    }
+}
