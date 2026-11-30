@@ -7,8 +7,11 @@ try {
   await loadLiteRt('/node_modules/@litertjs/core/wasm/', {threads:false});
   const model = await loadAndCompile('/probe-assets/model.tflite', {accelerator:'wasm',cpuOptions:{numThreads:1}});
   const result = {};
-  for (const fixture of ['blank','board']) {
-    const pixels = new Uint8Array(320*320*4);
+  const real = new URLSearchParams(location.search).has('real');
+  for (const fixture of (real ? ['real'] : ['blank','board'])) {
+    const pixels = real ? new Uint8Array(await (await fetch('/probe-assets/input.rgba')).arrayBuffer()) : new Uint8Array(320*320*4);
+    if (pixels.length !== 409600) throw new Error('Expected 409600 RGBA bytes');
+    if (real) result.input_sha256 = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', pixels)), x => x.toString(16).padStart(2,'0')).join('');
     if (fixture === 'board') for (let y=0;y<320;y++) for (let x=0;x<320;x++) {
       const shade = ((Math.floor(x/40)+Math.floor(y/40))&1)===0 ? 220 : 80;
       const i=(y*320+x)*4;
