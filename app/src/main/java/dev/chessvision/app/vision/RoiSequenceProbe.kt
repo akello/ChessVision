@@ -8,11 +8,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Explicit debug-only paired experiment; uses the same bitmap for both reads, no images saved. */
-class RoiSequenceProbe(private val classifier: FrameClassifier, private val output: File) {
+class RoiSequenceProbe(private val classifier: FrameClassifier, private val output: File,
+    private val fullFrame: Boolean = false, initialMoves: String = "") {
     private var count = 0
     private var start = 0L
     private val baselineTracker = BeamMoveTracker()
     private val wideTracker = BeamMoveTracker()
+    init {
+        baselineTracker.replaceMoves(initialMoves)
+        wideTracker.replaceMoves(initialMoves)
+    }
 
     fun observe(bitmap: Bitmap, rotation: Int, now: Long, result: VisionFrameResult) {
         if (count >= 80 || !result.cropActive) return
@@ -21,7 +26,7 @@ class RoiSequenceProbe(private val classifier: FrameClassifier, private val outp
         // Skip full-frame search; compare only actual ROI reads.
         if (roi == Roi(0.0, 0.0, baseline.frameWidth.toDouble(), baseline.frameHeight.toDouble())) return
         val wideRoi = Roi(roi.x - roi.width * .2, roi.y - roi.height * .2, roi.width * 1.4, roi.height * 1.4)
-        val wide = classifier.classify(bitmap, rotation, wideRoi)
+        val wide = classifier.classify(bitmap, rotation, if (fullFrame) null else wideRoi)
         val wideFit = BoardGeometry.fitBoard(wide.positions, wide.readRect)
         val wideAccepted = BoardGeometry.goodFit(wideFit) && wide.classes.all { it.isFinite() }
         if (count == 0) { start = now; output.writeText("") }

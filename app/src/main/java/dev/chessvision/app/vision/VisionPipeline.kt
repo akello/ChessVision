@@ -14,17 +14,31 @@ data class VisionFrameResult(
 )
 
 /**
- * Follows ChessCamRecorder v0.4.2 recorder.ts: full-frame search, proposal, then crop-only reads.
+ * Uses ChessCamRecorder v0.4.2 geometry and crop search.
+ * Android policy: prefer a good full-frame reading; use wide ROI when localization fails.
  * MIT, Copyright (c) 2026 ChessCam.
  */
-class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double = 1.4) {
+class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double = 1.4,
+    private val preferFullFrame: Boolean = true) {
     private val autoCrop = AutoCrop(roiScale)
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long): VisionFrameResult {
-        var observation = classifier.classify(bitmap, rotationDegrees, autoCrop.readRoi)
+        var observation = classifier.classify(bitmap, rotationDegrees, if (preferFullFrame) null else autoCrop.readRoi)
         var inferenceCount = 1
         var elapsedMs = observation.inferenceMs
         var fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        if (preferFullFrame && BoardGeometry.goodFit(fit) && observation.classes.all { it.isFinite() }) {
+            autoCrop.update(fit, observation.frameWidth, observation.frameHeight, nowMs)
+            return VisionFrameResult(decodeCandidate(observation.classes), fit, autoCrop.roi != null,
+                inferenceCount, elapsedMs, observation.classes, observation)
+        }
+        // Keep the tested wide crop as fallback when full-frame localization is uncertain.
+        if (preferFullFrame && autoCrop.readRoi != null) {
+            observation = classifier.classify(bitmap, rotationDegrees, autoCrop.readRoi)
+            inferenceCount++
+            elapsedMs += observation.inferenceMs
+            fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        }
         val proposed = autoCrop.propose(fit, observation.frameWidth, observation.frameHeight)
         if (proposed != null) {
             observation = classifier.classify(bitmap, rotationDegrees, proposed)

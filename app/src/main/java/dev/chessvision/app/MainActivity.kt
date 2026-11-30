@@ -54,8 +54,10 @@ class MainActivity : ComponentActivity() {
                 activity = this,
                 previewView = previewView,
                 classifier = engine,
-                roiComparisonOutput = if (debug && intent.getBooleanExtra("compareRoi", false))
+                roiComparisonOutput = if (debug && (intent.getBooleanExtra("compareRoi", false) || intent.getBooleanExtra("compareFullFrame", false)))
                     java.io.File(filesDir, "roi-sequence.jsonl") else null,
+                compareFullFrame = debug && intent.getBooleanExtra("compareFullFrame", false),
+                initialMoves = if (debug) intent.getStringExtra("initialMoves") ?: "" else "",
                 diagnosticOutput = if (
                     applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
                     intent.getBooleanExtra("captureProbabilities", false)

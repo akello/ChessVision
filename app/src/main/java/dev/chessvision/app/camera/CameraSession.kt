@@ -40,14 +40,18 @@ class CameraSession(
     private val onRecording: (Boolean, String?) -> Unit,
     private val diagnosticOutput: File? = null,
     private val roiComparisonOutput: File? = null,
+    private val compareFullFrame: Boolean = false,
+    initialMoves: String = "",
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     // Paired diagnostics retain the original baseline; normal recognition uses the validated wider read.
-    private val vision = VisionPipeline(classifier, roiScale = if (roiComparisonOutput != null) 1.0 else 1.4)
-    private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it) }
-    private val tracker = BeamMoveTracker()
+    private val vision = VisionPipeline(classifier,
+        roiScale = if (roiComparisonOutput != null && !compareFullFrame) 1.0 else 1.4,
+        preferFullFrame = roiComparisonOutput == null)
+    private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it, compareFullFrame, initialMoves) }
+    private val tracker = BeamMoveTracker().apply { replaceMoves(initialMoves) }
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null

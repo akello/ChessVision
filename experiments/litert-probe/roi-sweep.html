@@ -8,7 +8,7 @@ try {
  const source = await createImageBitmap(await (await fetch('/probe-assets/upright.png')).blob());
  const meta = await (await fetch('/probe-assets/metadata.json')).json();
  const original = new Uint8Array(await (await fetch('/probe-assets/input.rgba')).arrayBuffer());
- const truth = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR'.replace(/\d/g,n=>'.'.repeat(+n)).replaceAll('/','');
+ const truth = (meta.truthFen ?? 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR').split(' ')[0].replace(/\d/g,n=>'.'.repeat(+n)).replaceAll('/','');
  const symbols='.PNBRQKpnbrqk';
  const [x,y,w,h]=meta.roi;
  const variants=[{name:'exact-android-input',rect:meta.roi,exact:true},
@@ -47,7 +47,7 @@ try {
    else errors.push(`${String.fromCharCode(97+i%8)}${8-Math.floor(i/8)}:${truth[i]}>${symbols[best]}`);
   }
   const fit=fitBoard(positions,{x:rx,y:ry,width:rw,height:rh});
-  const row={...variant,correct,occupiedCorrect,logLikelihood,errors,
+  const row={...variant,classes:Array.from(probs),correct,occupiedCorrect,logLikelihood,errors,
    e4:probs[36*13+1],e5:probs[28*13+7],f3Knight:probs[45*13+2],
    goodFit:goodFit(fit),inliers:fit?.inliers,sigma:fit?.sigma};rows.push(row);
   if(!variant.exact&&(!best||correct>best.correct||(correct===best.correct&&logLikelihood>best.logLikelihood)))

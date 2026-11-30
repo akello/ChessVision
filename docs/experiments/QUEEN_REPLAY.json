@@ -1,0 +1,83 @@
+[
+  {
+    "mode": "baseline",
+    "frames": 80,
+    "histories": {
+      "1. e4 e5 2. d4 exd4": 6,
+      "1. e4 e5 2. d4 exd4 3. Qe2": 12,
+      "1. e4 e5 2. d4 exd4 3. Qxd4": 62
+    },
+    "events": [
+      [
+        0,
+        "1. e4 e5 2. d4 exd4"
+      ],
+      [
+        1053,
+        "1. e4 e5 2. d4 exd4 3. Qe2"
+      ],
+      [
+        4429,
+        "1. e4 e5 2. d4 exd4"
+      ],
+      [
+        5262,
+        "1. e4 e5 2. d4 exd4 3. Qxd4"
+      ]
+    ]
+  },
+  {
+    "mode": "wide",
+    "frames": 80,
+    "histories": {
+      "1. e4 e5 2. d4 exd4": 2,
+      "1. e4 e5 2. d4 exd4 3. Qxd4": 78
+    },
+    "events": [
+      [
+        0,
+        "1. e4 e5 2. d4 exd4"
+      ],
+      [
+        773,
+        "1. e4 e5 2. d4 exd4 3. Qxd4"
+      ]
+    ]
+  },
+  {
+    "mode": "average",
+    "frames": 80,
+    "histories": {
+      "1. e4 e5 2. d4 exd4": 4,
+      "1. e4 e5 2. d4 exd4 3. Qxd4": 76
+    },
+    "events": [
+      [
+        0,
+        "1. e4 e5 2. d4 exd4"
+      ],
+      [
+        1385,
+        "1. e4 e5 2. d4 exd4 3. Qxd4"
+      ]
+    ]
+  },
+  {
+    "mode": "fallback",
+    "frames": 80,
+    "histories": {
+      "1. e4 e5 2. d4 exd4": 2,
+      "1. e4 e5 2. d4 exd4 3. Qxd4": 78
+    },
+    "events": [
+      [
+        0,
+        "1. e4 e5 2. d4 exd4"
+      ],
+      [
+        773,
+        "1. e4 e5 2. d4 exd4 3. Qxd4"
+      ]
+    ]
+  }
+]
