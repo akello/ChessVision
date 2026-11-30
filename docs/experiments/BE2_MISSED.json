@@ -1,0 +1,31 @@
+{
+  "date": "2026-11-30",
+  "appCommit": "0fc4984",
+  "frames": 80,
+  "seedSan": "e4 e5 d4 exd4 Qxd4 Nc6 Qd1 Nf6 Nc3 Bb4 Nf3 O-O",
+  "userConfirmedNextMove": "Be2",
+  "rawProvisionalCounts": {
+    "null": 80
+  },
+  "filteredProvisionalCounts": {
+    "null": 80
+  },
+  "meanProbabilities": {
+    "f1": {
+      "empty": 0.0692546685,
+      "whiteBishop": 0.856029146625
+    },
+    "e2": {
+      "empty": 0.90654893225,
+      "whiteBishop": 0.03686268407875
+    },
+    "h2": {
+      "empty": 0.115763473275,
+      "whiteBishop": 0.00010459636285
+    },
+    "h4": {
+      "empty": 0.898240653375,
+      "whiteBishop": 0.02243771976
+    }
+  }
+}

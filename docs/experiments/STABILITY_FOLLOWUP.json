@@ -1,0 +1,171 @@
+{
+  "expected": [
+    "e4",
+    "e5",
+    "d4",
+    "exd4",
+    "Qxd4",
+    "Nc6",
+    "Qd1",
+    "Nf6",
+    "Nc3",
+    "Bb4",
+    "Nf3",
+    "O-O",
+    "Be2",
+    "d6"
+  ],
+  "events": [
+    {
+      "time": "11-30 22:02:16.235",
+      "confirmed": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "Qxd4",
+        "Nc6",
+        "Qd1",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "O-O"
+      ],
+      "provisional": "h4",
+      "fen": "r1bq1rk1/pppp1ppp/2n2n2/8/1b2P3/2N2N2/PPP2PPP/R1BQKB1R w KQ - 7 7",
+      "expectedPrefix": false
+    },
+    {
+      "time": "11-30 22:02:18.256",
+      "confirmed": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "Qxd4",
+        "Nc6",
+        "Qd1",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "O-O"
+      ],
+      "provisional": null,
+      "fen": "r1bq1rk1/pppp1ppp/2n2n2/8/1b2P3/2N2N2/PPP2PPP/R1BQKB1R w KQ - 7 7",
+      "expectedPrefix": true
+    },
+    {
+      "time": "11-30 22:08:05.839",
+      "confirmed": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "Qxd4",
+        "Nc6",
+        "Qd1",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "O-O",
+        "g3"
+      ],
+      "provisional": null,
+      "fen": "r1bq1rk1/pppp1ppp/2n2n2/8/1b2P3/2N2NP1/PPP2P1P/R1BQKB1R b KQ - 0 7",
+      "expectedPrefix": false
+    },
+    {
+      "time": "11-30 22:08:06.663",
+      "confirmed": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "Qxd4",
+        "Nc6",
+        "Qd1",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "O-O",
+        "g3"
+      ],
+      "provisional": "d6",
+      "fen": "r1bq1rk1/pppp1ppp/2n2n2/8/1b2P3/2N2NP1/PPP2P1P/R1BQKB1R b KQ - 0 7",
+      "expectedPrefix": false
+    },
+    {
+      "time": "11-30 22:08:14.813",
+      "confirmed": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "Qxd4",
+        "Nc6",
+        "Qd1",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "O-O",
+        "Nh4",
+        "d6"
+      ],
+      "provisional": null,
+      "fen": "r1bq1rk1/ppp2ppp/2np1n2/8/1b2P2N/2N5/PPP2PPP/R1BQKB1R w KQ - 0 8",
+      "expectedPrefix": false
+    },
+    {
+      "time": "11-30 22:08:15.367",
+      "confirmed": [
+        "e4",
+        "e5",
+        "d4",
+        "exd4",
+        "Qxd4",
+        "Nc6",
+        "Qd1",
+        "Nf6",
+        "Nc3",
+        "Bb4",
+        "Nf3",
+        "O-O",
+        "Nh4",
+        "d6"
+      ],
+      "provisional": "Nf3",
+      "fen": "r1bq1rk1/ppp2ppp/2np1n2/8/1b2P2N/2N5/PPP2PPP/R1BQKB1R w KQ - 0 8",
+      "expectedPrefix": false
+    }
+  ],
+  "unexpectedEvents": 5,
+  "lastConfirmed": [
+    "e4",
+    "e5",
+    "d4",
+    "exd4",
+    "Qxd4",
+    "Nc6",
+    "Qd1",
+    "Nf6",
+    "Nc3",
+    "Bb4",
+    "Nf3",
+    "O-O",
+    "Nh4",
+    "d6"
+  ],
+  "lastProvisional": "Nf3",
+  "postRecovery": {
+    "confirmedSan": "e4 e5 d4 exd4 Qxd4 Nc6 Qd1 Nf6 Nc3 Bb4 Nf3 O-O Be2 d6",
+    "provisional": "Bf1",
+    "evidence": "UI dump after explicit history recovery",
+    "automaticRecovery": false,
+    "appStoppedAtEnd": true
+  }
+}
