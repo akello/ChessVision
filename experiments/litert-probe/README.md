@@ -19,3 +19,5 @@
 `ProbeActivity` теперь использует один CPU-поток. Для сравнения реального входа записать ровно 409600 байт в приватный `files/input.rgba` через `adb exec-in run-as dev.chessvision.probe sh -c 'cat > files/input.rgba' < input.rgba`. Запустить Activity с `--ez real_input true` после force-stop; получить `real-{13,2,3}.bin` через `run-as`. Проба печатает SHA-256 входа.
 
 Для браузера положить тот же `input.rgba` в `probe-assets` рядом с моделью и открыть `probe.html?real`. Страница читает бинарный файл напрямую, проверяет размер и вычисляет SHA-256. Сохранить dump-dom в `web-output.html`; в каталоге Android-выходов сохранить исходный `input.rgba`. Запустить обычный `compare_outputs.py`: он автоматически выбирает реальный сценарий и проверяет SHA входа, все значения трёх тензоров и argmax 64 клеток. Никаких внешних загрузок эта страница не делает. Результат на физической доске: [INPUT_IMAGE_CHECK.md](../../docs/INPUT_IMAGE_CHECK.md).
+
+Эксперимент масштаба и границ ROI: `roi-sweep.html` и `run-browser-probe.mjs`. Методика, локальная подготовка файлов и 82 результата: [ROI_SENSITIVITY.md](../../docs/ROI_SENSITIVITY.md).
