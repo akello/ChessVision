@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity() {
                 activity = this,
                 previewView = previewView,
                 classifier = engine,
+                diagnosticOutput = if (
+                    applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
+                    intent.getBooleanExtra("captureProbabilities", false)
+                ) java.io.File(filesDir, "tracker-probabilities.tsv") else null,
                 onStatus = { uiState = uiState.copy(status = it) },
                 onReady = { uiState = uiState.copy(ready = true) },
                 onInference = { count, ms ->

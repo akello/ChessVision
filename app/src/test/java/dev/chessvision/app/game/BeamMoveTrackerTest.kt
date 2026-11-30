@@ -12,13 +12,13 @@ class BeamMoveTrackerTest {
     private val symbols = ".PNBRQKpnbrqk"
 
     private fun oneHot(fen: String): FloatArray {
-        val result = FloatArray(64 * 13)
+        val result = FloatArray(64 * 13) { (1f - 0.999f) / 12 }
         var square = 0
         for (piece in fen.substringBefore(' ')) {
             when {
                 piece == '/' -> Unit
-                piece in '1'..'8' -> repeat(piece.digitToInt()) { result[(square++) * 13] = 1f }
-                else -> result[(square++) * 13 + symbols.indexOf(piece)] = 1f
+                piece in '1'..'8' -> repeat(piece.digitToInt()) { result[(square++) * 13] = 0.999f }
+                else -> result[(square++) * 13 + symbols.indexOf(piece)] = 0.999f
             }
         }
         return result

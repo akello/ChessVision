@@ -9,13 +9,13 @@ import org.junit.Test
 class BayesianMoveTrackerTest {
     private val symbols = ".PNBRQKpnbrqk"
     private fun oneHot(fen: String): FloatArray {
-        val classes = FloatArray(64 * 13)
+        val classes = FloatArray(64 * 13) { (1f - 0.999f) / 12 }
         var square = 0
         for (piece in fen.substringBefore(' ')) {
             when {
                 piece == '/' -> Unit
-                piece in '1'..'8' -> repeat(piece.digitToInt()) { classes[(square++) * 13] = 1f }
-                else -> classes[(square++) * 13 + symbols.indexOf(piece)] = 1f
+                piece in '1'..'8' -> repeat(piece.digitToInt()) { classes[(square++) * 13] = 0.999f }
+                else -> classes[(square++) * 13 + symbols.indexOf(piece)] = 0.999f
             }
         }
         assertEquals(64, square)

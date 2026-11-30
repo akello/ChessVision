@@ -38,6 +38,7 @@ class CameraSession(
     private val onPosition: (PositionCandidate?) -> Unit,
     private val onGame: (BayesianMoveTracker.Snapshot) -> Unit,
     private val onRecording: (Boolean, String?) -> Unit,
+    private val diagnosticOutput: File? = null,
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
@@ -52,6 +53,7 @@ class CameraSession(
     private var closed = false
     private var lastAnalyzedAt = 0L
     private var inferenceCount = 0
+    private var diagnosticFrames = 0
 
     fun start() {
         val future = ProcessCameraProvider.getInstance(activity)
@@ -95,6 +97,13 @@ class CameraSession(
             try {
                 val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now)
                 result.probabilities?.let { probabilities ->
+                    // Explicit debug-only capture: at most 80 probability frames, no camera images.
+                    if (diagnosticOutput != null && diagnosticFrames < 80) {
+                        if (diagnosticFrames == 0) diagnosticOutput.writeText("")
+                        diagnosticOutput.appendText("$now\t${probabilities.joinToString(",")}\n")
+                        diagnosticFrames++
+                        if (diagnosticFrames == 80) Log.i(tag, "DIAGNOSTIC_COMPLETE frames=80")
+                    }
                     val game = tracker.update(probabilities, now)
                     if (game != lastGame) {
                         Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
