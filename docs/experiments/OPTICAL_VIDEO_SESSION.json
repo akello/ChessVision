@@ -1,0 +1,169 @@
+{
+  "date": "2026-11-30",
+  "apkCommit": "0346ae3",
+  "apkSHA256": "976fdf1b209cc1e407c41941dc7a41c6b5d482f4b5c78c569b31b0fc017ffccd",
+  "videoStart": "11-30 23:09:35.728",
+  "videoFinalize": "11-30 23:12:45.612",
+  "eventIntervalSeconds": 189.884,
+  "finalizeLog": "11-30 23:12:45.612 22483 22483 I ChessVision: VIDEO_FINALIZED error=0 bytes=34904719",
+  "fileBytes": 34904719,
+  "videoSHA256": "30f8f4f4e08a15af243845151144d2a9224103eef3060fdf2ed61bd62c36a8c6",
+  "phonePath": "files/recordings/chessvision-1796069375704.mp4",
+  "sampledInferences": [
+    {
+      "time": "11-30 23:08:53.401",
+      "count": 600,
+      "ms": 492.664427,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.7818772781937664
+    },
+    {
+      "time": "11-30 23:09:14.138",
+      "count": 640,
+      "ms": 494.488802,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8439269211498699
+    },
+    {
+      "time": "11-30 23:09:34.643",
+      "count": 680,
+      "ms": 499.052396,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8828506913434581
+    },
+    {
+      "time": "11-30 23:09:55.578",
+      "count": 720,
+      "ms": 499.681771,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.819348144642019
+    },
+    {
+      "time": "11-30 23:10:15.987",
+      "count": 760,
+      "ms": 500.640104,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8299630956494589
+    },
+    {
+      "time": "11-30 23:10:34.672",
+      "count": 800,
+      "ms": 498.458645,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.725842016604513
+    },
+    {
+      "time": "11-30 23:10:53.095",
+      "count": 840,
+      "ms": 305.90072999999995,
+      "geometry": "lost",
+      "localizerSigma": 1.8246859796030819
+    },
+    {
+      "time": "11-30 23:11:10.495",
+      "count": 880,
+      "ms": 503.426042,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.7477957068892639
+    },
+    {
+      "time": "11-30 23:11:32.399",
+      "count": 920,
+      "ms": 501.412447,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8788383574576234
+    },
+    {
+      "time": "11-30 23:11:53.000",
+      "count": 960,
+      "ms": 513.284531,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8960275834260271
+    },
+    {
+      "time": "11-30 23:12:13.893",
+      "count": 1000,
+      "ms": 505.677239,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8182517419061767
+    },
+    {
+      "time": "11-30 23:12:34.455",
+      "count": 1040,
+      "ms": 503.370572,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8822269077276473
+    },
+    {
+      "time": "11-30 23:12:55.080",
+      "count": 1080,
+      "ms": 501.137709,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8631172271048523
+    },
+    {
+      "time": "11-30 23:13:15.548",
+      "count": 1120,
+      "ms": 502.862187,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.9381441052082701
+    },
+    {
+      "time": "11-30 23:13:35.919",
+      "count": 1160,
+      "ms": 501.641771,
+      "geometry": "optical-flow",
+      "localizerSigma": 0.8250298470373372
+    }
+  ],
+  "medianMsBefore": 494.488802,
+  "medianMsDuring": 501.412447,
+  "medianMsDuringOpticalFlow": 502.3915095,
+  "samplesBefore": 3,
+  "samplesDuring": 9,
+  "samplesAfter": 3,
+  "analysisErrors": 0,
+  "cameraErrors": 0,
+  "batteryReadings": [
+    {
+      "approxTime": "23:10 MSK",
+      "temperatureC": 41.0,
+      "level": 100,
+      "externalPower": true
+    },
+    {
+      "approxTime": "23:12 MSK",
+      "temperatureC": 41.0,
+      "level": 100,
+      "externalPower": true
+    }
+  ],
+  "limitations": "Inference messages are sampled; count includes retry crops, not unique accepted frames. Only three new half-moves were requested. No manual history correction or app restart. No inference probabilities were captured. Battery discharge without external power was not measured.",
+  "re8VisibleDuringVideoSeconds": 72.7,
+  "decode": {
+    "audioTracks": 0,
+    "codec": "avc1",
+    "completed": true,
+    "decodedFrames": 5690,
+    "durationSeconds": 189.6668,
+    "encodedHeight": 1280,
+    "encodedWidth": 720,
+    "firstPTS": 0,
+    "lastPTS": 189.63351111111112,
+    "maxFrameGapSeconds": 0.035422222222223354,
+    "nominalFPS": 29.999971389770508,
+    "nonIncreasingPTS": 0,
+    "preferredTransform": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+    ],
+    "readerError": "",
+    "videoTracks": 1
+  },
+  "previewInspection": "First and last decoded frames inspected: full physical board visible, not blank; final frame shows changes corresponding to the requested sequence. Other frames were decoded but not individually visually inspected.",
+  "decoderEnvironment": "AVFoundation initially returned -11821/-12911 inside the sandbox. Running the identical local verifier with access to macOS decoding services completed successfully."
+}
