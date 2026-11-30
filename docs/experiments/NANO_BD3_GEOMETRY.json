@@ -1,0 +1,212 @@
+{
+  "date": "2026-11-30",
+  "model": "Nano V6 INT8",
+  "apkCommit": "15ce41a",
+  "cameraReady": "11-30 22:43:48.162",
+  "lastLoggedInference": "11-30 22:47:00.483",
+  "acceptedFrames": 4,
+  "acceptedSpanMs": 1619,
+  "meanEmptyE2": 0.999999415,
+  "meanWhiteBishopD3": 0.9999009175,
+  "geometryMaxSigma": 0.6,
+  "sampledGeometry": [
+    {
+      "time": "11-30 22:43:56.835",
+      "count": 40,
+      "inliers": 64,
+      "sigma": 0.7063076313517412
+    },
+    {
+      "time": "11-30 22:44:02.710",
+      "count": 80,
+      "inliers": 64,
+      "sigma": 0.8013920827019846
+    },
+    {
+      "time": "11-30 22:44:08.588",
+      "count": 120,
+      "inliers": 64,
+      "sigma": 0.7883933033439666
+    },
+    {
+      "time": "11-30 22:44:14.479",
+      "count": 160,
+      "inliers": 64,
+      "sigma": 0.8448225018965926
+    },
+    {
+      "time": "11-30 22:44:20.429",
+      "count": 200,
+      "inliers": 64,
+      "sigma": 0.8062170690748899
+    },
+    {
+      "time": "11-30 22:44:26.369",
+      "count": 240,
+      "inliers": 64,
+      "sigma": 0.743436534547276
+    },
+    {
+      "time": "11-30 22:44:32.296",
+      "count": 280,
+      "inliers": 64,
+      "sigma": 0.8138342229295713
+    },
+    {
+      "time": "11-30 22:44:38.269",
+      "count": 320,
+      "inliers": 64,
+      "sigma": 0.8339235071914712
+    },
+    {
+      "time": "11-30 22:44:44.139",
+      "count": 360,
+      "inliers": 64,
+      "sigma": 0.7907326251146529
+    },
+    {
+      "time": "11-30 22:44:50.017",
+      "count": 400,
+      "inliers": 64,
+      "sigma": 0.7791627043318403
+    },
+    {
+      "time": "11-30 22:44:55.903",
+      "count": 440,
+      "inliers": 64,
+      "sigma": 0.7950317629973972
+    },
+    {
+      "time": "11-30 22:45:01.783",
+      "count": 480,
+      "inliers": 64,
+      "sigma": 0.7828247767254048
+    },
+    {
+      "time": "11-30 22:45:07.714",
+      "count": 520,
+      "inliers": 64,
+      "sigma": 0.8016006508601448
+    },
+    {
+      "time": "11-30 22:45:13.625",
+      "count": 560,
+      "inliers": 64,
+      "sigma": 0.8064035085305804
+    },
+    {
+      "time": "11-30 22:45:19.595",
+      "count": 600,
+      "inliers": 64,
+      "sigma": 0.7732456025505087
+    },
+    {
+      "time": "11-30 22:45:25.533",
+      "count": 640,
+      "inliers": 64,
+      "sigma": 0.7898762391748348
+    },
+    {
+      "time": "11-30 22:45:31.432",
+      "count": 680,
+      "inliers": 64,
+      "sigma": 0.807062878757145
+    },
+    {
+      "time": "11-30 22:45:37.425",
+      "count": 720,
+      "inliers": 64,
+      "sigma": 0.8105698170812263
+    },
+    {
+      "time": "11-30 22:45:43.318",
+      "count": 760,
+      "inliers": 64,
+      "sigma": 0.808540552607264
+    },
+    {
+      "time": "11-30 22:45:49.217",
+      "count": 800,
+      "inliers": 64,
+      "sigma": 0.8008339823466354
+    },
+    {
+      "time": "11-30 22:45:55.244",
+      "count": 840,
+      "inliers": 64,
+      "sigma": 0.7889117607647843
+    },
+    {
+      "time": "11-30 22:46:01.230",
+      "count": 880,
+      "inliers": 64,
+      "sigma": 0.784803389682327
+    },
+    {
+      "time": "11-30 22:46:07.144",
+      "count": 920,
+      "inliers": 64,
+      "sigma": 0.8154107324791278
+    },
+    {
+      "time": "11-30 22:46:13.091",
+      "count": 960,
+      "inliers": 64,
+      "sigma": 0.786429523582901
+    },
+    {
+      "time": "11-30 22:46:18.925",
+      "count": 1000,
+      "inliers": 64,
+      "sigma": 0.8126320881921177
+    },
+    {
+      "time": "11-30 22:46:24.896",
+      "count": 1040,
+      "inliers": 64,
+      "sigma": 0.7481531621386441
+    },
+    {
+      "time": "11-30 22:46:30.866",
+      "count": 1080,
+      "inliers": 64,
+      "sigma": 0.8115029945041052
+    },
+    {
+      "time": "11-30 22:46:36.752",
+      "count": 1120,
+      "inliers": 64,
+      "sigma": 0.7998027641718137
+    },
+    {
+      "time": "11-30 22:46:42.609",
+      "count": 1160,
+      "inliers": 64,
+      "sigma": 0.8156379322235096
+    },
+    {
+      "time": "11-30 22:46:48.537",
+      "count": 1200,
+      "inliers": 64,
+      "sigma": 0.770925458993333
+    },
+    {
+      "time": "11-30 22:46:54.494",
+      "count": 1240,
+      "inliers": 64,
+      "sigma": 0.7745371496894821
+    },
+    {
+      "time": "11-30 22:47:00.483",
+      "count": 1280,
+      "inliers": 64,
+      "sigma": 0.782576967654368
+    }
+  ],
+  "gameEvents": [
+    "11-30 22:43:54.239 19098 19307 I ChessVision: GAME moves=1. e4 e5 2. d4 exd4 3. Qxd4 Nc6 4. Qd1 Nf6 5. Nc3 Bb4 6. Nf3 O-O 7. Be2 d6 8. O-O Bxc3 9. bxc3 Nxe4  provisional=Bd3 fen=r1bq1rk1/ppp2ppp/2np4/8/4n3/2P2N2/P1P1BPPP/R1BQ1RK1 w - - 0 10",
+    "11-30 22:43:55.634 19098 19307 I ChessVision: GAME moves=1. e4 e5 2. d4 exd4 3. Qxd4 Nc6 4. Qd1 Nf6 5. Nc3 Bb4 6. Nf3 O-O 7. Be2 d6 8. O-O Bxc3 9. bxc3 Nxe4  provisional=null fen=r1bq1rk1/ppp2ppp/2np4/8/4n3/2P2N2/P1P1BPPP/R1BQ1RK1 w - - 0 10"
+  ],
+  "probabilitiesSHA256": "9afeaedfce5882453c3eabe62f8c183bf67820bd632eb00391c3e7add1f7fdee",
+  "limitations": "TSV contains accepted observations only; INFERENCE logs are sampled every 40 calls, not every frame. Nano is not run on rejected geometry. Four accepted frames do not establish classification accuracy on rejected frames. Diagnostic restart seeded confirmed history through Nxe4, not Bd3."
+}
