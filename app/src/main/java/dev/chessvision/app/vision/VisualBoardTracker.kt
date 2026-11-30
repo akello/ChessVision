@@ -39,10 +39,12 @@ class VisualBoardTracker : AutoCloseable {
                 }
                 source = "lost"
                 if (nowMs - lastSupported <= AutoCrop.LOST_MS) return null
-                reset()
+                // Keep the reference as a matching target after occlusion. It cannot supply a
+                // crop unless track(gray) validates THIS frame. A good new model detection may
+                // replace it after the grace period; weak detections must not destroy recovery.
             }
             if (!BoardGeometry.goodFit(detected)) return null
-            // A fresh model detection is necessary to acquire/reacquire an anchor.
+            // A fresh model detection is necessary to acquire or replace an anchor.
             if (!seed(gray, detected!!)) return null
             lastSupported = nowMs
             source = "model-anchor"
@@ -59,6 +61,8 @@ class VisualBoardTracker : AutoCloseable {
             Imgproc.goodFeaturesToTrack(gray, points, 240, 0.01, 8.0, mask, 7)
             val found = points.toArray()
             if (found.size < 24 || !distributed(found.map { Point(it.x, it.y) }, fit.corners)) return false
+            reference?.release()
+            features?.release()
             reference = gray.clone()
             features = MatOfPoint2f(*found)
             anchor = fit

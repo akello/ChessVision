@@ -46,7 +46,7 @@ class VisualBoardTrackerDeviceTest {
         } finally { original.recycle(); shifted.recycle() }
     }
 
-    @Test fun testOcclusionExpiresAnchorAndCannotReuseItWithoutReacquisition() {
+    @Test fun testLongOcclusionRecoversOnlyAfterFreshVisualMatchDespiteWeakModel() {
         val original = board()
         val covered = Bitmap.createBitmap(480, 480, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
         try {
@@ -54,9 +54,11 @@ class VisualBoardTrackerDeviceTest {
                 assertNotNull(tracker.resolve(original, fit, 0))
                 assertNull(tracker.resolve(covered, null, 500))
                 assertNull(tracker.resolve(covered, null, 4000))
-                assertNull(tracker.resolve(original, fit.copy(sigma = 0.9), 4500))
-                assertNotNull(tracker.resolve(original, fit, 5000))
-                assertEquals("model-anchor", tracker.source)
+                assertNull(tracker.resolve(covered, fit.copy(sigma = 0.9), 50_000))
+                assertEquals("lost", tracker.source)
+                assertNotNull(tracker.resolve(original, fit.copy(sigma = 0.9), 50_500))
+                assertEquals("optical-flow", tracker.source)
+                assertNull(tracker.resolve(covered, null, 51_000))
             }
         } finally { original.recycle(); covered.recycle() }
     }
@@ -68,6 +70,10 @@ class VisualBoardTrackerDeviceTest {
             VisualBoardTracker().use { tracker ->
                 assertNotNull(tracker.resolve(original, fit, 0))
                 assertNull(tracker.resolve(moved, null, 1000))
+                assertNull(tracker.resolve(moved, fit.copy(sigma = 0.9), 10_000))
+                val movedFit = fit.copy(corners = fit.corners.map { Point(it.x + 60, it.y) })
+                assertNotNull(tracker.resolve(moved, movedFit, 10_500))
+                assertEquals("model-anchor", tracker.source)
             }
         } finally { original.recycle(); moved.recycle() }
     }

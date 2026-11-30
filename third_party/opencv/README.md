@@ -14,7 +14,8 @@ Sources checked:
 `calcOpticalFlowPyrLK`, RANSAC `findHomography`, and `perspectiveTransform`.
 The upstream LK homography example was consulted for the algorithm, not copied.
 Application-specific acceptance rules require distributed support, photometric
-agreement, bounded corner motion and model reacquisition after sustained loss.
+agreement and bounded corner motion. After occlusion the retained reference must
+match the current image again; large motion requires model reacquisition.
 The reference image stays fixed to avoid accumulating transforms across frames.
 No runtime download or network permission is needed.
 
