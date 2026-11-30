@@ -21,6 +21,10 @@ data class ChessQObservation(
     val readRect: Roi,
     val frameWidth: Int,
     val frameHeight: Int,
+    // Validated geometry actually used for Nano's crop; raw positions remain diagnostic data.
+    val effectiveFit: BoardFit? = null,
+    val geometrySource: String = "model",
+    val localizerSigma: Double? = null,
 )
 
 interface FrameClassifier : AutoCloseable {

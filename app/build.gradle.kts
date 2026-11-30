@@ -16,6 +16,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-dev"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildFeatures { compose = true }
@@ -67,6 +68,9 @@ dependencies {
     implementation("androidx.camera:camera-video:1.7.0")
     implementation("com.google.ai.edge.litert:litert:2.4.0")
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.30.0")
+    implementation("org.opencv:opencv:4.12.0")
     implementation("com.github.bhlangonijr:chesslib:1.3.7")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.7.0")
+    androidTestImplementation("junit:junit:4.13.2")
 }

@@ -26,7 +26,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         var observation = classifier.classify(bitmap, rotationDegrees, if (preferFullFrame) null else autoCrop.readRoi)
         var inferenceCount = 1
         var elapsedMs = observation.inferenceMs
-        var fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        var fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
         if (preferFullFrame && BoardGeometry.goodFit(fit) && observation.classes.all { it.isFinite() }) {
             autoCrop.update(fit, observation.frameWidth, observation.frameHeight, nowMs)
             return VisionFrameResult(decodeCandidate(observation.classes), fit, autoCrop.roi != null,
@@ -37,17 +37,19 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
             observation = classifier.classify(bitmap, rotationDegrees, autoCrop.readRoi)
             inferenceCount++
             elapsedMs += observation.inferenceMs
-            fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+            fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
         }
         val proposed = autoCrop.propose(fit, observation.frameWidth, observation.frameHeight)
         if (proposed != null) {
             observation = classifier.classify(bitmap, rotationDegrees, proposed)
             inferenceCount++
             elapsedMs += observation.inferenceMs
-            fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+            fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
         }
         if (observation.classes.any { !it.isFinite() }) {
-            return VisionFrameResult(null, fit, autoCrop.roi != null, inferenceCount, elapsedMs, null)
+            // Expire the search ROI even when Nano skipped a rejected geometry observation.
+            autoCrop.update(null, observation.frameWidth, observation.frameHeight, nowMs)
+            return VisionFrameResult(null, fit, autoCrop.roi != null, inferenceCount, elapsedMs, null, observation)
         }
         val useRead = autoCrop.update(fit, observation.frameWidth, observation.frameHeight, nowMs)
         val candidate = if (useRead) decodeCandidate(observation.classes) else null

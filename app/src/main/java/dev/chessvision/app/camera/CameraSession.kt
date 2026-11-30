@@ -119,7 +119,7 @@ class CameraSession(
                 } ?: publishGame(provisionalFilter.missing(tracker.snapshot(), now))
                 inferenceCount += result.inferenceCount
                 if (inferenceCount == 1 || inferenceCount % 40 == 0) {
-                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma}")
+                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma} geometry=${result.observation?.geometrySource} localizerSigma=${result.observation?.localizerSigma}")
                 }
                 if (inferenceCount % 4 == 0 || inferenceCount == 1) {
                     val count = inferenceCount

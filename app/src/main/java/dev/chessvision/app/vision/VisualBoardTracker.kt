@@ -1,0 +1,146 @@
+package dev.chessvision.app.vision
+
+import android.graphics.Bitmap
+import android.os.SystemClock
+import org.opencv.android.OpenCVLoader
+import org.opencv.android.Utils
+import org.opencv.calib3d.Calib3d
+import org.opencv.core.*
+import org.opencv.imgproc.Imgproc
+import org.opencv.video.Video
+import kotlin.math.hypot
+
+/** Standard OpenCV LK forward/backward matching + RANSAC homography.
+ * See third_party/opencv/README.md. Always matches a fixed reference, never integrates drift.
+ * Does not retain piece probabilities or move candidates.
+ */
+class VisualBoardTracker : AutoCloseable {
+    init { check(OpenCVLoader.initLocal()) { "Cannot initialize bundled OpenCV" } }
+    private var reference: Mat? = null
+    private var features: MatOfPoint2f? = null
+    private var anchor: BoardFit? = null
+    private var lastSupported = 0L
+    var source = "lost"
+        private set
+
+    fun resolve(upright: Bitmap, detected: BoardFit?, nowMs: Long = SystemClock.elapsedRealtime()): BoardFit? {
+        val rgba = Mat()
+        val gray = Mat()
+        try {
+            Utils.bitmapToMat(upright, rgba)
+            Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
+            if (reference?.let { it.cols() != gray.cols() || it.rows() != gray.rows() } == true) reset()
+            if (reference != null) {
+                val tracked = track(gray)
+                if (tracked != null) {
+                    lastSupported = nowMs
+                    source = "optical-flow"
+                    return tracked
+                }
+                source = "lost"
+                if (nowMs - lastSupported <= AutoCrop.LOST_MS) return null
+                reset()
+            }
+            if (!BoardGeometry.goodFit(detected)) return null
+            // A fresh model detection is necessary to acquire/reacquire an anchor.
+            if (!seed(gray, detected!!)) return null
+            lastSupported = nowMs
+            source = "model-anchor"
+            return detected
+        } finally { rgba.release(); gray.release() }
+    }
+
+    private fun seed(gray: Mat, fit: BoardFit): Boolean {
+        val mask = Mat.zeros(gray.rows(), gray.cols(), CvType.CV_8UC1)
+        val polygon = MatOfPoint(*fit.corners.map { org.opencv.core.Point(it.x, it.y) }.toTypedArray())
+        val points = MatOfPoint()
+        try {
+            Imgproc.fillConvexPoly(mask, polygon, Scalar(255.0))
+            Imgproc.goodFeaturesToTrack(gray, points, 240, 0.01, 8.0, mask, 7)
+            val found = points.toArray()
+            if (found.size < 24 || !distributed(found.map { Point(it.x, it.y) }, fit.corners)) return false
+            reference = gray.clone()
+            features = MatOfPoint2f(*found)
+            anchor = fit
+            return true
+        } finally { mask.release(); polygon.release(); points.release() }
+    }
+
+    private fun track(gray: Mat): BoardFit? {
+        val ref = reference ?: return null
+        val original = features ?: return null
+        val fit = anchor ?: return null
+        val forward = MatOfPoint2f()
+        val backward = MatOfPoint2f()
+        val status = MatOfByte()
+        val backStatus = MatOfByte()
+        val errors = MatOfFloat()
+        val backErrors = MatOfFloat()
+        val from = MatOfPoint2f()
+        val to = MatOfPoint2f()
+        val inlierMask = Mat()
+        var homography: Mat? = null
+        val corners = MatOfPoint2f(*fit.corners.map { org.opencv.core.Point(it.x, it.y) }.toTypedArray())
+        val transformed = MatOfPoint2f()
+        try {
+            Video.calcOpticalFlowPyrLK(ref, gray, original, forward, status, errors)
+            Video.calcOpticalFlowPyrLK(gray, ref, forward, backward, backStatus, backErrors)
+            val p0 = original.toArray(); val p1 = forward.toArray(); val back = backward.toArray()
+            val ok = status.toArray(); val backOk = backStatus.toArray(); val err = errors.toArray()
+            val indices = p0.indices.filter { i ->
+                ok[i].toInt() != 0 && backOk[i].toInt() != 0 && err[i] < 15 &&
+                    hypot(p0[i].x - back[i].x, p0[i].y - back[i].y) < 1.0 &&
+                    p1[i].x in 0.0..(gray.cols() - 1.0) && p1[i].y in 0.0..(gray.rows() - 1.0)
+            }
+            if (indices.size < 24 || indices.size < p0.size * 0.65) return null
+            from.fromArray(*indices.map { p0[it] }.toTypedArray())
+            to.fromArray(*indices.map { p1[it] }.toTypedArray())
+            homography = Calib3d.findHomography(from, to, Calib3d.RANSAC, 2.0, inlierMask)
+            if (homography.empty()) return null
+            val inliers = ByteArray(indices.size)
+            inlierMask.get(0, 0, inliers)
+            val supported = indices.filterIndexed { i, _ -> inliers[i].toInt() != 0 }
+            if (supported.size < 24 || supported.size < p0.size * 0.65 ||
+                !distributed(supported.map { Point(p0[it].x, p0[it].y) }, fit.corners)) return null
+            Core.perspectiveTransform(corners, transformed, homography)
+            val current = transformed.toArray().map { Point(it.x, it.y) }
+            if (!safeMotion(fit.corners, current, gray.cols(), gray.rows())) return null
+            // sigma/inliers describe anchor acquisition, NOT optical-flow confidence.
+            return fit.copy(corners = current)
+        } finally {
+            listOf(forward, backward, status, backStatus, errors, backErrors, from, to,
+                inlierMask, corners, transformed).forEach { it.release() }
+            homography?.release()
+        }
+    }
+
+    private fun reset() {
+        reference?.release(); features?.release()
+        reference = null; features = null; anchor = null; source = "lost"
+    }
+    override fun close() = reset()
+
+    companion object {
+        // All four board quadrants must contribute; a moving hand/one piece cannot define the plane.
+        internal fun distributed(points: List<Point>, corners: List<Point>): Boolean {
+            val cx = corners.sumOf { it.x } / 4
+            val cy = corners.sumOf { it.y } / 4
+            return (0..3).all { quadrant -> points.count {
+                (if (it.x >= cx) 1 else 0) + (if (it.y >= cy) 2 else 0) == quadrant
+            } >= 4 }
+        }
+
+        internal fun safeMotion(before: List<Point>, after: List<Point>, width: Int, height: Int): Boolean {
+            if (after.size != 4 || after.any { !it.x.isFinite() || !it.y.isFinite() ||
+                    it.x !in 0.0..width.toDouble() || it.y !in 0.0..height.toDouble() } ||
+                !BoardGeometry.convex(after)) return false
+            val side = before.indices.sumOf { i ->
+                hypot(before[i].x - before[(i + 1) % 4].x, before[i].y - before[(i + 1) % 4].y)
+            } / 4
+            // Large motion/rotation needs model reacquisition; avoid periodic checkerboard aliases.
+            return side > 32 && before.indices.all { i ->
+                hypot(before[i].x - after[i].x, before[i].y - after[i].y) < side * 0.10
+            }
+        }
+    }
+}
