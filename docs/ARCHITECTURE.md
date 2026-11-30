@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | [ChessCam](https://github.com/Pbatch/ChessCam), прежний [CameraChessWeb](https://github.com/Pbatch/CameraChessWeb) | TypeScript/React/Vite PWA, `AGPL-3.0-only`; `package.json` зависит от `@chesscam/recorder ^0.4.2` и LiteRT.js 2.6.0. Работает в браузере, офлайн после первой загрузки. | Референс поведения и UX. Прямой перенос кода только после решения по AGPL. |
 | [ChessCamRecorder](https://github.com/Pbatch/ChessCamRecorder) / [npm](https://www.npmjs.com/package/@chesscam/recorder) | Отдельная MIT-библиотека, извлечённая из `src/vision` и `src/chess` ChessCam на commit `880c130`. Исходники закреплены как [v0.4.2](UPSTREAM.md), commit `4e56faa…`. | Для Capacitor можно использовать непосредственно; для Kotlin портировать трекер с паритетными тестами. |
-| [ChessQ ChessCam](https://huggingface.co/PBatch23888/chessq-chesscam) | Актуальная MobileNetV4 Conv-M v2, `chessq-chesscam-mnv4m-320-v2-fp16.tflite`, около 24 МБ. Модель и её лицензия отдельны от npm-пакета. | Кандидат для локального LiteRT Android после проверки операторов, тензоров и производительности. |
+| [ChessQ ChessCam](https://huggingface.co/PBatch23888/chessq-chesscam) | Актуальная MobileNetV4 Conv-M v2, `chessq-chesscam-mnv4m-320-v2-fp16.tflite`, около 24 МБ. Модель и её лицензия отдельны от npm-пакета. | Выбрана для локального LiteRT Android после проверки операторов, тензоров и 30-минутной пробы. |
 
 Источники: [ChessCam package.json](https://github.com/Pbatch/ChessCam/blob/main/package.json), [лицензия ChessCam](https://github.com/Pbatch/ChessCam/blob/main/LICENSE.md), [README recorder](https://github.com/Pbatch/ChessCamRecorder), [лицензия recorder](https://github.com/Pbatch/ChessCamRecorder/blob/main/LICENSE.md), [карточка модели](https://huggingface.co/PBatch23888/chessq-chesscam).
 
@@ -44,7 +44,7 @@
 
 ## 4. Архитектурное решение ADR-001: нативный MVP
 
-**Статус:** предлагается, подлежит проверке на устройстве.
+**Статус:** принято 30.11.2026 для начала MVP после проверки модели и 30-минутной совместной записи на телефоне. Качество распознавания и перенос трекера проверять в ходе реализации. Код ChessCam AGPL в нативный проект не копировать; MIT recorder портировать с атрибуцией после фикстур паритета. Модель ChessQ упаковывать только с её PolyForm Noncommercial LICENSE и NOTICE.
 
 ```text
 CameraX Preview ───────────────────────────────> Compose UI
@@ -61,6 +61,8 @@ CameraX Preview ─────────────────────�
 ```
 
 Слои: `camera` (Preview, ImageAnalysis, VideoCapture и время кадра); `vision` (предобработка, runtime, ROI, ориентация); `game` (порт MIT-трекера и шахматные правила); `data` (Room, ссылка на MP4, версии истории); `ui` (Compose, виртуальная доска, правки, экспорт). Между слоями — данные наблюдения клеток и событий партии, без Android-зависимостей внутри трекера. Все ресурсы для инференса включать в пакет приложения, чтобы первый запуск работал без интернета.
+
+Первый срез реализован в `app/`: `CameraSession` связывает три CameraX use cases и запускает анализ не чаще 4 раз/с на отдельном потоке; `ChessQEngine` проверяет формы/типы тензоров и возвращает сырые выходы по форме, используя один CPU-поток; Compose-экран показывает preview и статус, позволяет включить MP4 во внутреннем хранилище. ROI, ориентация шахматной доски, трекер и FEN/PGN ещё не реализованы. Модель исключена из Git, но проверенный файл включается в локальный APK вместе с полными LICENSE/NOTICE. Версии сборки и библиотек закреплены в Gradle. [Документация Compose](https://developer.android.com/develop/ui/compose/setup-compose-dependencies-and-compiler), [документация CameraX](https://developer.android.com/media/camera/camerax/architecture).
 
 Для шахматных правил оценить [chesslib](https://github.com/bhlangonijr/chesslib) (Apache-2.0) отдельно: не менять механику трекера без сравнения его ходов с upstream на одинаковых последовательностях вероятностей. OpenCV пригоден для гомографии/геометрии, если перенос алгоритма поиска ROI этого требует; подключать после прототипа. Room — для метаданных/истории, видео хранить как файл с URI/путём. Сохранять сырые выводы модели в тестовых фикстурах, а не постоянно в пользовательском хранилище.
 
@@ -86,7 +88,7 @@ CameraX Preview ─────────────────────�
 
 Первый вызов `adb devices -l` в sandbox не запустил локальный daemon (`smartsocket listener: Operation not permitted`). После разрешённого запуска ADB проверены эмулятор и физический телефон; пробное Android-приложение собрано Gradle wrapper и запущено на обоих, см. [LITERT_PROBE.md](LITERT_PROBE.md) и [DEVICE_PROBE.md](DEVICE_PROBE.md). Обычный sandbox shell не разрешил DNS к GitHub; после разрешённого сетевого вызова recorder v0.4.2 и модель загружены во временный каталог для исследования. Они не добавлены в Git.
 
-## 7. Следующие проверки до реализации
+## 7. Дальнейшие проверки во время реализации
 
 1. Выполнено: закрепить recorder и модель, сохранить SHA-256, лицензии и notices; просмотреть реальные `src`-файлы, тесты и runtime-зависимости. См. [UPSTREAM.md](UPSTREAM.md).
 2. Выполнено на эмуляторе и физическом телефоне: LiteRT Interpreter CPU, совместимость операторов и сравнение двух детерминированных RGBA-входов с LiteRT.js. См. [LITERT_PROBE.md](LITERT_PROBE.md) и [DEVICE_PROBE.md](DEVICE_PROBE.md). Реальные шахматные кадры остаются открытыми.

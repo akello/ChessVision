@@ -1,0 +1,9 @@
+.gradle/
+build/
+app/build/
+local.properties
+app/src/main/assets/chessq-v2.tflite
+*.iml
+.idea/
+java_pid*.hprof
+hs_err_pid*.log

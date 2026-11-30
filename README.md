@@ -2,7 +2,19 @@
 
 Некоммерческий проект полностью локального Android-приложения для распознавания физических шахматных партий в реальном времени. Цель: отображать виртуальную доску, формировать FEN/PGN, сохранять видео и позволять исправлять ошибки распознавания.
 
-**Статус на 30.11.2026:** техническое исследование. MVP-приложение ещё не создавалось; в `experiments/litert-probe` есть отдельная Android-проба с локальной моделью, камерой и видеозаписью до 30 минут. Файл модели не хранится в Git.
+**Статус на 30.11.2026:** нативный MVP начат. Первый APK на Kotlin/Compose показывает CameraX preview, запускает ChessQ локально и позволяет вручную начать и остановить локальную запись MP4. Распознавание доски и ходов, виртуальная доска, FEN/PGN и правки ещё не подключены. Отдельная исследовательская проба остаётся в `experiments/litert-probe`.
+
+## Сборка и запуск
+
+Нужны Android Studio/SDK и JDK 21. Загрузить закреплённую модель из [ChessQ v2](docs/UPSTREAM.md) в `app/src/main/assets/chessq-v2.tflite` (файл исключён из Git):
+
+```sh
+curl -L --fail --output app/src/main/assets/chessq-v2.tflite 'https://huggingface.co/PBatch23888/chessq-chesscam/resolve/88c6e78d5e88725d199e5cbb6aa19acf80e143f8/chessq-chesscam-mnv4m-320-v2-fp16.tflite'
+shasum -a 256 app/src/main/assets/chessq-v2.tflite
+./gradlew :app:assembleDebug
+```
+
+Ожидаемый SHA-256: `a878e9c60a660fa68f5b00ccb6cd22cbbf91a0421448d0647bbce0d6e40f4cb2`; сборка также проверяет его. APK: `app/build/outputs/apk/debug/app-debug.apk`. Модель и её полные [LICENSE](third_party/chessq/LICENSE) и [NOTICE](third_party/chessq/NOTICE) входят в APK. Приложению нужен только доступ к камере; сетевого разрешения нет. Видео сохраняется во внутреннем каталоге приложения `files/recordings` и удаляется вместе с приложением.
 
 ## Результат первого этапа
 
@@ -14,7 +26,7 @@
 - [План MVP](docs/ROADMAP.md): последовательность работ и критерии проверки.
 - [Правила разработки](AGENTS.md).
 
-Предварительный выбор — нативный Kotlin/Compose + CameraX + LiteRT. Запуск конкретного `.tflite` и совместная работа CameraX `Preview` + `ImageAnalysis` + `VideoCapture` подтверждены 30-минутной пробой на одном телефоне. До MVP нужны реальные шахматные кадры, паритет трекера и проверки на других устройствах. OpenCV, chesslib и Room подключать лишь там, где подтверждена нужная функция и лицензия.
+Для MVP выбран нативный Kotlin/Compose + CameraX + LiteRT. Запуск `.tflite` и одновременная работа CameraX `Preview` + `ImageAnalysis` + `VideoCapture` подтверждены в исследовательской 30-минутной пробе на одном телефоне. Следующий шаг приложения — локализация доски и паритетный перенос трекера. OpenCV, chesslib и Room подключать там, где подтверждена нужная функция и лицензия.
 
 ## Проверенные первоисточники
 
