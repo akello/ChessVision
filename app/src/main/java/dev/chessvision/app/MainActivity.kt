@@ -14,7 +14,7 @@ import androidx.compose.runtime.setValue
 import dev.chessvision.app.camera.CameraSession
 import dev.chessvision.app.ui.CameraUiState
 import dev.chessvision.app.ui.ChessVisionScreen
-import dev.chessvision.app.vision.ChessQEngine
+import dev.chessvision.app.vision.NanoChessQEngine
 
 class MainActivity : ComponentActivity() {
     private lateinit var previewView: PreviewView
@@ -48,8 +48,8 @@ class MainActivity : ComponentActivity() {
         if (session != null) return
         try {
             val debug = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-            val engine = ChessQEngine(this, if (debug && intent.getBooleanExtra("captureInput", false))
-                java.io.File(filesDir, "input-diagnostic") else null)
+            val engine = NanoChessQEngine(this, if (debug && intent.getBooleanExtra("captureInput", false))
+                java.io.File(filesDir, "nano-diagnostic") else null)
             session = CameraSession(
                 activity = this,
                 previewView = previewView,

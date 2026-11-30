@@ -1,0 +1,8 @@
+ChessQ V6 Nano model weights
+Required Notice: Copyright (c) 2026 Joël Seytre.
+The fine-tuned ChessQ Nano weights are distributed under PolyForm Noncommercial 1.0.0.
+The encoder was initialized with timm MobileNetV4 Conv Medium weights, fine-tuned
+with a ChessQueries decoder, and exported for board recognition.
+MobileNetV4 model implementation and pretrained weights from timm (Ross Wightman):
+https://huggingface.co/timm/mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k/tree/7321d76c4ef0d12fc501ab0474b4aa8420554a53
+See LICENSE-MobileNetV4 for Apache License 2.0.

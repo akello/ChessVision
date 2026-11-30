@@ -2,19 +2,23 @@
 
 Некоммерческий проект полностью локального Android-приложения для распознавания физических шахматных партий в реальном времени. Цель: отображать виртуальную доску, формировать FEN/PGN, сохранять видео и позволять исправлять ошибки распознавания.
 
-**Статус на 30.11.2026:** нативный MVP начат. APK на Kotlin/Compose показывает CameraX preview, находит область доски, запускает ChessQ локально и записывает MP4 по нажатию. Виртуальная доска и FEN строятся из истории ходов; прогноз модели показан отдельно. Вероятностный трекер с несколькими историями и chesslib проверяет легальные ходы и может пересматривать показанные ходы; поле SAN позволяет исправить историю вручную. Автоматическое распознавание пока ошибается на проверенной доске: после переноса BeamTracker итоговый ход тоже неверен. Сохранение партии после перезапуска и экспорт PGN ещё не реализованы.
+**Статус на 30.11.2026:** нативный MVP начат. APK на Kotlin/Compose показывает CameraX preview, находит область доски, запускает ChessQ локально и записывает MP4 по нажатию. Виртуальная доска и FEN строятся из истории ходов; прогноз модели показан отдельно. Вероятностный трекер с несколькими историями и chesslib проверяет легальные ходы и может пересматривать показанные ходы; поле SAN позволяет исправить историю вручную. Для фигур подключена ChessQ Nano V6 через ONNX Runtime; ChessCam v2/LiteRT пока находит геометрию доски. На последней пробе восстановлен ранее пропущенный Be2, ложные подтверждения g3/Nh4 подавлены проверкой занятости внутри трекера. Качество полной партии ещё не подтверждено. Сохранение партии после перезапуска и экспорт PGN ещё не реализованы.
 
 ## Сборка и запуск
 
-Нужны Android Studio/SDK и JDK 21. Загрузить закреплённую модель из [ChessQ v2](docs/UPSTREAM.md) в `app/src/main/assets/chessq-v2.tflite` (файл исключён из Git):
+Нужны Android Studio/SDK и JDK 21. Загрузить закреплённые модели. Геометрия — из [ChessQ v2](docs/UPSTREAM.md) в `app/src/main/assets/chessq-v2.tflite` (файл исключён из Git):
 
 ```sh
 curl -L --fail --output app/src/main/assets/chessq-v2.tflite 'https://huggingface.co/PBatch23888/chessq-chesscam/resolve/88c6e78d5e88725d199e5cbb6aa19acf80e143f8/chessq-chesscam-mnv4m-320-v2-fp16.tflite'
 shasum -a 256 app/src/main/assets/chessq-v2.tflite
+curl -L --fail --output app/src/main/assets/chessq-nano-v6.onnx 'https://huggingface.co/joelseytre/chessq-lite/resolve/e0eb22a7f59040f60af1d09f7036c26c4bd0911d/cq-nano-384-v6-onnx-int8-r1.onnx'
+shasum -a 256 app/src/main/assets/chessq-nano-v6.onnx
 ./gradlew :app:assembleDebug
 ```
 
-Ожидаемый SHA-256: `a878e9c60a660fa68f5b00ccb6cd22cbbf91a0421448d0647bbce0d6e40f4cb2`; сборка также проверяет его. APK: `app/build/outputs/apk/debug/app-debug.apk`. Модель и её полные [LICENSE](third_party/chessq/LICENSE) и [NOTICE](third_party/chessq/NOTICE), лицензии [MIT recorder](third_party/recorder/LICENSE), [chesslib](third_party/chesslib/LICENSE) и [Commons Lang](third_party/commons-lang3/LICENSE) с [NOTICE](third_party/commons-lang3/NOTICE) входят в APK. Приложению нужен только доступ к камере; сетевого разрешения нет. Видео сохраняется во внутреннем каталоге приложения `files/recordings` и удаляется вместе с приложением.
+SHA-256 Nano V6: `e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0`. Контракт и лицензии — [third_party/chessq-nano-v6](third_party/chessq-nano-v6/contract.json). Веса исключены из Git, обе модели проверяются при сборке. ONNX Runtime 1.30.0 и его [уведомления](third_party/onnxruntime/SOURCE.md) включены в APK.
+
+SHA-256 ChessCam v2: `a878e9c60a660fa68f5b00ccb6cd22cbbf91a0421448d0647bbce0d6e40f4cb2`; сборка также проверяет его. APK: `app/build/outputs/apk/debug/app-debug.apk`. Модель и её полные [LICENSE](third_party/chessq/LICENSE) и [NOTICE](third_party/chessq/NOTICE), лицензии [MIT recorder](third_party/recorder/LICENSE), [chesslib](third_party/chesslib/LICENSE) и [Commons Lang](third_party/commons-lang3/LICENSE) с [NOTICE](third_party/commons-lang3/NOTICE) входят в APK. Приложению нужен только доступ к камере; сетевого разрешения нет. Видео сохраняется во внутреннем каталоге приложения `files/recordings` и удаляется вместе с приложением.
 
 ## Результат первого этапа
 
@@ -32,6 +36,7 @@ shasum -a 256 app/src/main/assets/chessq-v2.tflite
 - [Проверка следующих ходов](docs/FOLLOWUP_MOVE_TEST.md): Nf6, Nc3, Bb4, Nf3 и O-O распознаны без посторонних предложений на проверенном отрезке.
 - [Устойчивость предварительных ходов](docs/PROVISIONAL_STABILITY.md): проверенный кандидат сохраняется при краткой неопределённости до секунды; строгая проверка новых кандидатов сохранена, все 33 теста проходят.
 - [Повторная проверка Be2/d6 — не пройдена](docs/STABILITY_FOLLOWUP.md): модель пропускает Be2, появляются ложные предложения и неверная подтверждённая история. Удержание кандидатов не решает эти ошибки; сохранены данные для воспроизведения.
+- [Исправление Be2 и сравнение моделей](docs/BISHOP_NANO_FIX.md): Nano/Lite V6 проверены на тех же кадрах, Nano V6 установлен; добавлена защита подтверждений внутри трекера.
 - [План MVP](docs/ROADMAP.md): последовательность работ и критерии проверки.
 - [Правила разработки](AGENTS.md).
 

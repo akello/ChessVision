@@ -15,7 +15,7 @@ import kotlin.math.pow
  * A move remains provisional until a legal reply confirms it, as in upstream.
  * BeamMoveTracker keeps alternative kernels to revisit confirmed moves.
  */
-class BayesianMoveTracker(startFen: String = START_FEN) {
+class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccupancyEvidence: Boolean = false) {
     data class Snapshot(val fen: String, val moves: String, val provisionalSan: String?)
     data class Observation(val confirmedSan: String?)
     private data class First(val move: Move, val san: String, val uci: String, val group: Int)
@@ -66,13 +66,15 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
     private var next = DoubleArray(0)
     private var none = 1.0
     private var lastTime: Long? = null
+    private var supportedSince = LongArray(0)
+    private var supportedFrames = IntArray(0)
     var frameLogLikelihood: Double = 0.0
         private set
 
     init { rebuild() }
 
     /** Independent posterior for one alternative game history. */
-    fun fork(): BayesianMoveTracker = BayesianMoveTracker(initialFen).also { copy ->
+    fun fork(): BayesianMoveTracker = BayesianMoveTracker(initialFen, requireOccupancyEvidence).also { copy ->
         copy.board.loadFromFen(board.fen)
         copy.committed.addAll(committed)
         copy.provisional = provisional
@@ -85,6 +87,8 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
         copy.next = DoubleArray(next.size)
         copy.none = none
         copy.lastTime = lastTime
+        copy.supportedSince = supportedSince.copyOf()
+        copy.supportedFrames = supportedFrames.copyOf()
         copy.frameLogLikelihood = frameLogLikelihood
     }
 
@@ -150,7 +154,8 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
             frameLogLikelihood = 0.0
             return Observation(null)
         }
-        val interval = lastTime?.let { min(max((nowMs - it).toDouble(), 0.0), MAX_INTERVAL) } ?: REFERENCE_INTERVAL
+        val previousTime = lastTime
+        val interval = previousTime?.let { min(max((nowMs - it).toDouble(), 0.0), MAX_INTERVAL) } ?: REFERENCE_INTERVAL
         lastTime = nowMs
         val steps = interval / REFERENCE_INTERVAL
         val moveChance = if (steps == 1.0) MOVE_CHANCE else 1 - (1 - MOVE_CHANCE).pow(steps)
@@ -193,9 +198,34 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
         frameLogLikelihood = evidenceWeight * unchanged
         if (hypotheses.isEmpty()) return Observation(null)
         val evidence = DoubleArray(hypotheses.size)
+        // Optional Android gate: a strong reply must not justify an unobserved first move.
+        // Check the final placement of each legal one/two-ply hypothesis, including captures
+        // on a square changed by the first move. Raw upstream replay keeps this disabled.
+        val turnedInput = turned > upright
+        val empty = DoubleArray(64) { square ->
+            val offset = (if (turnedInput) 63 - square else square) * 13
+            val total = (0 until 13).sumOf { max(0.0, classes[offset + it].toDouble()) }
+            if (total > 0) classes[offset].toDouble() / total else Double.NaN
+        }
         var top = 0.0
         for (i in hypotheses.indices) {
             val h = hypotheses[i]
+            if (requireOccupancyEvidence) {
+                val supported = root.indices.all { square ->
+                    if (h.labels[square] == root[square]) true
+                    else (if (h.labels[square] == 0) empty[square] else 1 - empty[square]) > 0.5
+                }
+                if (!supported) {
+                    next[i] = 0.0
+                    supportedFrames[i] = 0
+                    continue
+                }
+                if (supportedFrames[i] == 0 || previousTime == null || nowMs < previousTime || nowMs - previousTime > 1000) {
+                    supportedSince[i] = nowMs
+                    supportedFrames[i] = 0
+                }
+                if (previousTime == null || nowMs != previousTime) supportedFrames[i]++
+            }
             var sum = 0.0
             var turnedSum = 0.0
             for (square in 0 until 64) {
@@ -213,7 +243,14 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
             next[i] *= exp(evidence[i] - top)
             normalizer += next[i]
         }
-        if (!normalizer.isFinite() || normalizer == 0.0) return Observation(null)
+        if (!normalizer.isFinite() || normalizer == 0.0) {
+            if (requireOccupancyEvidence) {
+                provisional = null
+                rebuild()
+                frameLogLikelihood = 0.0
+            }
+            return Observation(null)
+        }
         frameLogLikelihood += top + ln(normalizer)
         newNone = newNone * exp(-top) / normalizer
         for (i in next.indices) next[i] /= normalizer
@@ -230,7 +267,8 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
             val group = firsts[first].group
             shares[first] += belief[i]
             groupShares[group] += belief[i]
-            if (hypotheses[i].parent >= 0) replied[group] += belief[i]
+            if (hypotheses[i].parent >= 0 && (!requireOccupancyEvidence ||
+                    (supportedFrames[i] >= 3 && nowMs - supportedSince[i] >= 500))) replied[group] += belief[i]
         }
         val bestReplyGroup = replied.indices.maxByOrNull { replied[it] } ?: return Observation(null)
         if (replied[bestReplyGroup] > THRESHOLD) {
@@ -241,7 +279,9 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
         val bestGroup = groupShares.indices.maxByOrNull { groupShares[it] } ?: return Observation(null)
         if (groupShares[bestGroup] > THRESHOLD) {
             val chosen = firsts.indices.filter { firsts[it].group == bestGroup }.maxBy { shares[it] }
-            if (replyCounts[singleIndex(chosen)] == 0) return Observation(firsts[chosen].san)
+            val single = singleIndex(chosen)
+            if (replyCounts[single] == 0 && (!requireOccupancyEvidence ||
+                    (supportedFrames[single] >= 3 && nowMs - supportedSince[single] >= 500))) return Observation(firsts[chosen].san)
             provisional = firsts[chosen].san
         } else provisional = null
         return Observation(null)
@@ -299,6 +339,8 @@ class BayesianMoveTracker(startFen: String = START_FEN) {
         for (h in hypotheses) if (h.parent >= 0) replyCounts[h.parent]++
         belief = DoubleArray(hypotheses.size)
         next = DoubleArray(hypotheses.size)
+        supportedSince = LongArray(hypotheses.size)
+        supportedFrames = IntArray(hypotheses.size)
         none = 1.0
     }
 }

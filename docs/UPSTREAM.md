@@ -34,4 +34,12 @@
 
 ## Условия распространения
 
+### Добавление Nano V6, 30.11.2026
+
+Официальный индекс автора: `joelseytre/chessq-lite`, ревизия `253a517920a3601a06f93b0bfb02b3fee96fc35f`. Для рабочего Android выбрана `cq-nano-384-v6-onnx-int8-r1.onnx`, ревизия файла `e0eb22a7f59040f60af1d09f7036c26c4bd0911d`, SHA-256 `e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0`, 12 194 069 байт. Вход float32 RGB `[1,3,384,384]`, антиалиасинг bilinear, ImageNet normalization; выход logits `[1,64,13]`, без геометрии. Полный контракт сохранён в [third_party/chessq-nano-v6/contract.json](../third_party/chessq-nano-v6/contract.json).
+
+Также локально проверена Lite V6 INT8: ревизия `a0393fdd5a7dfafd1a6d91e0d9b7c50aeacff025`, SHA-256 `b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51`, 35 905 331 байт, вход 644×644; в APK не включена. [Сравнение](BISHOP_NANO_FIX.md).
+
+Nano V6 — PolyForm Noncommercial 1.0.0, Required Notice: Copyright (c) 2026 Joël Seytre. Сохранены LICENSE, NOTICE и Apache-2.0 для исходного MobileNetV4 в `third_party/chessq-nano-v6` и assets. ONNX Runtime Android закреплён на 1.30.0, лицензия MIT; происхождение уведомлений зафиксировано в [SOURCE.md](../third_party/onnxruntime/SOURCE.md). Новые веса скачаны локально, пользовательские изображения никуда не отправлялись.
+
 `NOTICE` модели содержит строку `Required Notice: Copyright (c) 2026 Joël Seytre.` Полный `LICENSE` требует передавать получателю текст условий или ссылку на них и все строки `Required Notice:`. `NOTICE` также называет исходные MobileNetV4 веса Apache-2.0 и атрибуцию части обучающих данных. Перед упаковкой приложения включить точные `LICENSE` и `NOTICE`; новое обучение на этих данных не планируется.

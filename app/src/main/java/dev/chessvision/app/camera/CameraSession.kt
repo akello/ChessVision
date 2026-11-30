@@ -51,7 +51,7 @@ class CameraSession(
         roiScale = if (roiComparisonOutput != null && !compareFullFrame) 1.0 else 1.4,
         preferFullFrame = roiComparisonOutput == null)
     private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it, compareFullFrame, initialMoves) }
-    private val tracker = BeamMoveTracker().apply { replaceMoves(initialMoves) }
+    private val tracker = BeamMoveTracker(requireOccupancyEvidence = true).apply { replaceMoves(initialMoves) }
     private val provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
@@ -87,6 +87,7 @@ class CameraSession(
                 analysis = imageAnalysis
                 videoCapture = capture
                 onStatus("Камера активна · анализ кадров")
+                onGame(tracker.snapshot())
                 Log.i(tag, "CAMERA_READY")
                 onReady()
             } catch (error: Exception) {

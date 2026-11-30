@@ -1,0 +1,92 @@
+package dev.chessvision.app.vision
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Matrix
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import ai.onnxruntime.TensorInfo
+import ai.onnxruntime.OnnxJavaType
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
+import kotlin.math.exp
+import kotlin.math.roundToInt
+
+/** ChessCam v2 supplies geometry only; Nano V6 supplies piece probabilities.
+ * Weights: PolyForm Noncommercial 1.0.0, Required Notice: Copyright (c) 2026 Joël Seytre.
+ * Contract: third_party/chessq-nano-v6/contract.json. CPU only; never downloads resources.
+ */
+class NanoChessQEngine(context: Context, private val diagnostics: File? = null) : FrameClassifier {
+    private val geometry = ChessQEngine(context, diagnostics?.let { File(it, "geometry") })
+    private val environment = OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
+    private val session = OrtSession.SessionOptions().use { options ->
+        options.setIntraOpNumThreads(1)
+        options.setInterOpNumThreads(1)
+        environment.createSession(context.assets.open("chessq-nano-v6.onnx").use { it.readBytes() }, options)
+    }
+    private var reads = 0
+    init {
+        val input = session.inputInfo.getValue("image").info as TensorInfo
+        val output = session.outputInfo.getValue("logits").info as TensorInfo
+        require(input.type == OnnxJavaType.FLOAT && input.shape.contentEquals(longArrayOf(1, 3, 384, 384)))
+        require(output.type == OnnxJavaType.FLOAT && output.shape.contentEquals(longArrayOf(1, 64, 13)))
+    }
+
+    override fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi?): ChessQObservation {
+        val observation = geometry.classify(bitmap, rotationDegrees, roi)
+        val fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        if (!BoardGeometry.goodFit(fit)) return observation.copy(classes = FloatArray(832) { Float.NaN })
+        val rect = AutoCrop.padBox(BoardGeometry.boundingBox(fit!!.corners))
+        val left = rect.x.roundToInt()
+        val top = rect.y.roundToInt()
+        val width = (rect.x + rect.width).roundToInt() - left
+        val height = (rect.y + rect.height).roundToInt() - top
+        if (width !in 32..(observation.frameWidth * 2) || height !in 32..(observation.frameHeight * 2))
+            return observation.copy(classes = FloatArray(832) { Float.NaN })
+        val upright = if (rotationDegrees == 0) bitmap else Bitmap.createBitmap(bitmap, 0, 0,
+            bitmap.width, bitmap.height, Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true)
+        val crop = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        try {
+            Canvas(crop).apply { drawColor(Color.BLACK); drawBitmap(upright, -left.toFloat(), -top.toFloat(), null) }
+            val pixels = IntArray(width * height)
+            crop.getPixels(pixels, 0, width, 0, 0, width, height)
+            val input = NanoInput.prepare(pixels, width, height)
+            val started = System.nanoTime()
+            val logits = OnnxTensor.createTensor(environment, FloatBuffer.wrap(input), longArrayOf(1, 3, 384, 384)).use { tensor ->
+                session.run(mapOf("image" to tensor)).use { result ->
+                    val output = result.get("logits").get() as OnnxTensor
+                    FloatArray(832).also { output.floatBuffer.get(it) }
+                }
+            }
+            val inferenceMs = (System.nanoTime() - started) / 1e6
+            val probabilities = FloatArray(832)
+            for (square in 0 until 64) {
+                val offset = square * 13
+                val max = (0 until 13).maxOf { logits[offset + it] }
+                var sum = 0.0
+                for (label in 0 until 13) { probabilities[offset + label] = exp((logits[offset + label] - max).toDouble()).toFloat(); sum += probabilities[offset + label] }
+                for (label in 0 until 13) probabilities[offset + label] = (probabilities[offset + label] / sum).toFloat()
+            }
+            if (diagnostics != null && ++reads == 10) {
+                diagnostics.mkdirs()
+                File(diagnostics, "crop.png").outputStream().use { check(crop.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                val bytes = ByteBuffer.allocate(input.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+                bytes.asFloatBuffer().put(input)
+                File(diagnostics, "input.f32").writeBytes(bytes.array())
+                File(diagnostics, "probabilities.json").writeText(org.json.JSONArray(probabilities.toList()).toString())
+                android.util.Log.i("ChessVision", "NANO_CAPTURE_COMPLETE inferenceMs=$inferenceMs crop=${width}x$height")
+            }
+            return observation.copy(classes = probabilities, inferenceMs = observation.inferenceMs + inferenceMs)
+        } finally {
+            crop.recycle()
+            if (upright !== bitmap) upright.recycle()
+        }
+    }
+
+    override fun close() { session.close(); geometry.close() }
+}

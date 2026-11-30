@@ -1,0 +1,311 @@
+{
+  "runtime": "1.30.0",
+  "device": "Mac CPU, 2 threads",
+  "samples": [
+    {
+      "name": "original",
+      "directory": "diagnostics/bishop/files/input-diagnostic",
+      "truthFen": "r1bq1rk1/ppp2ppp/2np1n2/8/1b2P3/2N2N2/PPP1BPPP/R1BQK2R w KQ - 0 8"
+    },
+    {
+      "name": "higher",
+      "directory": "diagnostics/bishop/higher/files/input-diagnostic",
+      "truthFen": "r1bq1rk1/ppp2ppp/2np1n2/8/1b2P3/2N2N2/PPP1BPPP/R1BQK2R w KQ - 0 8"
+    },
+    {
+      "name": "overhead",
+      "directory": "diagnostics/bishop/overhead/files/input-diagnostic",
+      "truthFen": "r1bq1rk1/ppp2ppp/2np1n2/8/1b2P3/2N2N2/PPP1BPPP/R1BQK2R w KQ - 0 8"
+    }
+  ],
+  "rows": [
+    {
+      "model": "nano",
+      "modelSha256": "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0",
+      "sample": "original",
+      "input": "full",
+      "imageSha256": "8dd1065b99855f9f8f97bbca9fc554df03ff68b1ada80e87bc8bbbee13077dd0",
+      "crop": null,
+      "correct": 64,
+      "errors": [],
+      "firstMs": 19.761167000979185,
+      "warmMs": [
+        19.228541990742087,
+        18.047292018309236,
+        18.39795894920826
+      ]
+    },
+    {
+      "model": "nano",
+      "modelSha256": "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0",
+      "sample": "original",
+      "input": "crop",
+      "imageSha256": "8dd1065b99855f9f8f97bbca9fc554df03ff68b1ada80e87bc8bbbee13077dd0",
+      "crop": [
+        -11.760562535851015,
+        135.34060283244054,
+        304.3611812836759,
+        529.4927269585636
+      ],
+      "correct": 64,
+      "errors": [],
+      "firstMs": 17.83154101576656,
+      "warmMs": [
+        18.14487494993955,
+        17.90066610556096,
+        18.064374919049442
+      ]
+    },
+    {
+      "model": "nano",
+      "modelSha256": "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0",
+      "sample": "higher",
+      "input": "full",
+      "imageSha256": "384aa16e171a6be4dadc6a95b91575ddd3cd9262743c4df9c6014647dcfc78d5",
+      "crop": null,
+      "correct": 58,
+      "errors": [
+        "c7:p>.",
+        "d6:p>.",
+        "b4:b>.",
+        "e4:P>N",
+        "c2:P>.",
+        "f1:.>B"
+      ],
+      "firstMs": 18.738542101345956,
+      "warmMs": [
+        18.177333986386657,
+        18.447250011377037,
+        18.257749965414405
+      ]
+    },
+    {
+      "model": "nano",
+      "modelSha256": "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0",
+      "sample": "higher",
+      "input": "crop",
+      "imageSha256": "384aa16e171a6be4dadc6a95b91575ddd3cd9262743c4df9c6014647dcfc78d5",
+      "crop": [
+        85.63357993675093,
+        162.93537083730268,
+        345.3091654219431,
+        475.6728468082029
+      ],
+      "correct": 64,
+      "errors": [],
+      "firstMs": 18.603125005029142,
+      "warmMs": [
+        17.96220801770687,
+        18.26129201799631,
+        18.18108290899545
+      ]
+    },
+    {
+      "model": "nano",
+      "modelSha256": "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0",
+      "sample": "overhead",
+      "input": "full",
+      "imageSha256": "def6fee55ba67a3ab0e61ce9a796a30eaf8cae70c3d5ff1e9148cbc0cc8dbb62",
+      "crop": null,
+      "correct": 64,
+      "errors": [],
+      "firstMs": 18.0387090658769,
+      "warmMs": [
+        17.853708006441593,
+        17.97795796301216,
+        18.12116603832692
+      ]
+    },
+    {
+      "model": "nano",
+      "modelSha256": "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0",
+      "sample": "overhead",
+      "input": "crop",
+      "imageSha256": "def6fee55ba67a3ab0e61ce9a796a30eaf8cae70c3d5ff1e9148cbc0cc8dbb62",
+      "crop": [
+        37.09660316654081,
+        156.1788346149695,
+        353.586096247533,
+        563.5659078423847
+      ],
+      "correct": 64,
+      "errors": [],
+      "firstMs": 18.16879108082503,
+      "warmMs": [
+        17.951874993741512,
+        17.993958899751306,
+        17.959041986614466
+      ]
+    },
+    {
+      "model": "lite",
+      "modelSha256": "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51",
+      "sample": "original",
+      "input": "full",
+      "imageSha256": "8dd1065b99855f9f8f97bbca9fc554df03ff68b1ada80e87bc8bbbee13077dd0",
+      "crop": null,
+      "correct": 64,
+      "errors": [],
+      "firstMs": 397.2057920182124,
+      "warmMs": [
+        400.77016700524837,
+        382.25641706958413,
+        377.2144999820739
+      ]
+    },
+    {
+      "model": "lite",
+      "modelSha256": "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51",
+      "sample": "original",
+      "input": "crop",
+      "imageSha256": "8dd1065b99855f9f8f97bbca9fc554df03ff68b1ada80e87bc8bbbee13077dd0",
+      "crop": [
+        -11.760562535851015,
+        135.34060283244054,
+        304.3611812836759,
+        529.4927269585636
+      ],
+      "correct": 64,
+      "errors": [],
+      "firstMs": 364.4301659660414,
+      "warmMs": [
+        367.6899999845773,
+        372.9242919944227,
+        376.61962502170354
+      ]
+    },
+    {
+      "model": "lite",
+      "modelSha256": "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51",
+      "sample": "higher",
+      "input": "full",
+      "imageSha256": "384aa16e171a6be4dadc6a95b91575ddd3cd9262743c4df9c6014647dcfc78d5",
+      "crop": null,
+      "correct": 64,
+      "errors": [],
+      "firstMs": 363.90120908617973,
+      "warmMs": [
+        364.0534579753876,
+        364.8822909453884,
+        377.31424998492
+      ]
+    },
+    {
+      "model": "lite",
+      "modelSha256": "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51",
+      "sample": "higher",
+      "input": "crop",
+      "imageSha256": "384aa16e171a6be4dadc6a95b91575ddd3cd9262743c4df9c6014647dcfc78d5",
+      "crop": [
+        85.63357993675093,
+        162.93537083730268,
+        345.3091654219431,
+        475.6728468082029
+      ],
+      "correct": 64,
+      "errors": [],
+      "firstMs": 379.3173750163987,
+      "warmMs": [
+        377.91333300992846,
+        375.0506250653416,
+        372.49237508513033
+      ]
+    },
+    {
+      "model": "lite",
+      "modelSha256": "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51",
+      "sample": "overhead",
+      "input": "full",
+      "imageSha256": "def6fee55ba67a3ab0e61ce9a796a30eaf8cae70c3d5ff1e9148cbc0cc8dbb62",
+      "crop": null,
+      "correct": 64,
+      "errors": [],
+      "firstMs": 379.74800006486475,
+      "warmMs": [
+        365.6312500825152,
+        367.11045796982944,
+        367.52370896283537
+      ]
+    },
+    {
+      "model": "lite",
+      "modelSha256": "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51",
+      "sample": "overhead",
+      "input": "crop",
+      "imageSha256": "def6fee55ba67a3ab0e61ce9a796a30eaf8cae70c3d5ff1e9148cbc0cc8dbb62",
+      "crop": [
+        37.09660316654081,
+        156.1788346149695,
+        353.586096247533,
+        563.5659078423847
+      ],
+      "correct": 64,
+      "errors": [],
+      "firstMs": 378.3945000031963,
+      "warmMs": [
+        374.03791688848287,
+        369.00712503120303,
+        381.7395829828456
+      ]
+    }
+  ],
+  "chesscamV2CapturedInput": [
+    {
+      "sample": "original",
+      "correct": 62,
+      "errors": [
+        "e2:B>.",
+        "f1:.>B"
+      ],
+      "roi": [
+        -70.19664276578146,
+        60.39136965530791,
+        459.8357050205841,
+        560.0913813677917
+      ]
+    },
+    {
+      "sample": "higher",
+      "correct": 56,
+      "errors": [
+        "a7:p>.",
+        "a6:.>p",
+        "d6:p>.",
+        "f6:n>p",
+        "h5:.>n",
+        "b2:P>.",
+        "e2:B>.",
+        "f1:.>B"
+      ],
+      "roi": [
+        0,
+        0,
+        480,
+        640
+      ]
+    },
+    {
+      "sample": "overhead",
+      "correct": 53,
+      "errors": [
+        "d8:q>.",
+        "d6:p>.",
+        "h5:.>p",
+        "e3:.>B",
+        "f3:N>P",
+        "h3:.>P",
+        "e2:B>.",
+        "f2:P>.",
+        "h2:P>.",
+        "c1:B>.",
+        "f1:.>B"
+      ],
+      "roi": [
+        0,
+        0,
+        480,
+        640
+      ]
+    }
+  ]
+}

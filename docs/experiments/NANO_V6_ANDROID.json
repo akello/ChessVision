@@ -1,0 +1,16 @@
+{
+  "frames": 80,
+  "exactBoards": 55,
+  "minCorrect": 63,
+  "meanCorrect": 63.6875,
+  "inputMaxAbsError": 4.76837158203125e-07,
+  "probabilityMaxAbsError": 0.0006216162846374162,
+  "argmaxMatches": 64,
+  "errorCounts": {
+    "e7:.>p": 25
+  },
+  "durationMs": 32537,
+  "acceptedFramesPerSecond": 2.428005040415527,
+  "nanoInferenceMsAtDiagnosticCapture": 153.087968,
+  "note": "Same tensor: 64/64 argmax; max probability difference 0.000622 exceeds the initial 0.0001 diagnostic assertion. Runtime numerical equality at 1e-4 is not claimed."
+}

@@ -3,8 +3,10 @@ build/
 app/build/
 local.properties
 app/src/main/assets/chessq-v2.tflite
+app/src/main/assets/chessq-nano-v6.onnx
 *.iml
 .idea/
 java_pid*.hprof
 hs_err_pid*.log
 /diagnostics/
+__pycache__/

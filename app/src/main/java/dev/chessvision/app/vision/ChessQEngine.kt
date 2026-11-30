@@ -32,7 +32,7 @@ interface FrameClassifier : AutoCloseable {
  * MIT, Copyright (c) 2026 ChessCam.
  */
 class ChessQEngine(context: Context, private val diagnosticDirectory: java.io.File? = null) : FrameClassifier {
-    private var croppedReads = 0
+    private var diagnosticReads = 0
     private val interpreter: Interpreter
     private val outputIndices: Map<Int, Int>
 
@@ -111,7 +111,7 @@ class ChessQEngine(context: Context, private val diagnosticDirectory: java.io.Fi
                 outputs.getValue(width).asFloatBuffer().get(values)
             }
             val observation = ChessQObservation(result(13), result(2), result(3), elapsedMs, rect, upright.width, upright.height)
-            if (roi != null && diagnosticDirectory != null && ++croppedReads == 10) {
+            if (diagnosticDirectory != null && ++diagnosticReads == 10) {
                 diagnosticDirectory.mkdirs()
                 fun save(name: String, image: Bitmap) {
                     java.io.File(diagnosticDirectory, name).outputStream().use {
