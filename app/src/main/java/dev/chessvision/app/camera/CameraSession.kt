@@ -114,12 +114,8 @@ class CameraSession(
                         if (diagnosticFrames == 80) Log.i(tag, "DIAGNOSTIC_COMPLETE frames=80")
                     }
                     val game = provisionalFilter.apply(tracker.update(probabilities, now), probabilities, now)
-                    if (game != lastGame) {
-                        Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
-                        lastGame = game
-                        main.post { if (!closed) onGame(game) }
-                    }
-                }
+                    publishGame(game)
+                } ?: publishGame(provisionalFilter.missing(tracker.snapshot(), now))
                 inferenceCount += result.inferenceCount
                 if (inferenceCount == 1 || inferenceCount % 40 == 0) {
                     Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma}")
@@ -137,6 +133,14 @@ class CameraSession(
             main.post { if (!closed) onStatus("Ошибка анализа кадра: ${error.message}") }
         } finally {
             image.close()
+        }
+    }
+
+    private fun publishGame(game: BayesianMoveTracker.Snapshot) {
+        if (game != lastGame) {
+            Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
+            lastGame = game
+            main.post { if (!closed) onGame(game) }
         }
     }
 
@@ -177,6 +181,7 @@ class CameraSession(
         executor.execute {
             try {
                 val corrected = tracker.replaceMoves(sanText)
+                provisionalFilter.reset()
                 lastGame = corrected
                 Log.i(tag, "GAME_CORRECTED moves=${corrected.moves} fen=${corrected.fen}")
                 main.post {

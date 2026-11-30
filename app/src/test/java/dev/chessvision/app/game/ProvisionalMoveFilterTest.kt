@@ -64,6 +64,79 @@ class ProvisionalMoveFilterTest {
         assertTrue("Real capture must remain visible on most frames: $visible", visible > 40)
     }
 
+    @Test fun realCastlingSequenceDoesNotInventAnotherMove() {
+        val before = "e4 e5 d4 exd4 Qxd4 Nc6 Qd1 Nf6 Nc3 Bb4 Nf3"
+        val tracker = BeamMoveTracker().apply { replaceMoves(before) }
+        val filter = ProvisionalMoveFilter()
+        val beforeFen = position(before)
+        val afterFen = position("$before O-O")
+        var count = 0
+        var castleSeen = false
+        GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/stable-castling.tsv.gz"))).bufferedReader().useLines { lines ->
+            lines.forEach { line ->
+                val (time, values) = line.split('\t')
+                val p = values.split(',').map { it.toFloat() }.toFloatArray()
+                val shown = filter.apply(tracker.update(p, time.toLong()), p, time.toLong())
+                assertTrue(shown.fen == beforeFen || shown.fen == afterFen)
+                assertTrue(shown.provisionalSan == null || (shown.fen == beforeFen && shown.provisionalSan == "O-O"))
+                castleSeen = castleSeen || shown.provisionalSan == "O-O" || shown.fen == afterFen
+                count++
+            }
+        }
+        assertEquals(80, count)
+        assertTrue(castleSeen)
+    }
+
+    private fun validatedQueen(): Pair<ProvisionalMoveFilter, BayesianMoveTracker.Snapshot> {
+        val filter = ProvisionalMoveFilter()
+        val state = BayesianMoveTracker.Snapshot(position(history), history, "Qd1")
+        val p = probabilities(position("$history Qd1"))
+        filter.apply(state, p, 0); filter.apply(state, p, 250)
+        assertEquals("Qd1", filter.apply(state, p, 500).provisionalSan)
+        return filter to state
+    }
+
+    @Test fun holdsBriefRawRetractionButExpiresWithoutRenewedSupport() {
+        val (filter, state) = validatedQueen()
+        val p = probabilities(position("$history Qd1"))
+        assertEquals("Qd1", filter.apply(state.copy(provisionalSan = null), p, 750).provisionalSan)
+        assertEquals("Qd1", filter.apply(state.copy(provisionalSan = null), p, 1250).provisionalSan)
+        assertNull(filter.apply(state.copy(provisionalSan = null), p, 1501).provisionalSan)
+        assertNull(filter.apply(state, p, 1750).provisionalSan)
+        assertNull(filter.apply(state, p, 2000).provisionalSan)
+        assertEquals("Qd1", filter.apply(state, p, 2250).provisionalSan)
+    }
+
+    @Test fun toleratesAmbiguousOccupancyButNotStrongContradiction() {
+        val (filter, state) = validatedQueen()
+        val p = probabilities(position("$history Qd1"))
+        val source = 35 * 13 // d4 is expected to be empty after Qd1.
+        for (j in 0 until 13) p[source + j] = if (j == 0) .49f else .51f / 12
+        assertEquals("Qd1", filter.apply(state, p, 750).provisionalSan)
+        assertEquals("Qd1", filter.apply(state, p, 1000).provisionalSan)
+        assertNull(filter.apply(state, probabilities(position(history)), 1100).provisionalSan)
+    }
+
+    @Test fun expiresOnLostBoardAndNeverCarriesAcrossConfirmedMoveOrClockReset() {
+        val (filter, state) = validatedQueen()
+        assertEquals("Qd1", filter.missing(state, 1000).provisionalSan)
+        assertNull(filter.missing(state, 1501).provisionalSan)
+        val (confirmedFilter, oldState) = validatedQueen()
+        val confirmed = oldState.copy(fen = position("$history Qd1"), moves = "$history Qd1", provisionalSan = null)
+        assertNull(confirmedFilter.apply(confirmed, probabilities(confirmed.fen), 750).provisionalSan)
+        val (clockFilter, clockState) = validatedQueen()
+        assertNull(clockFilter.apply(clockState, probabilities(position("$history Qd1")), 100).provisionalSan)
+    }
+
+    @Test fun competingCandidateMustQualifyIndependently() {
+        val (filter, state) = validatedQueen()
+        val p = probabilities(position("$history h3"))
+        val other = state.copy(provisionalSan = "h3")
+        assertNull(filter.apply(other, p, 750).provisionalSan)
+        assertNull(filter.apply(other, p, 1000).provisionalSan)
+        assertEquals("h3", filter.apply(other, p, 1250).provisionalSan)
+    }
+
     @Test fun supportsCastlingEnPassantAndPromotionIncludingTurnedInput() {
         for ((fen, san) in listOf(
             "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1" to "O-O",
