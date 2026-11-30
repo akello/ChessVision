@@ -46,12 +46,13 @@ class CameraSession(
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
-    // Paired diagnostics retain the original baseline; normal recognition uses the validated wider read.
+    // Paired diagnostics retain their crop baseline; normal recognition prefers a good full-frame read.
     private val vision = VisionPipeline(classifier,
         roiScale = if (roiComparisonOutput != null && !compareFullFrame) 1.0 else 1.4,
         preferFullFrame = roiComparisonOutput == null)
     private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it, compareFullFrame, initialMoves) }
     private val tracker = BeamMoveTracker().apply { replaceMoves(initialMoves) }
+    private val provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
@@ -112,7 +113,7 @@ class CameraSession(
                         diagnosticFrames++
                         if (diagnosticFrames == 80) Log.i(tag, "DIAGNOSTIC_COMPLETE frames=80")
                     }
-                    val game = tracker.update(probabilities, now)
+                    val game = provisionalFilter.apply(tracker.update(probabilities, now), probabilities, now)
                     if (game != lastGame) {
                         Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
                         lastGame = game
