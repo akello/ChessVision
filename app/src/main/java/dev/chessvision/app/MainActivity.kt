@@ -47,7 +47,9 @@ class MainActivity : ComponentActivity() {
     private fun startCamera() {
         if (session != null) return
         try {
-            val engine = ChessQEngine(this)
+            val debug = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            val engine = ChessQEngine(this, if (debug && intent.getBooleanExtra("captureInput", false))
+                java.io.File(filesDir, "input-diagnostic") else null)
             session = CameraSession(
                 activity = this,
                 previewView = previewView,

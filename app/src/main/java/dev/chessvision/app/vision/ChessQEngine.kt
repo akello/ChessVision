@@ -31,7 +31,8 @@ interface FrameClassifier : AutoCloseable {
  * Raw ChessQ v2 inference; crop preprocessing follows ChessCamRecorder v0.4.2 model.ts.
  * MIT, Copyright (c) 2026 ChessCam.
  */
-class ChessQEngine(context: Context) : FrameClassifier {
+class ChessQEngine(context: Context, private val diagnosticDirectory: java.io.File? = null) : FrameClassifier {
+    private var croppedReads = 0
     private val interpreter: Interpreter
     private val outputIndices: Map<Int, Int>
 
@@ -109,7 +110,32 @@ class ChessQEngine(context: Context) : FrameClassifier {
                 outputs.getValue(width).rewind()
                 outputs.getValue(width).asFloatBuffer().get(values)
             }
-            return ChessQObservation(result(13), result(2), result(3), elapsedMs, rect, upright.width, upright.height)
+            val observation = ChessQObservation(result(13), result(2), result(3), elapsedMs, rect, upright.width, upright.height)
+            if (roi != null && diagnosticDirectory != null && ++croppedReads == 10) {
+                diagnosticDirectory.mkdirs()
+                fun save(name: String, image: Bitmap) {
+                    java.io.File(diagnosticDirectory, name).outputStream().use {
+                        check(image.compress(Bitmap.CompressFormat.PNG, 100, it))
+                    }
+                }
+                save("sensor.png", bitmap)
+                save("upright.png", upright)
+                save("input.png", scaled)
+                val bytes = ByteArray(input.capacity())
+                input.duplicate().apply { rewind() }.get(bytes)
+                java.io.File(diagnosticDirectory, "input.rgba").writeBytes(bytes)
+                val metadata = org.json.JSONObject().apply {
+                    put("rotationDegrees", rotationDegrees)
+                    put("frameWidth", upright.width)
+                    put("frameHeight", upright.height)
+                    put("roi", org.json.JSONArray(listOf(rect.x, rect.y, rect.width, rect.height)))
+                    put("classes", org.json.JSONArray(observation.classes.toList()))
+                    put("positions", org.json.JSONArray(observation.positions.toList()))
+                }
+                java.io.File(diagnosticDirectory, "metadata.json").writeText(metadata.toString())
+                android.util.Log.i("ChessVision", "INPUT_CAPTURE_COMPLETE")
+            }
+            return observation
         } finally {
             if (scaled !== upright) scaled.recycle()
             if (upright !== bitmap) upright.recycle()

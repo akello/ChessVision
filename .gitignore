@@ -7,3 +7,4 @@ app/src/main/assets/chessq-v2.tflite
 .idea/
 java_pid*.hprof
 hs_err_pid*.log
+/diagnostics/
