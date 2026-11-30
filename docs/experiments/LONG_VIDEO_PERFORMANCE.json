@@ -1,0 +1,2011 @@
+{
+  "startLocal": "2026-11-30T23:17:49.399000",
+  "endLocal": "2026-11-30T23:48:03.207000",
+  "eventDurationSeconds": 1813.808,
+  "finalizeLog": "11-30 23:48:03.207 22483 22483 I ChessVision: VIDEO_FINALIZED error=0 bytes=341903189",
+  "firstFiveMinutes": {
+    "samples": 15,
+    "medianMs": 501.514271,
+    "p95SampledMs": 519.09776,
+    "maxSampledMs": 519.09776,
+    "lostSamples": 0,
+    "classifierCallsPerSecondBetweenSamples": 1.9991717716945834
+  },
+  "lastFiveMinutes": {
+    "samples": 14,
+    "medianMs": 507.291016,
+    "p95SampledMs": 520.07724,
+    "maxSampledMs": 520.07724,
+    "lostSamples": 0,
+    "classifierCallsPerSecondBetweenSamples": 1.9633532563346472
+  },
+  "comparisonWindowsOverlap": false,
+  "fiveMinuteBins": [
+    {
+      "fromSeconds": 0,
+      "toSeconds": 300,
+      "samples": 15,
+      "medianMs": 501.514271,
+      "p95SampledMs": 519.09776,
+      "maxSampledMs": 519.09776,
+      "lostSamples": 0,
+      "classifierCallsPerSecondBetweenSamples": 1.9991717716945834
+    },
+    {
+      "fromSeconds": 300,
+      "toSeconds": 600,
+      "samples": 14,
+      "medianMs": 508.16869799999995,
+      "p95SampledMs": 519.100521,
+      "maxSampledMs": 519.100521,
+      "lostSamples": 0,
+      "classifierCallsPerSecondBetweenSamples": 1.9419506147020595
+    },
+    {
+      "fromSeconds": 600,
+      "toSeconds": 900,
+      "samples": 15,
+      "medianMs": 506.55776,
+      "p95SampledMs": 524.570989,
+      "maxSampledMs": 524.570989,
+      "lostSamples": 0,
+      "classifierCallsPerSecondBetweenSamples": 1.9345700763464269
+    },
+    {
+      "fromSeconds": 900,
+      "toSeconds": 1200,
+      "samples": 14,
+      "medianMs": 515.2304945,
+      "p95SampledMs": 528.27974,
+      "maxSampledMs": 528.27974,
+      "lostSamples": 0,
+      "classifierCallsPerSecondBetweenSamples": 1.930709795753181
+    },
+    {
+      "fromSeconds": 1200,
+      "toSeconds": 1500,
+      "samples": 15,
+      "medianMs": 506.67625,
+      "p95SampledMs": 548.741406,
+      "maxSampledMs": 548.741406,
+      "lostSamples": 0,
+      "classifierCallsPerSecondBetweenSamples": 1.9425356333880242
+    },
+    {
+      "fromSeconds": 1500,
+      "toSeconds": 1800,
+      "samples": 15,
+      "medianMs": 506.902761,
+      "p95SampledMs": 520.07724,
+      "maxSampledMs": 520.07724,
+      "lostSamples": 0,
+      "classifierCallsPerSecondBetweenSamples": 1.9615947765533381
+    },
+    {
+      "fromSeconds": 1800,
+      "toSeconds": 1813.808,
+      "samples": 0
+    }
+  ],
+  "sampledInferences": [
+    {
+      "time": "11-30 23:18:02.090",
+      "elapsedSeconds": 12.691,
+      "count": 1680,
+      "ms": 502.643542,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:18:20.958",
+      "elapsedSeconds": 31.559,
+      "count": 1720,
+      "ms": 501.592917,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:18:41.683",
+      "elapsedSeconds": 52.284,
+      "count": 1760,
+      "ms": 501.514271,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:19:02.196",
+      "elapsedSeconds": 72.797,
+      "count": 1800,
+      "ms": 501.639584,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:19:19.655",
+      "elapsedSeconds": 90.256,
+      "count": 1840,
+      "ms": 500.282291,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:19:40.275",
+      "elapsedSeconds": 110.876,
+      "count": 1880,
+      "ms": 501.134062,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:19:57.669",
+      "elapsedSeconds": 128.27,
+      "count": 1920,
+      "ms": 501.403697,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:20:18.221",
+      "elapsedSeconds": 148.822,
+      "count": 1960,
+      "ms": 497.205208,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:20:38.964",
+      "elapsedSeconds": 169.565,
+      "count": 2000,
+      "ms": 519.09776,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:20:59.481",
+      "elapsedSeconds": 190.082,
+      "count": 2040,
+      "ms": 501.074792,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:21:19.989",
+      "elapsedSeconds": 210.59,
+      "count": 2080,
+      "ms": 502.131979,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:21:40.623",
+      "elapsedSeconds": 231.224,
+      "count": 2120,
+      "ms": 506.474947,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:22:01.166",
+      "elapsedSeconds": 251.767,
+      "count": 2160,
+      "ms": 500.358125,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:22:21.673",
+      "elapsedSeconds": 272.274,
+      "count": 2200,
+      "ms": 500.90875,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:22:42.206",
+      "elapsedSeconds": 292.807,
+      "count": 2240,
+      "ms": 509.969479,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:23:02.818",
+      "elapsedSeconds": 313.419,
+      "count": 2280,
+      "ms": 518.592812,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:23:23.396",
+      "elapsedSeconds": 333.997,
+      "count": 2320,
+      "ms": 504.645469,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:23:43.875",
+      "elapsedSeconds": 354.476,
+      "count": 2360,
+      "ms": 519.100521,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:24:04.528",
+      "elapsedSeconds": 375.129,
+      "count": 2400,
+      "ms": 509.100625,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:24:25.088",
+      "elapsedSeconds": 395.689,
+      "count": 2440,
+      "ms": 507.144115,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:24:45.697",
+      "elapsedSeconds": 416.298,
+      "count": 2480,
+      "ms": 504.591041,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:25:06.331",
+      "elapsedSeconds": 436.932,
+      "count": 2520,
+      "ms": 515.737656,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:25:26.838",
+      "elapsedSeconds": 457.439,
+      "count": 2560,
+      "ms": 504.382552,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:25:47.443",
+      "elapsedSeconds": 478.044,
+      "count": 2600,
+      "ms": 506.822708,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:26:08.052",
+      "elapsedSeconds": 498.653,
+      "count": 2640,
+      "ms": 506.692812,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:26:28.682",
+      "elapsedSeconds": 519.283,
+      "count": 2680,
+      "ms": 512.200677,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:26:49.295",
+      "elapsedSeconds": 539.896,
+      "count": 2720,
+      "ms": 514.398229,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:27:10.009",
+      "elapsedSeconds": 560.61,
+      "count": 2760,
+      "ms": 507.236771,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:27:30.590",
+      "elapsedSeconds": 581.191,
+      "count": 2800,
+      "ms": 513.521511,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:27:51.181",
+      "elapsedSeconds": 601.782,
+      "count": 2840,
+      "ms": 505.063124,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:28:11.793",
+      "elapsedSeconds": 622.394,
+      "count": 2880,
+      "ms": 520.946459,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:28:32.463",
+      "elapsedSeconds": 643.064,
+      "count": 2920,
+      "ms": 503.360885,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:28:53.136",
+      "elapsedSeconds": 663.737,
+      "count": 2960,
+      "ms": 511.665781,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:29:13.782",
+      "elapsedSeconds": 684.383,
+      "count": 3000,
+      "ms": 508.81276,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:29:34.387",
+      "elapsedSeconds": 704.988,
+      "count": 3040,
+      "ms": 503.436146,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:29:55.045",
+      "elapsedSeconds": 725.646,
+      "count": 3080,
+      "ms": 523.808386,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:30:15.651",
+      "elapsedSeconds": 746.252,
+      "count": 3120,
+      "ms": 504.370365,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:30:36.344",
+      "elapsedSeconds": 766.945,
+      "count": 3160,
+      "ms": 509.95,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:30:57.077",
+      "elapsedSeconds": 787.678,
+      "count": 3200,
+      "ms": 524.570989,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:31:17.831",
+      "elapsedSeconds": 808.432,
+      "count": 3240,
+      "ms": 499.417865,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:31:38.546",
+      "elapsedSeconds": 829.147,
+      "count": 3280,
+      "ms": 506.55776,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:31:59.225",
+      "elapsedSeconds": 849.826,
+      "count": 3320,
+      "ms": 505.473959,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:32:19.902",
+      "elapsedSeconds": 870.503,
+      "count": 3360,
+      "ms": 509.967083,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:32:40.651",
+      "elapsedSeconds": 891.252,
+      "count": 3400,
+      "ms": 504.110729,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:33:01.406",
+      "elapsedSeconds": 912.007,
+      "count": 3440,
+      "ms": 506.093854,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:33:22.160",
+      "elapsedSeconds": 932.761,
+      "count": 3480,
+      "ms": 516.709374,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:33:42.993",
+      "elapsedSeconds": 953.594,
+      "count": 3520,
+      "ms": 519.841354,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:34:03.810",
+      "elapsedSeconds": 974.411,
+      "count": 3560,
+      "ms": 528.27974,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:34:24.542",
+      "elapsedSeconds": 995.143,
+      "count": 3600,
+      "ms": 502.421302,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:34:45.228",
+      "elapsedSeconds": 1015.829,
+      "count": 3640,
+      "ms": 516.691823,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:35:06.004",
+      "elapsedSeconds": 1036.605,
+      "count": 3680,
+      "ms": 515.296927,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:35:26.744",
+      "elapsedSeconds": 1057.345,
+      "count": 3720,
+      "ms": 527.027292,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:35:47.527",
+      "elapsedSeconds": 1078.128,
+      "count": 3760,
+      "ms": 498.851979,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:36:08.300",
+      "elapsedSeconds": 1098.901,
+      "count": 3800,
+      "ms": 515.65026,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:36:28.894",
+      "elapsedSeconds": 1119.495,
+      "count": 3840,
+      "ms": 510.524375,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:36:49.491",
+      "elapsedSeconds": 1140.092,
+      "count": 3880,
+      "ms": 515.164062,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:37:10.118",
+      "elapsedSeconds": 1160.719,
+      "count": 3920,
+      "ms": 513.299739,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:37:30.737",
+      "elapsedSeconds": 1181.338,
+      "count": 3960,
+      "ms": 508.777135,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:37:51.269",
+      "elapsedSeconds": 1201.87,
+      "count": 4000,
+      "ms": 505.156718,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:38:11.829",
+      "elapsedSeconds": 1222.43,
+      "count": 4040,
+      "ms": 503.394531,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:38:32.360",
+      "elapsedSeconds": 1242.961,
+      "count": 4080,
+      "ms": 514.029583,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:38:52.971",
+      "elapsedSeconds": 1263.572,
+      "count": 4120,
+      "ms": 501.831041,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:39:13.622",
+      "elapsedSeconds": 1284.223,
+      "count": 4160,
+      "ms": 513.713489,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:39:34.311",
+      "elapsedSeconds": 1304.912,
+      "count": 4200,
+      "ms": 500.188333,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:39:54.891",
+      "elapsedSeconds": 1325.492,
+      "count": 4240,
+      "ms": 513.645156,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:40:15.433",
+      "elapsedSeconds": 1346.034,
+      "count": 4280,
+      "ms": 548.741406,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:40:36.043",
+      "elapsedSeconds": 1366.644,
+      "count": 4320,
+      "ms": 509.922447,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:40:56.535",
+      "elapsedSeconds": 1387.136,
+      "count": 4360,
+      "ms": 504.391198,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:41:17.279",
+      "elapsedSeconds": 1407.88,
+      "count": 4400,
+      "ms": 509.035052,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:41:37.920",
+      "elapsedSeconds": 1428.521,
+      "count": 4440,
+      "ms": 494.537187,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:41:58.528",
+      "elapsedSeconds": 1449.129,
+      "count": 4480,
+      "ms": 506.67625,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:42:19.013",
+      "elapsedSeconds": 1469.614,
+      "count": 4520,
+      "ms": 511.308229,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:42:39.552",
+      "elapsedSeconds": 1490.153,
+      "count": 4560,
+      "ms": 504.831927,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:43:00.411",
+      "elapsedSeconds": 1511.012,
+      "count": 4600,
+      "ms": 497.380417,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:43:21.040",
+      "elapsedSeconds": 1531.641,
+      "count": 4640,
+      "ms": 520.07724,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:43:39.960",
+      "elapsedSeconds": 1550.561,
+      "count": 4680,
+      "ms": 513.647448,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:43:58.745",
+      "elapsedSeconds": 1569.346,
+      "count": 4720,
+      "ms": 508.165573,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:44:19.388",
+      "elapsedSeconds": 1589.989,
+      "count": 4760,
+      "ms": 505.356562,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:44:39.937",
+      "elapsedSeconds": 1610.538,
+      "count": 4800,
+      "ms": 502.636875,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:45:00.540",
+      "elapsedSeconds": 1631.141,
+      "count": 4840,
+      "ms": 509.983385,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:45:21.079",
+      "elapsedSeconds": 1651.68,
+      "count": 4880,
+      "ms": 503.995625,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:45:41.805",
+      "elapsedSeconds": 1672.406,
+      "count": 4920,
+      "ms": 502.066198,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:46:02.418",
+      "elapsedSeconds": 1693.019,
+      "count": 4960,
+      "ms": 505.379531,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:46:23.088",
+      "elapsedSeconds": 1713.689,
+      "count": 5000,
+      "ms": 504.652603,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:46:43.717",
+      "elapsedSeconds": 1734.318,
+      "count": 5040,
+      "ms": 509.147968,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:47:04.591",
+      "elapsedSeconds": 1755.192,
+      "count": 5080,
+      "ms": 511.810781,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:47:25.306",
+      "elapsedSeconds": 1775.907,
+      "count": 5120,
+      "ms": 507.679271,
+      "geometry": "optical-flow"
+    },
+    {
+      "time": "11-30 23:47:45.893",
+      "elapsedSeconds": 1796.494,
+      "count": 5160,
+      "ms": 506.902761,
+      "geometry": "optical-flow"
+    }
+  ],
+  "analysisErrors": [],
+  "limitations": "Periodic samples, not all analyzed frames. Classifier counts include ROI retries. Device samples carry UTC timestamps; logcat local time is Europe/Moscow in this experiment.",
+  "lastVsFirstMedianChangePercent": 1.1518605419704953,
+  "deviceSamples": [
+    {
+      "timeUTC": "2026-11-30T20:18:29.120605+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   429060            TOTAL RSS:   610880      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 40972",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266  7004803 2026-11-30 23:18 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:18:59.619039+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   406082            TOTAL RSS:   588012      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 45448",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 11583658 2026-11-30 23:18 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:19:30.076860+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   406008            TOTAL RSS:   588004      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 50728",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 16979256 2026-11-30 23:19 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:20:00.493277+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   424618            TOTAL RSS:   606628      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 56600",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 22990526 2026-11-30 23:20 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:20:30.896421+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   423912            TOTAL RSS:   605988      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 62712",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 29238702 2026-11-30 23:20 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:21:01.273844+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   421066            TOTAL RSS:   603184      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 68644",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 35308057 2026-11-30 23:21 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:21:31.659909+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   410114            TOTAL RSS:   592276      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 74256",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 41052885 2026-11-30 23:21 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:22:02.063974+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   428732            TOTAL RSS:   610904      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 79700",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 46617189 2026-11-30 23:22 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:22:32.465705+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   436080            TOTAL RSS:   618260      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 85384",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 52434651 2026-11-30 23:22 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:23:02.881243+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   423348            TOTAL RSS:   605540      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 91132",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 58313281 2026-11-30 23:23 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:23:33.320431+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   425604            TOTAL RSS:   607808      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 96360",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 63662146 2026-11-30 23:23 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:24:03.746773+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418992            TOTAL RSS:   601248      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 102028",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 69460562 2026-11-30 23:24 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:24:34.186765+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   421860            TOTAL RSS:   604124      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 107460",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 75014909 2026-11-30 23:24 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:25:04.654160+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   430368            TOTAL RSS:   612664      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 113156",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 80846643 2026-11-30 23:25 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:25:35.118194+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   464736            TOTAL RSS:   647036      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 118832",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 86651428 2026-11-30 23:25 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:26:05.580526+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   411312            TOTAL RSS:   593620      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 124380",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 92325264 2026-11-30 23:26 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:26:36.006977+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418744            TOTAL RSS:   601060      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 129932",
+        "-rw------- 1 u0_a266 u0_a266 34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 98008336 2026-11-30 23:26 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:27:06.433119+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   421708            TOTAL RSS:   604036      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 135160",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 103355265 2026-11-30 23:27 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:27:36.833572+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   427836            TOTAL RSS:   610168      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 140764",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 109086951 2026-11-30 23:27 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:28:07.271599+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420132            TOTAL RSS:   602468      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 146260",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 114711413 2026-11-30 23:28 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:28:37.721889+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "420"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   454320            TOTAL RSS:   636660      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 152196",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 120779215 2026-11-30 23:28 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:29:08.170605+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   421936            TOTAL RSS:   604284      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 157772",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 126487677 2026-11-30 23:29 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:29:38.603852+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420624            TOTAL RSS:   602976      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 163208",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 132047047 2026-11-30 23:29 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:30:09.070177+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420520            TOTAL RSS:   602876      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 168832",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 137800499 2026-11-30 23:30 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:30:39.537978+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   414176            TOTAL RSS:   596540      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 174676",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 143781226 2026-11-30 23:30 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:31:10.089459+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   427712            TOTAL RSS:   610080      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 180220",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 149451036 2026-11-30 23:31 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:31:40.574386+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   427716            TOTAL RSS:   610088      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 186036",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 155402129 2026-11-30 23:31 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:32:11.057009+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   421856            TOTAL RSS:   604232      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 191820",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 161319602 2026-11-30 23:32 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:32:41.501535+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   419756            TOTAL RSS:   602140      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 197344",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 166967881 2026-11-30 23:32 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:33:11.962004+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   434732            TOTAL RSS:   617124      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 203124",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 172881770 2026-11-30 23:33 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:33:42.449157+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   446008            TOTAL RSS:   628408      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 208516",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 178397431 2026-11-30 23:33 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:34:12.898100+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   419052            TOTAL RSS:   601456      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 214188",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 184198787 2026-11-30 23:34 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:34:43.362053+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   424120            TOTAL RSS:   606524      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 219872",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 190016150 2026-11-30 23:34 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:35:13.821089+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420016            TOTAL RSS:   602424      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 225100",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 195360977 2026-11-30 23:35 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:35:44.331130+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   419372            TOTAL RSS:   601852      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 230712",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 201102466 2026-11-30 23:35 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:36:14.801786+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   414784            TOTAL RSS:   597264      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 236748",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:36 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:36:45.292068+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   414200            TOTAL RSS:   596680      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 242428",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:36 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:37:15.802121+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   432116            TOTAL RSS:   614600      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 247944",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:37 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:37:46.258463+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   417536            TOTAL RSS:   600020      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 253204",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:37 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:38:16.722110+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420536            TOTAL RSS:   603024      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 258620",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:38 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:38:47.211035+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   416720            TOTAL RSS:   599208      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 263728",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:38 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:39:17.672118+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   417580            TOTAL RSS:   600068      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 268776",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 244295057 2026-11-30 23:39 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:39:48.152766+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418728            TOTAL RSS:   601220      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 274520",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:39 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:40:18.635108+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   455080            TOTAL RSS:   637572      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 279884",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:40 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:40:49.082843+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418884            TOTAL RSS:   601376      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 285244",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:40 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:41:19.551695+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   422744            TOTAL RSS:   605236      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 290808",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:41 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:41:50.053532+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420964            TOTAL RSS:   603460      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 296148",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:41 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:42:20.522100+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   423348            TOTAL RSS:   605844      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 301756",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:42 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:42:50.947627+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   417312            TOTAL RSS:   599808      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 307496",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:42 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:43:21.345217+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   415772            TOTAL RSS:   598272      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 313724",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:43 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:43:51.775094+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   485232            TOTAL RSS:   667732      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 320320",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 293258278 2026-11-30 23:43 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:44:22.192861+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418724            TOTAL RSS:   601228      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 325696",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:44 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:44:52.629322+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418388            TOTAL RSS:   600896      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 331664",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:44 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:45:23.099387+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   422556            TOTAL RSS:   605064      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 337452",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:45 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:45:53.543640+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   415272            TOTAL RSS:   597780      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 343608",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:45 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:46:24.030234+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   419988            TOTAL RSS:   602496      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 349316",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:46 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:46:54.529461+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420580            TOTAL RSS:   603220      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 355180",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:46 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:47:25.002852+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   420664            TOTAL RSS:   603184      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 361236",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:47 chessvision-1796069869381.mp4"
+      ]
+    },
+    {
+      "timeUTC": "2026-11-30T20:47:55.460009+00:00",
+      "battery": {
+        "AC powered": "true",
+        "USB powered": "false",
+        "Wireless powered": "false",
+        "level": "100",
+        "temperature": "430"
+      },
+      "memorySummary": [
+        "TOTAL PSS:   418716            TOTAL RSS:   601236      TOTAL SWAP (KB):     1156"
+      ],
+      "thermalStatus": [
+        "Thermal Status: 0"
+      ],
+      "appPid": "22483",
+      "recordings": [
+        "total 366760",
+        "-rw------- 1 u0_a266 u0_a266  34904719 2026-11-30 23:12 chessvision-1796069375704.mp4",
+        "-rw------- 1 u0_a266 u0_a266 351909426 2026-11-30 23:47 chessvision-1796069869381.mp4"
+      ]
+    }
+  ]
+}

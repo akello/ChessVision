@@ -1,0 +1,38 @@
+{
+  "date": "2026-11-30",
+  "installedAndroidCommit": "0346ae3",
+  "repositoryHeadAtStart": "c5756c2",
+  "apkSHA256": "976fdf1b209cc1e407c41941dc7a41c6b5d482f4b5c78c569b31b0fc017ffccd",
+  "videoSHA256": "85b7e2b32dc844a786fc05c1ebc576d54524293bb76d29fe2b1c97532ead89ec",
+  "fileBytes": 341903189,
+  "phonePath": "files/recordings/chessvision-1796069869381.mp4",
+  "decode": {
+    "audioTracks": 0,
+    "codec": "avc1",
+    "completed": true,
+    "decodedFrames": 54402,
+    "durationSeconds": 1813.4337,
+    "encodedHeight": 1280,
+    "encodedWidth": 720,
+    "firstPTS": 0,
+    "lastPTS": 1813.400411111111,
+    "maxFrameGapSeconds": 0.06666666666666288,
+    "nominalFPS": 29.999441146850586,
+    "nonIncreasingPTS": 0,
+    "preferredTransform": [
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+    ],
+    "readerError": "",
+    "videoTracks": 1
+  },
+  "previewInspection": "First and last decoded frames inspected. Full physical board visible; final image is consistent with the requested six half-moves. Other frames decoded, not individually visually inspected.",
+  "beforeStartBatteryTemperatureC": 41,
+  "processRestarted": false,
+  "manualHistoryCorrection": false,
+  "videoRetainedOnPhone": true
+}
