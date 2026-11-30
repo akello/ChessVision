@@ -10,6 +10,7 @@ data class VisionFrameResult(
     val inferenceCount: Int,
     val inferenceMs: Double,
     val probabilities: FloatArray?,
+    val observation: ChessQObservation? = null,
 )
 
 /**
@@ -37,7 +38,7 @@ class VisionPipeline(private val classifier: FrameClassifier) {
         val useRead = autoCrop.update(fit, observation.frameWidth, observation.frameHeight, nowMs)
         val candidate = if (useRead) decodeCandidate(observation.classes) else null
         return VisionFrameResult(candidate, fit, autoCrop.roi != null, inferenceCount, elapsedMs,
-            if (useRead) observation.classes else null)
+            if (useRead) observation.classes else null, observation)
     }
 
     companion object {

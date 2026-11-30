@@ -1,0 +1,71 @@
+{
+  "frames": 80,
+  "durationMs": 24496,
+  "baseline": {
+    "acceptedFrames": 79,
+    "meanCorrectSquares": 56.5625,
+    "minCorrectSquares": 55,
+    "maxCorrectSquares": 59,
+    "perfectFrames": 0,
+    "meanCorrectOccupied": 27.675,
+    "meanCorrectEmpty": 28.8875,
+    "meanInferenceMs": 107.12189445,
+    "histories": {
+      "": 2,
+      "Nf3": 2,
+      "Nf3 e5": 6,
+      "Nf3 e5 g3": 70
+    },
+    "transitions": [
+      {
+        "timeMs": 0,
+        "shownSAN": ""
+      },
+      {
+        "timeMs": 879,
+        "shownSAN": "Nf3"
+      },
+      {
+        "timeMs": 1797,
+        "shownSAN": "Nf3 e5"
+      },
+      {
+        "timeMs": 4788,
+        "shownSAN": "Nf3 e5 g3"
+      }
+    ],
+    "lastMoves": "1. Nf3 e5 ",
+    "lastProvisional": "g3"
+  },
+  "wide": {
+    "acceptedFrames": 80,
+    "meanCorrectSquares": 63.85,
+    "minCorrectSquares": 60,
+    "maxCorrectSquares": 64,
+    "perfectFrames": 73,
+    "meanCorrectOccupied": 31.925,
+    "meanCorrectEmpty": 31.925,
+    "meanInferenceMs": 105.32035275,
+    "histories": {
+      "": 1,
+      "e4": 1,
+      "e4 e5": 78
+    },
+    "transitions": [
+      {
+        "timeMs": 0,
+        "shownSAN": ""
+      },
+      {
+        "timeMs": 440,
+        "shownSAN": "e4"
+      },
+      {
+        "timeMs": 879,
+        "shownSAN": "e4 e5"
+      }
+    ],
+    "lastMoves": "1. e4 ",
+    "lastProvisional": "e5"
+  }
+}

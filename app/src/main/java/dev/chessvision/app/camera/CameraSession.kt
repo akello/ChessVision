@@ -39,11 +39,13 @@ class CameraSession(
     private val onGame: (BayesianMoveTracker.Snapshot) -> Unit,
     private val onRecording: (Boolean, String?) -> Unit,
     private val diagnosticOutput: File? = null,
+    private val roiComparisonOutput: File? = null,
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
     private val vision = VisionPipeline(classifier)
+    private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it) }
     private val tracker = BeamMoveTracker()
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
@@ -96,6 +98,7 @@ class CameraSession(
             val bitmap = image.toBitmap()
             try {
                 val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now)
+                roiProbe?.observe(bitmap, image.imageInfo.rotationDegrees, now, result)
                 result.probabilities?.let { probabilities ->
                     // Explicit debug-only capture: at most 80 probability frames, no camera images.
                     if (diagnosticOutput != null && diagnosticFrames < 80) {
