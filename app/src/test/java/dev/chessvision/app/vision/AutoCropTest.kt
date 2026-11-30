@@ -5,6 +5,31 @@ import org.junit.Test
 
 /** Mirrors board acquisition, motion and loss cases in ChessCamRecorder v0.4.2 autoCrop.test.ts. */
 class AutoCropTest {
+    @Test fun wideReadKeepsCentreAndDoesNotGrowOnRepeatedFits() {
+        val crop = AutoCrop(1.4)
+        val board = fit(500.0, 300.0)
+        val proposal = crop.propose(board, 1280, 720)!!
+        crop.update(board, 1280, 720, 0)
+        val base = crop.roi!!
+        assertEquals(base.width * 1.4, crop.readRoi!!.width, 1e-9)
+        assertEquals(base.x + base.width / 2, crop.readRoi!!.x + crop.readRoi!!.width / 2, 1e-9)
+        assertEquals(proposal, crop.readRoi)
+        repeat(20) { crop.update(board, 1280, 720, (it + 1) * 250L) }
+        assertEquals(proposal, crop.readRoi)
+        crop.update(null, 1280, 720, 9000)
+        assertNull(crop.readRoi)
+        crop.update(board, 1280, 720, 9250)
+        assertEquals(proposal, crop.readRoi)
+    }
+
+    @Test fun wideReadFollowsMovedBoardWithoutCompoundingScale() {
+        val crop = AutoCrop(1.4)
+        crop.update(fit(500.0, 300.0), 1280, 720, 0)
+        val initial = crop.readRoi!!
+        repeat(3) { crop.update(fit(530.0, 300.0), 1280, 720, (it + 1) * 250L) }
+        assertEquals(initial.x + 30, crop.readRoi!!.x, 1e-9)
+        assertEquals(initial.width, crop.readRoi!!.width, 1e-9)
+    }
     private fun fit(x: Double, y: Double, size: Double = 200.0, inliers: Int = 64, sigma: Double = 0.1) =
         BoardFit(listOf(Point(x, y), Point(x + size, y), Point(x + size, y + size), Point(x, y + size)), inliers, sigma)
 

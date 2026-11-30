@@ -17,11 +17,11 @@ data class VisionFrameResult(
  * Follows ChessCamRecorder v0.4.2 recorder.ts: full-frame search, proposal, then crop-only reads.
  * MIT, Copyright (c) 2026 ChessCam.
  */
-class VisionPipeline(private val classifier: FrameClassifier) {
-    private val autoCrop = AutoCrop()
+class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double = 1.4) {
+    private val autoCrop = AutoCrop(roiScale)
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long): VisionFrameResult {
-        var observation = classifier.classify(bitmap, rotationDegrees, autoCrop.roi)
+        var observation = classifier.classify(bitmap, rotationDegrees, autoCrop.readRoi)
         var inferenceCount = 1
         var elapsedMs = observation.inferenceMs
         var fit = BoardGeometry.fitBoard(observation.positions, observation.readRect)

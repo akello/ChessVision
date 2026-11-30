@@ -44,7 +44,8 @@ class CameraSession(
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
     private val executor = Executors.newSingleThreadExecutor()
-    private val vision = VisionPipeline(classifier)
+    // Paired diagnostics retain the original baseline; normal recognition uses the validated wider read.
+    private val vision = VisionPipeline(classifier, roiScale = if (roiComparisonOutput != null) 1.0 else 1.4)
     private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it) }
     private val tracker = BeamMoveTracker()
     private var lastGame = tracker.snapshot()

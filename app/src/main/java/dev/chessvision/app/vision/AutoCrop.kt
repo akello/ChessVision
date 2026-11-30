@@ -5,7 +5,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Port of ChessCamRecorder v0.4.2 src/vision/autoCrop.ts (MIT, Copyright (c) 2026 ChessCam). */
-class AutoCrop {
+class AutoCrop(private val readScale: Double = 1.0) {
+    init { require(readScale.isFinite() && readScale >= 1.0) }
     companion object {
         const val PAD = 0.15
         const val TOP_WIDTH_PAD = 0.25
@@ -38,6 +39,14 @@ class AutoCrop {
 
     var roi: Roi? = null
         private set
+    // Keep tracking geometry in the upstream ROI; expand only the rectangle read by the model.
+    val readRoi: Roi? get() = roi?.let(::expandForRead)
+
+    private fun expandForRead(rect: Roi): Roi = Roi(
+        rect.x - rect.width * (readScale - 1) / 2,
+        rect.y - rect.height * (readScale - 1) / 2,
+        rect.width * readScale, rect.height * readScale,
+    )
     private var anchor: Roi? = null
     private val recent = ArrayDeque<BoardFit>()
     private var lastGood = 0L
@@ -53,7 +62,7 @@ class AutoCrop {
             fit.sigma > PROPOSE_SIGMA || !BoardGeometry.convex(fit.corners)
         ) return null
         val box = BoardGeometry.boundingBox(fit.corners)
-        return if (plausible(box, width, height)) padBox(box) else null
+        return if (plausible(box, width, height)) expandForRead(padBox(box)) else null
     }
 
     /** Returns whether this cropped read can be passed to the piece tracker. */
