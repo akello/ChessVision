@@ -42,10 +42,11 @@ import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** 30-second CameraX + LiteRT + local MP4 compatibility probe; no audio or uploads. */
+/** Timed CameraX + LiteRT + local MP4 compatibility probe; no audio or uploads. */
 public final class CameraProbeActivity extends ComponentActivity {
     private static final String TAG = "ChessVisionCameraProbe";
-    private static final long DURATION_MS = 30_000;
+    private static final int DEFAULT_DURATION_SECONDS = 30;
+    private static final int MAX_DURATION_SECONDS = 1800;
     private static final long ANALYSIS_INTERVAL_MS = 250;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -62,6 +63,7 @@ public final class CameraProbeActivity extends ComponentActivity {
     private volatile int lastWidth;
     private volatile int lastHeight;
     private boolean noInference;
+    private int durationSeconds;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -78,6 +80,8 @@ public final class CameraProbeActivity extends ComponentActivity {
             return;
         }
         noInference = getIntent().getBooleanExtra("no_inference", false);
+        durationSeconds = Math.max(1, Math.min(MAX_DURATION_SECONDS,
+                getIntent().getIntExtra("duration_seconds", DEFAULT_DURATION_SECONDS)));
         if (!noInference) {
             try {
                 interpreter = makeInterpreter();
@@ -102,7 +106,7 @@ public final class CameraProbeActivity extends ComponentActivity {
                 VideoCapture<Recorder> capture = VideoCapture.withOutput(recorder);
                 provider.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis, capture);
                 Log.i(TAG, "BOUND preview+analysis+video mode=" + (noInference ? "camera-only" : "with-litert"));
-                status.setText("CameraX probe: recording 30 s");
+                status.setText("CameraX probe: recording " + durationSeconds + " s");
                 File video = new File(getFilesDir(), "camera-probe.mp4");
                 if (video.exists() && !video.delete()) throw new IllegalStateException("Could not clear old MP4");
                 recording = recorder.prepareRecording(this, new FileOutputOptions.Builder(video).build())
@@ -127,7 +131,7 @@ public final class CameraProbeActivity extends ComponentActivity {
                     Recording active = recording;
                     recording = null;
                     if (active != null) active.stop();
-                }, DURATION_MS);
+                }, durationSeconds * 1000L);
             } catch (Exception e) { fail("bind or record", e); }
         }, ContextCompat.getMainExecutor(this));
     }
