@@ -1,0 +1,9 @@
+# LiteRT Android probe
+
+Одноразовый Java/Android эксперимент для проверки ChessQ v2 на локальном LiteRT 2.4.0 CPU. Вводы — нулевой RGBA `uint8 [1,320,320,4]` (тот же warm-up тензор, что в `ChessCamRecorder/src/vision/model.ts`) и синтетическая доска 8×8 с клетками 40×40 пикселей, оттенками 220/80 и alpha 255. Проба записывает выходы в `{blank,board}-{13,2,3}.bin` во внутренние файлы приложения. Никаких разрешений или сетевых вызовов нет.
+
+Модель не хранится в Git. Поместить закреплённый файл из [UPSTREAM.md](../../docs/UPSTREAM.md) в `app/src/main/assets/chessq-v2.tflite`, проверить SHA-256. В `local.properties` указать `sdk.dir`, затем выполнить `./gradlew :app:assembleDebug`. Установить APK через `adb install -r app/build/outputs/apk/debug/app-debug.apk` и запустить `adb shell am start -n dev.chessvision.probe/.ProbeActivity`. Результат виден по тегу `ChessVisionProbe` в logcat. Эмулятор показывает совместимость операторов, но не скорость или нагрев на реальном телефоне.
+
+Для веб-сравнения клонировать закреплённый ChessCamRecorder v0.4.2 в отдельный каталог и выполнить в нём `npm ci --ignore-scripts`. Скопировать туда `web-probe.html` как `probe.html`, а модель — как `probe-assets/model.tflite`. Запустить в этом каталоге `python3 -m http.server 8765 --bind 127.0.0.1`. Затем выполнить headless Chrome с `--virtual-time-budget=60000 --dump-dom http://127.0.0.1:8765/probe.html` и сохранить stdout в `web-output.html`. Страница использует только локальные LiteRT.js/WASM и модель.
+
+Для каждого `fixture` из `blank`, `board` и `width` из `13`, `2`, `3` выгрузить файл из эмулятора: `adb exec-out run-as dev.chessvision.probe cat files/<fixture>-<width>.bin > <fixture>-<width>.bin`. Сложить шесть файлов в один каталог и запустить `python3 compare_outputs.py web-output.html <каталог>`. Допуск абсолютной ошибки — `10⁻⁵`. Проверенные значения записаны в [LITERT_PROBE.md](../../docs/LITERT_PROBE.md).

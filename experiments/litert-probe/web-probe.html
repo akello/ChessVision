@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8">
+<pre id="result">pending</pre>
+<script type="importmap">{"imports":{"@litertjs/wasm-utils":"/node_modules/@litertjs/wasm-utils/dist/index.js"}}</script>
+<script type="module">
+import {loadLiteRt, loadAndCompile, Tensor} from '/node_modules/@litertjs/core/dist/index.js';
+try {
+  await loadLiteRt('/node_modules/@litertjs/core/wasm/', {threads:false});
+  const model = await loadAndCompile('/probe-assets/model.tflite', {accelerator:'wasm',cpuOptions:{numThreads:1}});
+  const result = {};
+  for (const fixture of ['blank','board']) {
+    const pixels = new Uint8Array(320*320*4);
+    if (fixture === 'board') for (let y=0;y<320;y++) for (let x=0;x<320;x++) {
+      const shade = ((Math.floor(x/40)+Math.floor(y/40))&1)===0 ? 220 : 80;
+      const i=(y*320+x)*4;
+      pixels[i]=shade; pixels[i+1]=shade; pixels[i+2]=shade; pixels[i+3]=255;
+    }
+    const input = new Tensor(pixels,[1,320,320,4]);
+    const outputs = await model.run(input);
+    result[fixture] = outputs.map((tensor) => {
+      const values=tensor.toTypedArray();
+      const bytes=new Uint8Array(values.buffer,values.byteOffset,values.byteLength);
+      let binary='';
+      for (let i=0;i<bytes.length;i+=1024) binary+=String.fromCharCode(...bytes.subarray(i,i+1024));
+      return {length:values.length,base64:btoa(binary)};
+    });
+    outputs.forEach(x=>x.delete()); input.delete();
+  }
+  document.getElementById('result').textContent=JSON.stringify(result);
+  model.delete();
+} catch (e) { document.getElementById('result').textContent='ERROR '+(e.stack||e); }
+</script>
