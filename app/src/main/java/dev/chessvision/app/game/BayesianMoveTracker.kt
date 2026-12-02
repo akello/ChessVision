@@ -1,6 +1,7 @@
 package dev.chessvision.app.game
 
 import com.github.bhlangonijr.chesslib.Board
+import com.github.bhlangonijr.chesslib.Piece
 import com.github.bhlangonijr.chesslib.move.Move
 import com.github.bhlangonijr.chesslib.move.MoveList
 import kotlin.math.exp
@@ -26,7 +27,7 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
         private const val REFERENCE_INTERVAL = 250.0
         private const val MAX_INTERVAL = 1000.0
         // Wall-clock support continuity, separate from the upstream probability time-step cap.
-        private const val MAX_OBSERVATION_INTERVAL_MS = 2000L
+        private const val MAX_OBSERVATION_INTERVAL_MS = ObservationTiming.MAX_FRAME_INTERVAL_MS
         private const val MOVE_CHANCE = 0.01
         private const val TEMPERATURE = 3.0
         private const val FLOOR = 0.05
@@ -70,6 +71,7 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
     private var lastTime: Long? = null
     private var supportedSince = LongArray(0)
     private var supportedFrames = IntArray(0)
+    private val legalObservations = LegalObservationMatcher()
     var frameLogLikelihood: Double = 0.0
         private set
 
@@ -163,6 +165,17 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
         val moveChance = if (steps == 1.0) MOVE_CHANCE else 1 - (1 - MOVE_CHANCE).pow(steps)
         val evidenceWeight = EVIDENCE_WEIGHT * steps
         val oldNone = none
+        // A capture followed by recapture has no visible intermediate occupancy. Without a
+        // direct two-ply entry its parent can be gated out forever. Reopen only the uniquely
+        // observed whole-board placement with an unambiguous first move, using existing hypotheses.
+        val observedPlacement = if (requireOccupancyEvidence) legalObservations.uniqueColorPlacement(board.fen,classes) else null
+        val observedLabels = observedPlacement?.let(::labels)
+        val matchingReplies = if (observedLabels == null) emptyList() else hypotheses.indices.filter {
+            hypotheses[it].parent >= 0 && hypotheses[it].labels.contentEquals(observedLabels)
+        }
+        val replyEntries = if (matchingReplies.map { hypotheses[it].first }.distinct().size == 1)
+            matchingReplies.toSet() else emptySet()
+        val replyEntryChance = if (replyEntries.isEmpty()) 0.0 else moveChance * moveChance
         for (i in hypotheses.indices) {
             val h = hypotheses[i]
             next[i] = if (h.parent < 0) {
@@ -173,9 +186,31 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
             }
         }
         var newNone = oldNone * (1 - moveChance)
+        if (replyEntryChance > 0) {
+            // Reserve a small prior for recovery even when the old 'none' posterior underflowed
+            // to zero. This is a normalized mixture, not a forced decision or synthetic image.
+            newNone *= 1 - replyEntryChance
+            for (i in next.indices) next[i] = next[i] * (1 - replyEntryChance) +
+                if (i in replyEntries) replyEntryChance / replyEntries.size else 0.0
+        }
 
         val logs = DoubleArray(64 * 13)
         for (square in 0 until 64) {
+            if (requireOccupancyEvidence) {
+                // Known-history Android tracking marginalizes type: compare measured empty/
+                // white/black likelihoods. Piece identities still come from legal moves.
+                val offset = square * 13
+                val groups = doubleArrayOf(max(0.0, classes[offset].toDouble()),
+                    (1..6).sumOf { max(0.0, classes[offset + it].toDouble()) },
+                    (7..12).sumOf { max(0.0, classes[offset + it].toDouble()) })
+                val softened = groups.map { max(it, 1e-30).pow(1 / TEMPERATURE) }
+                val total = softened.sum()
+                for (label in 0 until 13) {
+                    val group = when (label) { 0 -> 0; in 1..6 -> 1; else -> 2 }
+                    logs[offset + label] = ln((1 - FLOOR) * softened[group] / total + FLOOR / 3)
+                }
+                continue
+            }
             var total = 0.0
             for (label in 0 until 13) {
                 val value = max(classes[square * 13 + label].toDouble(), 1e-30).pow(1 / TEMPERATURE)
@@ -218,7 +253,8 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
         for (i in hypotheses.indices) {
             val h = hypotheses[i]
             if (requireOccupancyEvidence) {
-                val supported = root.indices.all { square ->
+                val supported = promotionSupported(firsts[h.first].move,h.labels,classes,turnedInput) &&
+                    (h.second?.let { promotionSupported(it,h.labels,classes,turnedInput) } != false) && root.indices.all { square ->
                     if (h.labels[square] == root[square]) true
                     // Occupancy alone cannot justify a black move onto an observed white piece.
                     // Sum types within the expected color; never rewrite the model labels.
@@ -301,6 +337,17 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
     }
 
     private fun singleIndex(first: Int): Int = hypotheses.indexOfFirst { it.first == first && it.parent < 0 }
+
+    private fun promotionSupported(move: Move, placement: IntArray, classes: FloatArray, turned: Boolean): Boolean {
+        if (move.promotion == Piece.NONE) return true
+        val square = (7 - move.to.ordinal / 8) * 8 + move.to.ordinal % 8
+        val label = CLASSES.indexOf(move.promotion.fenSymbol.single())
+        // Color cannot identify a promoted piece. If it was already captured, abstain too.
+        if (placement[square] != label) return false
+        val offset = (if (turned) 63-square else square) * 13
+        val total = (0 until 13).sumOf { max(0.0,classes[offset+it].toDouble()) }
+        return total > 0 && classes[offset+label] / total > 0.5
+    }
 
     private fun commit(firstIndex: Int) {
         val played = firsts[firstIndex]

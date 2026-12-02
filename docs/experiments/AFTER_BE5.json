@@ -1,0 +1,140 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Europe/Moscow",
+  "baseCommit": "8174706",
+  "oldAppCommit": "8c44a52",
+  "device": "HONOR VER-N49 Android 15",
+  "installedFixedApkSha256": "987d964133a965ce354d1efe05f09f033f30b11b4196b8b2cb0a354fd1c1fd30",
+  "windows": {
+    "Rf7": {
+      "frames": 30,
+      "placement": "6k1/p4rp1/2p1p2p/2PnB3/8/6Q1/P4PPP/R5K1",
+      "exactCells": {
+        "63": 30
+      },
+      "colorCells": {
+        "64": 30
+      },
+      "typeErrors": {
+        "e5: P instead B": 30
+      },
+      "colorErrors": {},
+      "medianIntervalMs": 839
+    },
+    "Bxg7": {
+      "frames": 19,
+      "placement": "6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1",
+      "exactCells": {
+        "63": 13,
+        "64": 6
+      },
+      "colorCells": {
+        "64": 19
+      },
+      "typeErrors": {
+        "g7: P instead B": 13
+      },
+      "colorErrors": {},
+      "medianIntervalMs": 852.0
+    },
+    "Rxg7_missed": {
+      "frames": 80,
+      "placement": "6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1",
+      "exactCells": {
+        "62": 75,
+        "63": 4,
+        "61": 1
+      },
+      "colorCells": {
+        "64": 80
+      },
+      "typeErrors": {
+        "g7: p instead r": 75,
+        "d5: r instead n": 80,
+        "g3: P instead Q": 2
+      },
+      "colorErrors": {},
+      "medianIntervalMs": 853
+    },
+    "Rxg7_recovered_slow": {
+      "frames": 57,
+      "placement": "6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1",
+      "exactCells": {
+        "62": 6,
+        "64": 1,
+        "63": 11,
+        "60": 31,
+        "61": 8
+      },
+      "colorCells": {
+        "64": 18,
+        "62": 39
+      },
+      "typeErrors": {
+        "g7: p instead r": 45,
+        "d5: r instead n": 1,
+        "g3: P instead Q": 47,
+        "d8: r instead .": 39,
+        "c6: . instead p": 39
+      },
+      "colorErrors": {
+        "d8: 2 instead 0": 39,
+        "c6: 0 instead 2": 39
+      },
+      "medianIntervalMs": 2019.5
+    },
+    "Rxg7_fixed": {
+      "frames": 42,
+      "placement": "6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1",
+      "exactCells": {
+        "63": 6,
+        "62": 29,
+        "61": 7
+      },
+      "colorCells": {
+        "64": 30,
+        "63": 12
+      },
+      "typeErrors": {
+        "g7: p instead r": 10,
+        "d5: r instead n": 28,
+        "g3: P instead Q": 28,
+        "d8: r instead .": 12,
+        "g2: . instead P": 7
+      },
+      "colorErrors": {
+        "d8: 2 instead 0": 12
+      },
+      "medianIntervalMs": 892
+    },
+    "Qxg7_missed": {
+      "frames": 80,
+      "placement": "6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1",
+      "exactCells": {
+        "63": 80
+      },
+      "colorCells": {
+        "63": 80
+      },
+      "typeErrors": {
+        "d8: r instead .": 80
+      },
+      "colorErrors": {
+        "d8: 2 instead 0": 80
+      },
+      "medianIntervalMs": 1979
+    }
+  },
+  "unitTests": {
+    "tests": 65,
+    "failures": 0,
+    "errors": 0
+  },
+  "lastLogTime": "12-02 21:02:05.835",
+  "finalStatus": "Rxg7 recovery passed; Qxg7+ missed due false occupied d8, confirmed through Bxg7",
+  "fixedGameEvents": [
+    "12-02 20:57:32.816  3196  3583 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6 4. Bxc4 e6 5. Nf3 Be7 6. O-O O-O 7. Qe2 Nc6 8. Rd1 Bd6 9. e4 e5 10. d5 Nd4 11. Nxd4 exd4 12. Rxd4 c5 13. dxc6 bxc6 14. e5 Bxe5 15. Rxd8 Rxd8 16. Nc3 Bxc3 17. bxc3 Rd1+ 18. Qxd1 Be6 19. Bxe6 fxe6 20. Qf3 Nd5 21. c4 Nb6 22. Be3 Rd8 23. c5 Nd5 24. Bd4 h6 25. Qg3 Rd7 26. Be5 Rf7 27. Bxg7  provisional=null fen=6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27",
+    "12-02 20:57:35.942  3196  3583 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6 4. Bxc4 e6 5. Nf3 Be7 6. O-O O-O 7. Qe2 Nc6 8. Rd1 Bd6 9. e4 e5 10. d5 Nd4 11. Nxd4 exd4 12. Rxd4 c5 13. dxc6 bxc6 14. e5 Bxe5 15. Rxd8 Rxd8 16. Nc3 Bxc3 17. bxc3 Rd1+ 18. Qxd1 Be6 19. Bxe6 fxe6 20. Qf3 Nd5 21. c4 Nb6 22. Be3 Rd8 23. c5 Nd5 24. Bd4 h6 25. Qg3 Rd7 26. Be5 Rf7 27. Bxg7  provisional=Rxg7 fen=6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27",
+    "12-02 20:58:49.502  3196  3583 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6 4. Bxc4 e6 5. Nf3 Be7 6. O-O O-O 7. Qe2 Nc6 8. Rd1 Bd6 9. e4 e5 10. d5 Nd4 11. Nxd4 exd4 12. Rxd4 c5 13. dxc6 bxc6 14. e5 Bxe5 15. Rxd8 Rxd8 16. Nc3 Bxc3 17. bxc3 Rd1+ 18. Qxd1 Be6 19. Bxe6 fxe6 20. Qf3 Nd5 21. c4 Nb6 22. Be3 Rd8 23. c5 Nd5 24. Bd4 h6 25. Qg3 Rd7 26. Be5 Rf7 27. Bxg7  provisional=null fen=6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
+  ]
+}

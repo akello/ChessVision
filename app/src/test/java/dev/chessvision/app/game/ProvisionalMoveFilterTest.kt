@@ -164,9 +164,17 @@ class ProvisionalMoveFilterTest {
     @Test fun longObservationPauseStillRequiresThreeFreshFrames() {
         val (filter, state) = validatedQueen()
         val p = probabilities(position("$history Qd1"))
-        assertNull(filter.apply(state, p, 2501).provisionalSan)
-        assertNull(filter.apply(state, p, 3551).provisionalSan)
-        assertEquals("Qd1", filter.apply(state, p, 4601).provisionalSan)
+        assertNull(filter.apply(state, p, 3501).provisionalSan)
+        assertNull(filter.apply(state, p, 4551).provisionalSan)
+        assertEquals("Qd1", filter.apply(state, p, 5601).provisionalSan)
+    }
+
+    @Test fun freshSlowFramesKeepCandidateButDoNotExtendMissingEvidenceGrace() {
+        val (filter,state)=validatedQueen()
+        val p=probabilities(position("$history Qd1"))
+        for(time in listOf(3000L,5500L,8000L))
+            assertEquals("Qd1",filter.apply(state,p,time).provisionalSan)
+        assertNull(filter.missing(state,9001).provisionalSan)
     }
 
     @Test fun publishedMoveDoesNotBlinkWhenNextSupportedFrameTakesOverASecond() {

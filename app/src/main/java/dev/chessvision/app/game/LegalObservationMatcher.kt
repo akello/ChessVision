@@ -11,6 +11,19 @@ class LegalObservationMatcher {
     private var placements = emptySet<String>()
     private var groupedPlacements = emptyMap<String, Set<String>>()
 
+    /** Used only to reopen a two-ply path after its intermediate position is no longer visible. */
+    fun uniqueColorPlacement(fen: String, probabilities: FloatArray): String? {
+        if (!matches(fen, probabilities)) return null
+        val grouped = (0 until 64).map { square ->
+            val offset = square * 13
+            val groups = doubleArrayOf(probabilities[offset].toDouble(),
+                (1..6).sumOf { probabilities[offset+it].toDouble() },
+                (7..12).sumOf { probabilities[offset+it].toDouble() })
+            ".Wb"[groups.indices.maxBy { groups[it] }]
+        }.joinToString("")
+        return (groupedPlacements[grouped].orEmpty() + groupedPlacements[grouped.reversed()].orEmpty()).singleOrNull()
+    }
+
     fun matches(fen: String, probabilities: FloatArray): Boolean {
         if (probabilities.size != 832 || probabilities.any { !it.isFinite() || it < 0 }) return false
         val symbols = ".PNBRQKpnbrqk"

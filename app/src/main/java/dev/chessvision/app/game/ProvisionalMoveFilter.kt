@@ -10,7 +10,7 @@ class ProvisionalMoveFilter {
     private companion object {
         // Two Nano passes can take >1 s. Cadence is distinct from the grace period:
         // every qualifying frame must still independently support the same legal move.
-        const val MAX_OBSERVATION_INTERVAL_MS = 2000L
+        const val MAX_OBSERVATION_INTERVAL_MS = ObservationTiming.MAX_FRAME_INTERVAL_MS
         const val UNSUPPORTED_GRACE_MS = 1000L
     }
     private enum class Evidence { SUPPORTED, UNCERTAIN, CONTRADICTED }

@@ -17,6 +17,33 @@ class RuleGuidedGameReplayTest {
         replay(seed, "Bd4 h6 Qg3 Rd7 Be5", "/after-bd4-live.tsv.gz")
     }
 
+    @Test fun measuredCapturesConfirmBe5DespiteRookClassifiedAsPawn() {
+        val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4 Nb6 Be3 Rd8 c5 Nd5 Bd4 h6 Qg3 Rd7"
+        replay(seed, "Be5 Rf7 Bxg7 Rxg7", "/after-be5-live.tsv.gz")
+    }
+
+    @Test fun recoversCompletedCaptureAndRecaptureFromFreshWholeBoardEvidence() {
+        val before = "6k1/p4rp1/2p1p2p/2PnB3/8/6Q1/P4PPP/R5K1 w - - 4 27"
+        val afterBishopCapture = "6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
+        val tracker = BayesianMoveTracker(before, requireOccupancyEvidence = true)
+        val filter = ProvisionalMoveFilter()
+        val matcher = LegalObservationMatcher()
+        val lines = GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/after-be5-live.tsv.gz")))
+            .bufferedReader().use { it.readLines() }.filter { it.startsWith("Rxg7\t") }
+        var shown = tracker.snapshot()
+        lines.forEachIndexed { index, line ->
+            val (_, timestamp, values) = line.split('\t')
+            val p = values.split(',').map(String::toFloat).toFloatArray()
+            assertTrue(matcher.matches(before,p))
+            shown = filter.apply(tracker.update(p,timestamp.toLong()),p,timestamp.toLong())
+            if(index<2) assertEquals(before,shown.fen)
+            assertTrue(shown.fen == before || shown.fen == afterBishopCapture)
+        }
+        assertEquals(80,lines.size)
+        assertEquals(afterBishopCapture,shown.fen)
+        assertEquals("Rxg7",shown.provisionalSan)
+    }
+
     private fun replay(seed: String, continuation: String, resource: String) {
         val expected = "$seed $continuation".split(' ')
         val tracker = BeamMoveTracker(requireOccupancyEvidence = true).apply { replaceMoves(seed) }
