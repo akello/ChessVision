@@ -7,6 +7,33 @@ import org.junit.Test
 import java.util.zip.GZIPInputStream
 
 class LegalObservationMatcherTest {
+    @Test fun typedEvidenceDistinguishesTwoCapturePathsWithIdenticalColorMaps() {
+        val before = "6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
+        val queenCapture = "6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+        val otherCapture = "6k1/p5B1/2p1p2p/2Pn4/8/8/P4QPP/R5K1"
+        val matcher = LegalObservationMatcher()
+        for ((placement, first, second) in listOf(Triple(queenCapture,"Rxg7","Qxg7+"),Triple(otherCapture,"Rxf2","Qxf2"))) {
+            val observed = probabilities(placement)
+            val unique = matcher.uniquePlacement(before, observed)
+            assertNotNull(unique)
+            val board = Board().apply { loadFromFen(before) }
+            check(board.doMove(MoveList(before).apply { loadFromSan(first) }.single()))
+            val tracker = BayesianMoveTracker(before,requireOccupancyEvidence=true)
+            val filter = ProvisionalMoveFilter()
+            repeat(20) { n ->
+                val shown=filter.apply(tracker.update(observed,n*900L),observed,n*900L)
+                if(n<2) assertEquals(before,shown.fen)
+                assertTrue(shown.fen==before || shown.fen==board.fen)
+            }
+            assertEquals(board.fen,tracker.snapshot().fen)
+            assertEquals(second,tracker.snapshot().provisionalSan)
+            assertEquals(unique,matcher.uniquePlacement(before,FloatArray(832) { observed[(63-it/13)*13+it%13] }))
+        }
+        // Both color maps are identical, but this measured rook on g7 fits neither.
+        assertNull(matcher.uniquePlacement(before,probabilities(queenCapture.replace("p5Q1","p5R1"))))
+        assertFalse(matcher.matches(before,probabilities(queenCapture.replace("6k1","3r2k1"))))
+    }
+
     @Test fun infersUniqueBishopMoveFromEmptySourceAndWhiteDestinationDespiteWrongType() {
         val before = "r5k1/p5pp/2p1p3/3n4/2P5/5Q2/P4PPP/R1B3K1 b - - 0 21"
         val actual = "r5k1/p5pp/1np1p3/8/2P5/4BQ2/P4PPP/R5K1 b - - 2 22"

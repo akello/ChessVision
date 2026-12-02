@@ -29,11 +29,19 @@ data class ChessQObservation(
     val localizationRotation: Int = 0,
 )
 
-enum class AlternativePieceInput(val label: String, val cropRotation: Int?) {
+enum class AlternativePieceInput(val label: String, val cropRotation: Int?, val padding: Double = AutoCrop.PAD) {
     FULL_FRAME("full-frame", null),
     CROP_90("board-crop-90", 90),
     CROP_180("board-crop-180", 180),
     CROP_270("board-crop-270", 270),
+    COMPACT_0("compact-crop-0", 0, .05),
+    COMPACT_90("compact-crop-90", 90, .05),
+    COMPACT_180("compact-crop-180", 180, .05),
+    COMPACT_270("compact-crop-270", 270, .05),
+    WIDE_0("wide-crop-0", 0, .20),
+    WIDE_90("wide-crop-90", 90, .20),
+    WIDE_180("wide-crop-180", 180, .20),
+    WIDE_270("wide-crop-270", 270, .20),
 }
 
 interface FrameClassifier : AutoCloseable {

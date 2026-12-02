@@ -12,8 +12,20 @@ class LegalObservationMatcher {
     private var groupedPlacements = emptyMap<String, Set<String>>()
 
     /** Used only to reopen a two-ply path after its intermediate position is no longer visible. */
-    fun uniqueColorPlacement(fen: String, probabilities: FloatArray): String? {
+    fun uniquePlacement(fen: String, probabilities: FloatArray): String? {
         if (!matches(fen, probabilities)) return null
+        // Color alone can alias two capture/recapture sequences (e.g. Rxg7/Qxg7
+        // and Rxf2/Qxf2). Preserve confident full-board type evidence when it
+        // uniquely distinguishes them; never choose arbitrarily from grouped matches.
+        val exact = String(CharArray(64) { square ->
+            val offset = square * 13
+            val best = (0 until 13).maxBy { probabilities[offset + it] }
+            val total = (0 until 13).sumOf { probabilities[offset + it].toDouble() }
+            if (probabilities[offset + best] / total <= 0.5) return@CharArray '?'
+            ".PNBRQKpnbrqk"[best]
+        })
+        val typed = setOf(exact, exact.reversed()).intersect(placements)
+        if (typed.size == 1) return typed.single()
         val grouped = (0 until 64).map { square ->
             val offset = square * 13
             val groups = doubleArrayOf(probabilities[offset].toDouble(),

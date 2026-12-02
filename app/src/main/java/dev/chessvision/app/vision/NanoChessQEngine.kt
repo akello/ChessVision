@@ -67,6 +67,18 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
             }
             if (fit == null) return observation.copy(classes = FloatArray(832) { Float.NaN }, geometrySource = "lost",
                 localizerSigma = rawFit?.sigma, inferenceMs = (System.nanoTime() - totalStarted) / 1e6)
+            // Debug-only, explicitly requested capture of the same fresh image and validated fit.
+            val capture = diagnostics?.let { File(it, "capture-frame") }
+            if (capture?.exists() == true) {
+                File(diagnostics, "fresh.png").outputStream().use { check(upright.compress(Bitmap.CompressFormat.PNG, 100, it)) }
+                File(diagnostics, "fresh-fit.json").writeText(org.json.JSONObject().apply {
+                    put("sigma", fit.sigma); put("inliers", fit.inliers)
+                    put("source", visualTracker.source)
+                    put("corners", org.json.JSONArray(fit.corners.map { listOf(it.x, it.y) }))
+                }.toString(2))
+                reads = 9
+                check(capture.delete())
+            }
             if (diagnostics != null && !savedAnchor && visualTracker.source == "model-anchor") {
                 diagnostics.mkdirs()
                 File(diagnostics, "anchor.png").outputStream().use { check(upright.compress(Bitmap.CompressFormat.PNG,100,it)) }
@@ -107,7 +119,7 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
         try {
             if (upright.width != validated.frameWidth || upright.height != validated.frameHeight) return null
             val probabilities = if (input.cropRotation == null) inferPieces(upright, input.label) else {
-                val crop = pieceCrop(upright, validated.effectiveFit!!) ?: return null
+                val crop = pieceCrop(upright, validated.effectiveFit!!, input.padding) ?: return null
                 try {
                     val rotated = Bitmap.createBitmap(crop,0,0,crop.width,crop.height,
                         Matrix().apply { postRotate(input.cropRotation.toFloat()) },true)
@@ -119,8 +131,8 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
         } finally { if (upright !== bitmap) upright.recycle() }
     }
 
-    private fun pieceCrop(upright: Bitmap, fit: BoardFit): Bitmap? {
-        val rect = AutoCrop.padBox(BoardGeometry.boundingBox(fit.corners))
+    private fun pieceCrop(upright: Bitmap, fit: BoardFit, padding: Double = AutoCrop.PAD): Bitmap? {
+        val rect = AutoCrop.padBox(BoardGeometry.boundingBox(fit.corners), pad = padding)
         val left = rect.x.roundToInt(); val top = rect.y.roundToInt()
         val width = (rect.x + rect.width).roundToInt() - left
         val height = (rect.y + rect.height).roundToInt() - top

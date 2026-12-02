@@ -1,0 +1,176 @@
+{
+  "date": "2026-12-02",
+  "apkSha256": "2e685f48be61015f5fb7f74ce5c109499bbcbe5dd6cef1148a0e35d0a3085673",
+  "unitTests": 67,
+  "nativeTests": 13,
+  "liveStatus": "waiting for phone unlock; no post-fix camera observations",
+  "seedThrough": "27. Bxg7",
+  "physicalThrough": "28. Qxg7+",
+  "inputs": [
+    {
+      "path": "app/src/androidTest/assets/qxg7-upright.png",
+      "sha256": "fedc2b07e47ee05d1fa95eb8310b14021c24b050c41627412f892abf86ecf274"
+    },
+    {
+      "path": "app/src/androidTest/assets/qxg7-fit.json",
+      "sha256": "e33209146b31e5bd922f03c394f8129971c96ae291f8eeb7f1d5f0ca7738e11b"
+    },
+    {
+      "path": "app/src/androidTest/assets/qxg7-second.png",
+      "sha256": "76405b8abdc5440c27f09f65eb8e44a88d3677605becde795b05b6fb68babc6f"
+    },
+    {
+      "path": "app/src/androidTest/assets/qxg7-second-fit.json",
+      "sha256": "505f9ea0f3e7d89f3ce2afdab019b9e8b61b2ef9d9b1c2412a137b739608d4fb"
+    }
+  ],
+  "measuredInputs": [
+    {
+      "frame": "qxg7",
+      "input": "full-frame",
+      "accepted": false,
+      "placement": "6k1/p7/2p1p2p/3r4/8/6P1/P4PPP/6K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "board-crop-90",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "board-crop-180",
+      "accepted": false,
+      "placement": "3r2k1/p5R1/4p2p/3q4/8/8/P4PPP/R1r3K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "board-crop-270",
+      "accepted": false,
+      "placement": "6k1/p5R1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "compact-crop-0",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/4p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "compact-crop-90",
+      "accepted": true,
+      "unique": "......k.p.....Q...p.p..p..Pn....................P....PPPR.....K.",
+      "placement": "6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "compact-crop-180",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/7p/8/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "compact-crop-270",
+      "accepted": false,
+      "placement": "6k1/p5Q1/2b1p2p/3r4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "wide-crop-0",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/4p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "wide-crop-90",
+      "accepted": false,
+      "placement": "6k1/p5Q1/2p1p2p/2Pr4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "wide-crop-180",
+      "accepted": false,
+      "placement": "3r2k1/6Q1/4p2p/3r4/8/8/P5PP/R5K1"
+    },
+    {
+      "frame": "qxg7",
+      "input": "wide-crop-270",
+      "accepted": true,
+      "unique": "......k.p.....Q...p.p..p..Pn....................P....PPPR.....K.",
+      "placement": "6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "full-frame",
+      "accepted": false,
+      "placement": "6k1/p7/2p1p2p/5p2/8/6P1/P4PP1/2B3K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "board-crop-90",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "board-crop-180",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/4p2p/3n4/8/8/P4PPP/R1r3K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "board-crop-270",
+      "accepted": false,
+      "placement": "6k1/p5R1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "compact-crop-0",
+      "accepted": false,
+      "placement": "6k1/p5Q1/4p2p/2P5/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "compact-crop-90",
+      "accepted": false,
+      "placement": "6k1/p5Q1/2p1p2p/2Pr4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "compact-crop-180",
+      "accepted": false,
+      "placement": "3r1rk1/p5p1/7p/3r4/8/6P1/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "compact-crop-270",
+      "accepted": false,
+      "placement": "6k1/p5Q1/4p2p/3r4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "wide-crop-0",
+      "accepted": false,
+      "placement": "3r1rk1/p5Q1/4p2p/2Pn4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "wide-crop-90",
+      "accepted": false,
+      "placement": "6k1/p5Q1/2p1p2p/2Pr4/8/8/P4PPP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "wide-crop-180",
+      "accepted": false,
+      "placement": "3r2k1/p5Q1/4p2p/3q4/8/8/P5PP/R5K1"
+    },
+    {
+      "frame": "qxg7-second",
+      "input": "wide-crop-270",
+      "accepted": true,
+      "unique": "......k.p.....Q...p.p..p..Pn....................P....PPPR.....K.",
+      "placement": "6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"
+    }
+  ]
+}

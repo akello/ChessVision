@@ -168,7 +168,7 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
         // A capture followed by recapture has no visible intermediate occupancy. Without a
         // direct two-ply entry its parent can be gated out forever. Reopen only the uniquely
         // observed whole-board placement with an unambiguous first move, using existing hypotheses.
-        val observedPlacement = if (requireOccupancyEvidence) legalObservations.uniqueColorPlacement(board.fen,classes) else null
+        val observedPlacement = if (requireOccupancyEvidence) legalObservations.uniquePlacement(board.fen,classes) else null
         val observedLabels = observedPlacement?.let(::labels)
         val matchingReplies = if (observedLabels == null) emptyList() else hypotheses.indices.filter {
             hypotheses[it].parent >= 0 && hypotheses[it].labels.contentEquals(observedLabels)

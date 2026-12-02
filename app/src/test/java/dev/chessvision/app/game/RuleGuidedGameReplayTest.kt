@@ -7,6 +7,29 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RuleGuidedGameReplayTest {
+    @Test fun capturedQueenInputsResolveColorAmbiguityWithoutAcceptingPhantomRook() {
+        val before="6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
+        val matcher=LegalObservationMatcher()
+        val rows=GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/qxg7-inputs.tsv.gz")))
+            .bufferedReader().use { it.readLines() }
+        for(line in rows) {
+            val (name,values)=line.split('\t')
+            val p=values.split(',').map(String::toFloat).toFloatArray()
+            if(name.endsWith("/board-crop-90") || name.endsWith("/board-crop-270"))
+                assertNull(name,matcher.uniquePlacement(before,p))
+            if(!name.endsWith("/wide-crop-270")) continue
+            assertNotNull(name,matcher.uniquePlacement(before,p))
+            val tracker=BayesianMoveTracker(before,requireOccupancyEvidence=true)
+            val filter=ProvisionalMoveFilter()
+            repeat(20) { n ->
+                val shown=filter.apply(tracker.update(p,n*900L),p,n*900L)
+                assertTrue(shown.fen==before || shown.fen=="6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 w - - 0 28")
+                assertTrue(shown.provisionalSan==null || shown.provisionalSan=="Qxg7+")
+            }
+            assertEquals("Qxg7+",tracker.snapshot().provisionalSan)
+        }
+    }
+
     @Test fun measuredRookPawnKnightAndBishopMovesConfirmInOrderWithoutOtherCandidates() {
         val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4 Nb6"
         replay(seed, "Be3 Rd8 c5 Nd5 Bd4", "/after-be3-live.tsv.gz")
