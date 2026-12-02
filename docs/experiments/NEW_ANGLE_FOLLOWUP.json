@@ -1,0 +1,263 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Europe/Moscow",
+  "device": "HONOR VER-N49 / Android 15",
+  "appCommit": "ccedd26",
+  "process": 20460,
+  "restarted": false,
+  "video": false,
+  "startingConfirmed": [
+    "d4",
+    "d5"
+  ],
+  "startingProvisional": "c4",
+  "newPhysicalMoves": [
+    "dxc4",
+    "e3",
+    "Nf6",
+    "Bxc4"
+  ],
+  "validation": {
+    "expected": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "Nf6",
+      "Bxc4"
+    ],
+    "events": [
+      {
+        "time": "12-02 17:32:10.026",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:32:12.529",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:32:13.814",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4"
+        ],
+        "provisional": "dxc4",
+        "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:32:40.591",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:32:42.705",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:32:43.969",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4"
+        ],
+        "provisional": "e3",
+        "fen": "rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:33:27.865",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:33:35.737",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/8/2pP4/4P3/PP3PPP/RNBQKBNR b KQkq - 0 3",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:33:36.959",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3"
+        ],
+        "provisional": "Nf6",
+        "fen": "rnbqkbnr/ppp1pppp/8/8/2pP4/4P3/PP3PPP/RNBQKBNR b KQkq - 0 3",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:34:09.011",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/8/2pP4/4P3/PP3PPP/RNBQKBNR b KQkq - 0 3",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:34:18.545",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3",
+          "Nf6"
+        ],
+        "provisional": null,
+        "fen": "rnbqkb1r/ppp1pppp/5n2/8/2pP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:34:19.751",
+        "session": 0,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3",
+          "Nf6"
+        ],
+        "provisional": "Bxc4",
+        "fen": "rnbqkb1r/ppp1pppp/5n2/8/2pP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+        "expectedPrefix": true
+      }
+    ],
+    "unexpectedEvents": 0,
+    "provisionalWithdrawals": [
+      {
+        "time": "12-02 17:32:40.591",
+        "candidate": "dxc4",
+        "replacement": null,
+        "outcome": "confirmed",
+        "outcomeTime": "12-02 17:32:42.705",
+        "elapsedMs": 2114
+      },
+      {
+        "time": "12-02 17:33:27.865",
+        "candidate": "e3",
+        "replacement": null,
+        "outcome": "confirmed",
+        "outcomeTime": "12-02 17:33:35.737",
+        "elapsedMs": 7872
+      },
+      {
+        "time": "12-02 17:34:09.011",
+        "candidate": "Nf6",
+        "replacement": null,
+        "outcome": "confirmed",
+        "outcomeTime": "12-02 17:34:18.545",
+        "elapsedMs": 9534
+      }
+    ],
+    "directConfirmations": 0,
+    "lastConfirmed": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "Nf6"
+    ],
+    "lastProvisional": "Bxc4"
+  },
+  "finalProvisionalStableMs": 40168,
+  "opticalFlowSampleTiming": {
+    "samples": 11,
+    "medianMs": 407.823802,
+    "minMs": 390.573906,
+    "maxMs": 449.087395,
+    "note": "Periodic INFERENCE samples, not all frames; lost geometry excluded"
+  },
+  "log": [
+    "--------- beginning of main",
+    "12-02 17:31:41.989 20460 20613 I ChessVision: INFERENCE count=1200 ms=414.155469 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.2212843482137825",
+    "12-02 17:31:58.830 20460 20613 I ChessVision: INFERENCE count=1240 ms=407.823802 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.1431239913924163",
+    "12-02 17:32:10.026 20460 20613 I ChessVision: GAME moves=1. d4 d5  provisional=null fen=rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
+    "12-02 17:32:11.090 20460 20613 I ChessVision: INFERENCE count=1280 ms=234.30291599999998 crop=true fit=64/0.34481302363276906 geometry=lost localizerSigma=0.34481302363276906",
+    "12-02 17:32:12.529 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4  provisional=null fen=rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2",
+    "12-02 17:32:13.814 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4  provisional=dxc4 fen=rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2",
+    "12-02 17:32:28.173 20460 20613 I ChessVision: INFERENCE count=1320 ms=409.301302 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=0.9960681019504295",
+    "12-02 17:32:40.591 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4  provisional=null fen=rnbqkbnr/ppp1pppp/8/3p4/2PP4/8/PP2PPPP/RNBQKBNR b KQkq c3 0 2",
+    "12-02 17:32:41.689 20460 20613 I ChessVision: INFERENCE count=1360 ms=449.087395 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=0.7509446632446433",
+    "12-02 17:32:42.705 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4  provisional=null fen=rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+    "12-02 17:32:43.969 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4  provisional=e3 fen=rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+    "12-02 17:32:58.692 20460 20613 I ChessVision: INFERENCE count=1400 ms=411.328958 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=0.9390352918544687",
+    "12-02 17:33:15.550 20460 20613 I ChessVision: INFERENCE count=1440 ms=412.839375 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=0.9179060059225633",
+    "12-02 17:33:27.865 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4  provisional=null fen=rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+    "12-02 17:33:35.737 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3  provisional=null fen=rnbqkbnr/ppp1pppp/8/8/2pP4/4P3/PP3PPP/RNBQKBNR b KQkq - 0 3",
+    "12-02 17:33:36.959 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3  provisional=Nf6 fen=rnbqkbnr/ppp1pppp/8/8/2pP4/4P3/PP3PPP/RNBQKBNR b KQkq - 0 3",
+    "12-02 17:33:37.365 20460 20613 I ChessVision: INFERENCE count=1520 ms=398.082865 crop=true fit=64/0.34180016419097864 geometry=optical-flow localizerSigma=1.2637507433778932",
+    "12-02 17:33:53.674 20460 20613 I ChessVision: INFERENCE count=1560 ms=400.368177 crop=true fit=64/0.34180016419097864 geometry=optical-flow localizerSigma=1.1490922799227565",
+    "12-02 17:34:09.011 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3  provisional=null fen=rnbqkbnr/ppp1pppp/8/8/2pP4/4P3/PP3PPP/RNBQKBNR b KQkq - 0 3",
+    "12-02 17:34:18.545 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6  provisional=null fen=rnbqkb1r/ppp1pppp/5n2/8/2pP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+    "12-02 17:34:19.751 20460 20613 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6  provisional=Bxc4 fen=rnbqkb1r/ppp1pppp/5n2/8/2pP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+    "12-02 17:34:27.780 20460 20613 I ChessVision: INFERENCE count=1680 ms=390.573906 crop=true fit=60/0.43290580579451704 geometry=optical-flow localizerSigma=1.20737722097112",
+    "12-02 17:34:43.834 20460 20613 I ChessVision: INFERENCE count=1720 ms=392.859271 crop=true fit=60/0.43290580579451704 geometry=optical-flow localizerSigma=1.153665947001819",
+    "12-02 17:34:59.919 20460 20613 I ChessVision: INFERENCE count=1760 ms=394.643021 crop=true fit=60/0.43290580579451704 geometry=optical-flow localizerSigma=1.1499104817194317"
+  ]
+}
