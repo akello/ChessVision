@@ -74,7 +74,7 @@ class ProvisionalMoveFilter {
             frames = 0
         }
         // Only previously validated candidates get a short grace period. Missing raw candidates
-        // and ambiguous occupancy never refresh it; clear immediately on strong contrary evidence.
+        // and ambiguous occupancy/color never refresh it; clear immediately on strong contrary evidence.
         if (evidence == Evidence.CONTRADICTED || now - lastSupported > UNSUPPORTED_GRACE_MS) {
             published = null
             publishedIdentity = null
@@ -105,16 +105,19 @@ class ProvisionalMoveFilter {
         val turned = orientationScore(true) > orientationScore(false)
         val changed = (0 until 64).filter { before[it] != after[it] }
         if (changed.isEmpty()) return Evidence.CONTRADICTED
-        val expectedOccupancy = changed.map { square ->
+        val expectedGroup = changed.map { square ->
             val offset = (if (turned) 63 - square else square) * 13
             val total = (0 until 13).sumOf { p[offset + it].toDouble() }
             if (total <= 0) return Evidence.UNCERTAIN
-            val empty = p[offset].toDouble() / total
-            if (after[square] == '.') empty else 1 - empty
+            when {
+                after[square] == '.' -> p[offset].toDouble() / total
+                after[square].isUpperCase() -> (1..6).sumOf { p[offset+it].toDouble() } / total
+                else -> (7..12).sumOf { p[offset+it].toDouble() } / total
+            }
         }
         return when {
-            expectedOccupancy.any { it < 0.2 } -> Evidence.CONTRADICTED
-            expectedOccupancy.all { it > 0.5 } -> Evidence.SUPPORTED
+            expectedGroup.any { it < 0.2 } -> Evidence.CONTRADICTED
+            expectedGroup.all { it > 0.5 } -> Evidence.SUPPORTED
             else -> Evidence.UNCERTAIN
         }
     }

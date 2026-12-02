@@ -7,6 +7,36 @@ import org.junit.Test
 import java.util.zip.GZIPInputStream
 
 class LegalObservationMatcherTest {
+    @Test fun infersUniqueBishopMoveFromEmptySourceAndWhiteDestinationDespiteWrongType() {
+        val before = "r5k1/p5pp/2p1p3/3n4/2P5/5Q2/P4PPP/R1B3K1 b - - 0 21"
+        val actual = "r5k1/p5pp/1np1p3/8/2P5/4BQ2/P4PPP/R5K1 b - - 2 22"
+        val observed = probabilities(actual.replace("4BQ2", "4PQ2"))
+        assertTrue(LegalObservationMatcher().matches(before,observed))
+        val tracker = BayesianMoveTracker(before,requireOccupancyEvidence=true)
+        val filter = ProvisionalMoveFilter()
+        repeat(24) { i ->
+            val time=i*1500L
+            filter.apply(tracker.update(observed,time),observed,time)
+        }
+        val state=tracker.snapshot()
+        assertEquals("r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22", state.fen)
+        assertEquals("Be3",state.provisionalSan)
+    }
+
+    @Test fun colorMatchingStillRejectsMissingPiecesWrongSideAndAmbiguousPromotion() {
+        val matcher = LegalObservationMatcher()
+        val before = "r5k1/p5pp/2p1p3/3n4/2P5/5Q2/P4PPP/R1B3K1 b - - 0 21"
+        val observed = probabilities("r5k1/p5pp/1np1p3/8/2P5/4PQ2/P4PPP/R5K1")
+        assertTrue(matcher.matches(before,FloatArray(832) { observed[(63-it/13)*13+it%13] }))
+        // The a8 rook cannot disappear in this two-ply transition.
+        assertFalse(matcher.matches(before,probabilities("6k1/p5pp/1np1p3/8/2P5/4PQ2/P4PPP/R5K1")))
+        assertFalse(matcher.matches(before,probabilities("r5k1/p5pp/1np1p3/8/2P5/4pQ2/P4PPP/R5K1")))
+        val promoting = "4k3/P7/8/8/8/8/8/4K3 w - - 0 1"
+        // White occupancy on a8 cannot distinguish Q/R/B/N. A pawn there is no legal result.
+        assertFalse(matcher.matches(promoting,probabilities("P3k3/8/8/8/8/8/8/4K3")))
+        assertTrue(matcher.matches(promoting,probabilities("N3k3/8/8/8/8/8/8/4K3")))
+    }
+
     private val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5"
     private fun fen(moves: String) = Board().apply {
         MoveList().apply { loadFromSan(moves) }.forEach { check(doMove(it)) }

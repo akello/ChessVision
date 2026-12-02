@@ -1,0 +1,291 @@
+{
+  "baseline": {
+    "frames": 80,
+    "exactCells": {
+      "63": 9,
+      "61": 8,
+      "62": 3,
+      "60": 60
+    },
+    "colorCells": {
+      "64": 10,
+      "62": 10,
+      "63": 2,
+      "61": 58
+    },
+    "e3Labels": {
+      "P": 80
+    },
+    "errors": {
+      "e3: P instead B": 80,
+      "f8: r instead .": 69,
+      "c6: . instead p": 70,
+      "b6: . instead n": 60
+    },
+    "intervalMedianMs": 1496
+  },
+  "colorGuardOnly": {
+    "frames": 80,
+    "exactCells": {
+      "61": 65,
+      "60": 2,
+      "62": 13
+    },
+    "colorCells": {
+      "62": 65,
+      "61": 2,
+      "63": 13
+    },
+    "e3Labels": {
+      "P": 80
+    },
+    "errors": {
+      "f8: r instead .": 80,
+      "c6: . instead p": 67,
+      "e3: P instead B": 80,
+      "b6: . instead n": 2
+    },
+    "intervalMedianMs": 1505
+  },
+  "ruleMatching": {
+    "frames": 80,
+    "exactCells": {
+      "63": 80
+    },
+    "colorCells": {
+      "64": 80
+    },
+    "e3Labels": {
+      "P": 80
+    },
+    "errors": {
+      "e3: P instead B": 80
+    },
+    "intervalMedianMs": 851
+  },
+  "liveValidation": {
+    "baselineCommit": "91f5b8d",
+    "date": "2026-12-02",
+    "timezone": "Europe/Moscow",
+    "phone": "HONOR VER-N49 Android 15",
+    "pid": 32395,
+    "firstObservation": "12-02 20:01:34.846",
+    "lastLogTime": "12-02 20:04:08.723",
+    "frameStates": {
+      "raw=Nb6 shown=null": 3,
+      "raw=null shown=null": 1,
+      "raw=Be3 shown=null": 2,
+      "raw=Be3 shown=Be3": 74
+    },
+    "gameEvents": [
+      "12-02 20:01:37.766 32395 32574 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6 4. Bxc4 e6 5. Nf3 Be7 6. O-O O-O 7. Qe2 Nc6 8. Rd1 Bd6 9. e4 e5 10. d5 Nd4 11. Nxd4 exd4 12. Rxd4 c5 13. dxc6 bxc6 14. e5 Bxe5 15. Rxd8 Rxd8 16. Nc3 Bxc3 17. bxc3 Rd1+ 18. Qxd1 Be6 19. Bxe6 fxe6 20. Qf3 Nd5 21. c4 Nb6  provisional=null fen=r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22",
+      "12-02 20:01:40.674 32395 32574 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6 4. Bxc4 e6 5. Nf3 Be7 6. O-O O-O 7. Qe2 Nc6 8. Rd1 Bd6 9. e4 e5 10. d5 Nd4 11. Nxd4 exd4 12. Rxd4 c5 13. dxc6 bxc6 14. e5 Bxe5 15. Rxd8 Rxd8 16. Nc3 Bxc3 17. bxc3 Rd1+ 18. Qxd1 Be6 19. Bxe6 fxe6 20. Qf3 Nd5 21. c4 Nb6  provisional=Be3 fen=r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22"
+    ],
+    "manualMovesAdded": false,
+    "videoRecording": false
+  },
+  "unitTests": {
+    "tests": 57,
+    "failures": 0,
+    "errors": 0
+  },
+  "liveMoveValidation": {
+    "expected": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "Nf6",
+      "Bxc4",
+      "e6",
+      "Nf3",
+      "Be7",
+      "O-O",
+      "O-O",
+      "Qe2",
+      "Nc6",
+      "Rd1",
+      "Bd6",
+      "e4",
+      "e5",
+      "d5",
+      "Nd4",
+      "Nxd4",
+      "exd4",
+      "Rxd4",
+      "c5",
+      "dxc6",
+      "bxc6",
+      "e5",
+      "Bxe5",
+      "Rxd8",
+      "Rxd8",
+      "Nc3",
+      "Bxc3",
+      "bxc3",
+      "Rd1+",
+      "Qxd1",
+      "Be6",
+      "Bxe6",
+      "fxe6",
+      "Qf3",
+      "Nd5",
+      "c4",
+      "Nb6",
+      "Be3"
+    ],
+    "events": [
+      {
+        "time": "12-02 20:01:37.766",
+        "session": 1,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3",
+          "Nf6",
+          "Bxc4",
+          "e6",
+          "Nf3",
+          "Be7",
+          "O-O",
+          "O-O",
+          "Qe2",
+          "Nc6",
+          "Rd1",
+          "Bd6",
+          "e4",
+          "e5",
+          "d5",
+          "Nd4",
+          "Nxd4",
+          "exd4",
+          "Rxd4",
+          "c5",
+          "dxc6",
+          "bxc6",
+          "e5",
+          "Bxe5",
+          "Rxd8",
+          "Rxd8",
+          "Nc3",
+          "Bxc3",
+          "bxc3",
+          "Rd1+",
+          "Qxd1",
+          "Be6",
+          "Bxe6",
+          "fxe6",
+          "Qf3",
+          "Nd5",
+          "c4",
+          "Nb6"
+        ],
+        "provisional": null,
+        "fen": "r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 20:01:40.674",
+        "session": 1,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3",
+          "Nf6",
+          "Bxc4",
+          "e6",
+          "Nf3",
+          "Be7",
+          "O-O",
+          "O-O",
+          "Qe2",
+          "Nc6",
+          "Rd1",
+          "Bd6",
+          "e4",
+          "e5",
+          "d5",
+          "Nd4",
+          "Nxd4",
+          "exd4",
+          "Rxd4",
+          "c5",
+          "dxc6",
+          "bxc6",
+          "e5",
+          "Bxe5",
+          "Rxd8",
+          "Rxd8",
+          "Nc3",
+          "Bxc3",
+          "bxc3",
+          "Rd1+",
+          "Qxd1",
+          "Be6",
+          "Bxe6",
+          "fxe6",
+          "Qf3",
+          "Nd5",
+          "c4",
+          "Nb6"
+        ],
+        "provisional": "Be3",
+        "fen": "r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22",
+        "expectedPrefix": true
+      }
+    ],
+    "unexpectedEvents": 0,
+    "provisionalWithdrawals": [],
+    "directConfirmations": 0,
+    "lastConfirmed": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "Nf6",
+      "Bxc4",
+      "e6",
+      "Nf3",
+      "Be7",
+      "O-O",
+      "O-O",
+      "Qe2",
+      "Nc6",
+      "Rd1",
+      "Bd6",
+      "e4",
+      "e5",
+      "d5",
+      "Nd4",
+      "Nxd4",
+      "exd4",
+      "Rxd4",
+      "c5",
+      "dxc6",
+      "bxc6",
+      "e5",
+      "Bxe5",
+      "Rxd8",
+      "Rxd8",
+      "Nc3",
+      "Bxc3",
+      "bxc3",
+      "Rd1+",
+      "Qxd1",
+      "Be6",
+      "Bxe6",
+      "fxe6",
+      "Qf3",
+      "Nd5",
+      "c4",
+      "Nb6"
+    ],
+    "lastProvisional": "Be3"
+  }
+}

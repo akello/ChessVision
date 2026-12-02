@@ -5,6 +5,60 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SparseCaptureReplayTest {
+    @Test fun liveRuleMatchedBe3KeepsMeasuredPawnLabelButTracksBishopFromHistory() {
+        val before="r5k1/p5pp/2p1p3/3n4/2P5/5Q2/P4PPP/R1B3K1 b - - 0 21"
+        val afterNb6="r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22"
+        val tracker=BayesianMoveTracker(before,requireOccupancyEvidence=true)
+        val filter=ProvisionalMoveFilter()
+        val matcher=LegalObservationMatcher()
+        var count=0
+        var visible=0
+        GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/be3-rule-live.tsv.gz")))
+            .bufferedReader().useLines { lines -> lines.forEach { line ->
+                val (time,values)=line.split('\t')
+                val p=values.split(',').map { it.toFloat() }.toFloatArray()
+                assertEquals("raw model still sees a white pawn on e3",1,(0 until 13).maxBy { p[44*13+it] })
+                assertTrue(matcher.matches(tracker.snapshot().fen,p))
+                val shown=filter.apply(tracker.update(p,time.toLong()),p,time.toLong())
+                assertTrue(shown.fen == before || shown.fen == afterNb6)
+                assertTrue(shown.provisionalSan == null || shown.provisionalSan == if(shown.fen==before) "Nb6" else "Be3")
+                if(shown.provisionalSan=="Be3")visible++
+                count++
+            } }
+        assertEquals(80,count)
+        assertEquals(afterNb6,tracker.snapshot().fen)
+        assertTrue("Be3 should stay visible after qualification: $visible",visible>=70)
+    }
+
+    @Test fun actualBe3MisclassificationCannotPublishBlackKnightOnWhitePiece() {
+        val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4"
+        val tracker = BeamMoveTracker(requireOccupancyEvidence=true).apply { replaceMoves(seed) }
+        val initial = tracker.snapshot()
+        val filter = ProvisionalMoveFilter()
+        val forcedCandidateFilter = ProvisionalMoveFilter()
+        val afterNb6 = "r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1 w - - 1 22"
+        var sawBe3=false
+        var count=0
+        GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/be3-missed.tsv.gz")))
+            .bufferedReader().useLines { lines -> lines.forEach { line ->
+                val (time,values)=line.split('\t')
+                val p=values.split(',').map { it.toFloat() }.toFloatArray()
+                val raw=tracker.update(p,time.toLong())
+                assertNotEquals("raw frame $count", "Ne3", raw.provisionalSan)
+                val shown=filter.apply(raw,p,time.toLong())
+                assertTrue(shown.fen == initial.fen || shown.fen == afterNb6)
+                val expected = if(shown.fen == initial.fen) "Nb6" else "Be3"
+                assertTrue(shown.provisionalSan == null || shown.provisionalSan == expected)
+                sawBe3 = sawBe3 || shown.provisionalSan == "Be3"
+                // Independently test the UI gate even if a caller supplies the wrong legal SAN.
+                assertNull(forcedCandidateFilter.apply(initial.copy(provisionalSan="Ne3"),p,time.toLong()).provisionalSan)
+                count++
+            } }
+        assertEquals(80,count)
+        assertEquals(afterNb6,tracker.snapshot().fen)
+        assertTrue("Real Be3 must be recovered without substituting model labels",sawBe3)
+    }
+
     @Test fun actualCameraNb6SequenceKeepsExactPlacementAndStableCandidate() {
         val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4"
         val truth = buildString {

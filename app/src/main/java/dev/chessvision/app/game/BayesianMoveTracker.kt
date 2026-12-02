@@ -25,6 +25,8 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
         const val START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
         private const val REFERENCE_INTERVAL = 250.0
         private const val MAX_INTERVAL = 1000.0
+        // Wall-clock support continuity, separate from the upstream probability time-step cap.
+        private const val MAX_OBSERVATION_INTERVAL_MS = 2000L
         private const val MOVE_CHANCE = 0.01
         private const val TEMPERATURE = 3.0
         private const val FLOOR = 0.05
@@ -200,12 +202,17 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
         val evidence = DoubleArray(hypotheses.size)
         // Optional Android gate: a strong reply must not justify an unobserved first move.
         // Check the final placement of each legal one/two-ply hypothesis, including captures
-        // on a square changed by the first move. Raw upstream replay keeps this disabled.
+        // on a square changed by the first move. Require the observed color for occupied
+        // destinations too. Raw upstream replay keeps this disabled.
         val turnedInput = turned > upright
-        val empty = DoubleArray(64) { square ->
+        val observedGroups = Array(64) { square ->
             val offset = (if (turnedInput) 63 - square else square) * 13
             val total = (0 until 13).sumOf { max(0.0, classes[offset + it].toDouble()) }
-            if (total > 0) classes[offset].toDouble() / total else Double.NaN
+            doubleArrayOf(
+                classes[offset].toDouble(),
+                (1..6).sumOf { max(0.0, classes[offset + it].toDouble()) },
+                (7..12).sumOf { max(0.0, classes[offset + it].toDouble()) }
+            ).map { if (total > 0) it / total else Double.NaN }.toDoubleArray()
         }
         var top = 0.0
         for (i in hypotheses.indices) {
@@ -213,14 +220,20 @@ class BayesianMoveTracker(startFen: String = START_FEN, private val requireOccup
             if (requireOccupancyEvidence) {
                 val supported = root.indices.all { square ->
                     if (h.labels[square] == root[square]) true
-                    else (if (h.labels[square] == 0) empty[square] else 1 - empty[square]) > 0.5
+                    // Occupancy alone cannot justify a black move onto an observed white piece.
+                    // Sum types within the expected color; never rewrite the model labels.
+                    else observedGroups[square][when (h.labels[square]) {
+                        0 -> 0
+                        in 1..6 -> 1
+                        else -> 2
+                    }] > 0.5
                 }
                 if (!supported) {
                     next[i] = 0.0
                     supportedFrames[i] = 0
                     continue
                 }
-                if (supportedFrames[i] == 0 || previousTime == null || nowMs < previousTime || nowMs - previousTime > 1000) {
+                if (supportedFrames[i] == 0 || previousTime == null || nowMs < previousTime || nowMs - previousTime > MAX_OBSERVATION_INTERVAL_MS) {
                     supportedSince[i] = nowMs
                     supportedFrames[i] = 0
                 }
