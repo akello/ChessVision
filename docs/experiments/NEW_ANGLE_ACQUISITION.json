@@ -1,0 +1,469 @@
+{
+  "date": "2026-12-02",
+  "device": "HONOR VER-N49 / Android 15",
+  "baselineCommit": "639c0c1",
+  "startingImageSha256": "5ed7f28770d6574775d0caf5a5f360ff0a288ebdb65350a3f340434ba2390483",
+  "apkSha256": "483a0f26e8e6e16b737038894676e020586c873bc465e0ad65abf83b946210a0",
+  "sweep": {
+    "width": 480,
+    "height": 640,
+    "rows": [
+      {
+        "name": "full-frame",
+        "roi": null,
+        "good": false,
+        "sigma": 0.9055386769125884,
+        "inliers": 64,
+        "corners": [
+          [
+            264.7965946511523,
+            100.11449366265188
+          ],
+          [
+            328.7473407392569,
+            378.2236476253106
+          ],
+          [
+            140.78798658837738,
+            433.02567019898686
+          ],
+          [
+            68.85217551671604,
+            221.78518713727163
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.0",
+        "roi": [
+          68.85217551671604,
+          100.11449366265188,
+          259.89516522254087,
+          332.911176536335
+        ],
+        "good": true,
+        "sigma": 0.5717669900827989,
+        "inliers": 64,
+        "corners": [
+          [
+            222.54915373259607,
+            45.47639411886758
+          ],
+          [
+            384.6593693905217,
+            290.163452154906
+          ],
+          [
+            178.5438067522708,
+            456.54085113786226
+          ],
+          [
+            49.78214018237756,
+            281.9063831446651
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.05",
+        "roi": [
+          55.857417255589,
+          83.46893483583513,
+          285.884681744795,
+          366.2022941899685
+        ],
+        "good": false,
+        "sigma": 0.7791482277129518,
+        "inliers": 64,
+        "corners": [
+          [
+            237.41366810755827,
+            59.32523520028339
+          ],
+          [
+            394.75074664564835,
+            298.7849780410239
+          ],
+          [
+            170.95452677447474,
+            463.97877933301055
+          ],
+          [
+            45.369767488024884,
+            279.0044226108619
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.1",
+        "roi": [
+          42.86265899446195,
+          66.82337600901838,
+          311.87419826704905,
+          399.49341184360196
+        ],
+        "good": false,
+        "sigma": 0.8286274770159415,
+        "inliers": 63,
+        "corners": [
+          [
+            256.0889918989761,
+            77.00251371498535
+          ],
+          [
+            386.96456665211144,
+            314.52171147675466
+          ],
+          [
+            152.25666238502572,
+            459.4181330795
+          ],
+          [
+            54.336816215897166,
+            260.7072404767411
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.15",
+        "roi": [
+          29.867900733334913,
+          50.17781718220163,
+          337.8637147893031,
+          432.78452949723555
+        ],
+        "good": false,
+        "sigma": 1.1627194239794698,
+        "inliers": 63,
+        "corners": [
+          [
+            272.38231711822687,
+            75.64602363967681
+          ],
+          [
+            367.76730560686576,
+            324.79940863448195
+          ],
+          [
+            148.2244478999574,
+            436.5713559107024
+          ],
+          [
+            55.805982192998165,
+            260.8268504877314
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.25",
+        "roi": [
+          3.878384211080828,
+          16.88669952856813,
+          389.8427478338113,
+          499.3667648045025
+        ],
+        "good": false,
+        "sigma": 1.6706432780292466,
+        "inliers": 64,
+        "corners": [
+          [
+            343.218645022464,
+            103.7022890339934
+          ],
+          [
+            303.8795822237228,
+            359.67184853665816
+          ],
+          [
+            139.56347735315143,
+            374.0435470617765
+          ],
+          [
+            47.74366951988498,
+            223.96113307150605
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=0.8",
+        "roi": [
+          63.65427221226522,
+          79.9228667892587,
+          270.2909718314425,
+          358.25731545793644
+        ],
+        "good": true,
+        "sigma": 0.5792865703060008,
+        "inliers": 64,
+        "corners": [
+          [
+            233.32703675428462,
+            49.96597874504962
+          ],
+          [
+            387.0863762097399,
+            294.9731047865866
+          ],
+          [
+            174.6499091630034,
+            467.68904296052705
+          ],
+          [
+            48.627756357637544,
+            278.50308544593395
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=1.0",
+        "roi": [
+          29.867900733334913,
+          35.140702357016664,
+          337.8637147893031,
+          447.8216443224205
+        ],
+        "good": false,
+        "sigma": 1.1174220172198546,
+        "inliers": 63,
+        "corners": [
+          [
+            273.4342242003744,
+            73.40103582518176
+          ],
+          [
+            355.71516966641104,
+            323.08119052909996
+          ],
+          [
+            147.79493483264505,
+            431.90193180693643
+          ],
+          [
+            54.69862538145753,
+            258.6283083686189
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=1.2",
+        "roi": [
+          -3.9184707455953927,
+          -9.641462075225377,
+          405.43645774716373,
+          537.3859731869046
+        ],
+        "good": false,
+        "sigma": 1.4612231980642691,
+        "inliers": 64,
+        "corners": [
+          [
+            279.499772880074,
+            79.98439623990316
+          ],
+          [
+            321.49575926830977,
+            367.4977529550601
+          ],
+          [
+            151.59151945205065,
+            416.34143199348097
+          ],
+          [
+            60.81083554292524,
+            232.05075986077813
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=1.4",
+        "roi": [
+          -37.7048422245257,
+          -54.42362650746742,
+          473.00920070502434,
+          626.9503020513887
+        ],
+        "good": false,
+        "sigma": 0.7942124611353071,
+        "inliers": 64,
+        "corners": [
+          [
+            265.28984021847106,
+            92.85616602276158
+          ],
+          [
+            343.1012290717605,
+            389.3676606490778
+          ],
+          [
+            138.93254135034758,
+            447.07260923286333
+          ],
+          [
+            70.86612980758888,
+            223.58120370168427
+          ]
+        ]
+      }
+    ]
+  },
+  "productionSavedFrame": {
+    "firstCalls": 2,
+    "secondCalls": 1,
+    "placement": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
+    "sigma": 0.5717669900827989,
+    "source": "optical-flow"
+  },
+  "liveInitialPosition": {
+    "frames": 80,
+    "perfectPositions": 80,
+    "minimumCorrectSquares": 64,
+    "spanMs": 30475,
+    "maxGapMs": 692,
+    "probabilitiesSha256": "c92cc1ad59c6e8a57ad9892de95749f30e857ff4daa86f095ed834d66ec80b2b"
+  },
+  "deviceTests": "\ndev.chessvision.app.vision.GeometryAcquisitionProbeTest:..\ndev.chessvision.app.vision.VisionPipelineDeviceTest:.\ndev.chessvision.app.vision.VisualBoardTrackerDeviceTest:...\n\nTime: 2,655\n\nOK (6 tests)\n\n\n",
+  "liveLog": [
+    "12-02 17:23:42.586 20460 20460 I ChessVision: CAMERA_READY",
+    "12-02 17:23:43.126 20460 20613 I ChessVision: INFERENCE count=1 ms=186.163698 crop=false fit=64/1.5483872725259897 geometry=lost localizerSigma=1.5483872725259897",
+    "12-02 17:23:44.843 20460 20613 I ChessVision: INPUT_CAPTURE_COMPLETE",
+    "12-02 17:23:48.323 20460 20613 I ChessVision: NANO_CAPTURE_COMPLETE inferenceMs=134.828177 crop=422x551",
+    "12-02 17:23:56.674 20460 20613 I ChessVision: INFERENCE count=40 ms=367.541459 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.5871227183381005",
+    "12-02 17:24:11.886 20460 20613 I ChessVision: INFERENCE count=80 ms=378.800312 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.7394787145349822",
+    "12-02 17:24:15.302 20460 20613 I ChessVision: DIAGNOSTIC_COMPLETE frames=80",
+    "12-02 17:24:27.125 20460 20613 I ChessVision: INFERENCE count=120 ms=366.066094 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.5975193337169014",
+    "12-02 17:24:42.654 20460 20613 I ChessVision: INFERENCE count=160 ms=396.082969 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.6460383450923435",
+    "12-02 17:24:58.483 20460 20613 I ChessVision: INFERENCE count=200 ms=391.974948 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.5716304251860331",
+    "12-02 17:25:14.272 20460 20613 I ChessVision: INFERENCE count=240 ms=383.838645 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.58029541924298",
+    "12-02 17:25:30.091 20460 20613 I ChessVision: INFERENCE count=280 ms=389.57125 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.5733057176777199",
+    "12-02 17:25:45.926 20460 20613 I ChessVision: INFERENCE count=320 ms=390.855729 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.6127491712274535",
+    "12-02 17:26:01.711 20460 20613 I ChessVision: INFERENCE count=360 ms=389.408906 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.5834671533568498",
+    "12-02 17:26:17.604 20460 20613 I ChessVision: INFERENCE count=400 ms=388.962656 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.546537991911601",
+    "12-02 17:26:33.535 20460 20613 I ChessVision: INFERENCE count=440 ms=388.235886 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.4636533052936496",
+    "12-02 17:26:49.733 20460 20613 I ChessVision: INFERENCE count=480 ms=414.108177 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.53333793235794",
+    "12-02 17:26:53.804 20460 20613 I ChessVision: GAME moves= provisional=d4 fen=rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "12-02 17:27:02.682 20460 20613 I ChessVision: INFERENCE count=520 ms=412.592344 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.4064182468402846",
+    "12-02 17:27:16.462 20460 20613 I ChessVision: GAME moves= provisional=null fen=rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+    "12-02 17:27:16.708 20460 20613 I ChessVision: INFERENCE count=560 ms=235.047552 crop=true fit=64/0.3760636429794042 geometry=lost localizerSigma=0.3760636429794042",
+    "12-02 17:27:18.507 20460 20613 I ChessVision: GAME moves=1. d4  provisional=null fen=rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
+    "12-02 17:27:19.815 20460 20613 I ChessVision: GAME moves=1. d4  provisional=d5 fen=rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
+    "12-02 17:27:33.349 20460 20613 I ChessVision: INFERENCE count=600 ms=407.613698 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.2608075590023684",
+    "12-02 17:27:46.964 20460 20613 I ChessVision: GAME moves=1. d4  provisional=null fen=rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
+    "12-02 17:27:47.207 20460 20613 I ChessVision: INFERENCE count=640 ms=232.525678 crop=true fit=64/0.7531274290867185 geometry=lost localizerSigma=0.7531274290867185",
+    "12-02 17:27:49.523 20460 20613 I ChessVision: GAME moves=1. d4 d5  provisional=null fen=rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
+    "12-02 17:27:50.784 20460 20613 I ChessVision: GAME moves=1. d4 d5  provisional=c4 fen=rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
+    "12-02 17:28:02.562 20460 20613 I ChessVision: INFERENCE count=680 ms=419.043906 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.215836368559563",
+    "12-02 17:28:19.361 20460 20613 I ChessVision: INFERENCE count=720 ms=412.199948 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.3253612912897692",
+    "12-02 17:28:36.156 20460 20613 I ChessVision: INFERENCE count=760 ms=411.94427 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.2762520932990513",
+    "12-02 17:28:52.950 20460 20613 I ChessVision: INFERENCE count=800 ms=412.544427 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.3453813726640775",
+    "12-02 17:29:09.857 20460 20613 I ChessVision: INFERENCE count=840 ms=407.570417 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.2987813038849814",
+    "12-02 17:29:26.740 20460 20613 I ChessVision: INFERENCE count=880 ms=411.354948 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.3051580883870533",
+    "12-02 17:29:43.994 20460 20613 I ChessVision: INFERENCE count=920 ms=405.761146 crop=true fit=64/0.5915594900056003 geometry=optical-flow localizerSigma=1.317305388609178"
+  ],
+  "moves": {
+    "expected": [
+      "d4",
+      "d5",
+      "c4"
+    ],
+    "events": [
+      {
+        "time": "12-02 17:26:53.804",
+        "session": 3,
+        "confirmed": [],
+        "provisional": "d4",
+        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:27:16.462",
+        "session": 3,
+        "confirmed": [],
+        "provisional": null,
+        "fen": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:27:18.507",
+        "session": 3,
+        "confirmed": [
+          "d4"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:27:19.815",
+        "session": 3,
+        "confirmed": [
+          "d4"
+        ],
+        "provisional": "d5",
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:27:46.964",
+        "session": 3,
+        "confirmed": [
+          "d4"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:27:49.523",
+        "session": 3,
+        "confirmed": [
+          "d4",
+          "d5"
+        ],
+        "provisional": null,
+        "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
+        "expectedPrefix": true
+      },
+      {
+        "time": "12-02 17:27:50.784",
+        "session": 3,
+        "confirmed": [
+          "d4",
+          "d5"
+        ],
+        "provisional": "c4",
+        "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq d6 0 2",
+        "expectedPrefix": true
+      }
+    ],
+    "unexpectedEvents": 0,
+    "provisionalWithdrawals": [
+      {
+        "time": "12-02 17:27:16.462",
+        "candidate": "d4",
+        "replacement": null,
+        "outcome": "confirmed",
+        "outcomeTime": "12-02 17:27:18.507",
+        "elapsedMs": 2045
+      },
+      {
+        "time": "12-02 17:27:46.964",
+        "candidate": "d5",
+        "replacement": null,
+        "outcome": "confirmed",
+        "outcomeTime": "12-02 17:27:49.523",
+        "elapsedMs": 2559
+      }
+    ],
+    "directConfirmations": 0,
+    "lastConfirmed": [
+      "d4",
+      "d5"
+    ],
+    "lastProvisional": "c4"
+  },
+  "unitTests": {
+    "tests": 43,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0
+  }
+}

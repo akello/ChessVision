@@ -58,11 +58,21 @@ class AutoCrop(private val readScale: Double = 1.0) {
     }
 
     fun propose(fit: BoardFit?, width: Int, height: Int): Roi? {
+        val box = acquisitionBox(fit, width, height) ?: return null
+        return expandForRead(padBox(box))
+    }
+
+    /** Extra localization-only attempt: small/diagonal boards lose detail in a padded wide read.
+     * Nano still uses its independently padded piece crop after a validated fit.
+     */
+    fun proposeTight(fit: BoardFit?, width: Int, height: Int): Roi? = acquisitionBox(fit, width, height)
+
+    private fun acquisitionBox(fit: BoardFit?, width: Int, height: Int): Roi? {
         if (roi != null || fit == null || fit.inliers < BoardGeometry.MIN_INLIERS ||
             fit.sigma > PROPOSE_SIGMA || !BoardGeometry.convex(fit.corners)
         ) return null
         val box = BoardGeometry.boundingBox(fit.corners)
-        return if (plausible(box, width, height)) expandForRead(padBox(box)) else null
+        return if (plausible(box, width, height)) box else null
     }
 
     /** Returns whether this cropped read can be passed to the piece tracker. */

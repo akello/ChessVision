@@ -15,7 +15,7 @@ data class VisionFrameResult(
 
 /**
  * Uses ChessCamRecorder v0.4.2 geometry and crop search.
- * Android policy: prefer a good full-frame reading; use wide ROI when localization fails.
+ * Android policy: prefer a good full-frame reading; try tight then wide ROI for acquisition.
  * MIT, Copyright (c) 2026 ChessCam.
  */
 class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double = 1.4,
@@ -39,12 +39,18 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
             elapsedMs += observation.inferenceMs
             fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
         }
-        val proposed = autoCrop.propose(fit, observation.frameWidth, observation.frameHeight)
-        if (proposed != null) {
+        // Preserve the original wide search and raw-recorder mode. Only acquisition in the
+        // Android full-frame policy also tries a tighter localization rectangle first.
+        val proposals = buildList {
+            if (preferFullFrame) autoCrop.proposeTight(fit, observation.frameWidth, observation.frameHeight)?.let(::add)
+            autoCrop.propose(fit, observation.frameWidth, observation.frameHeight)?.let(::add)
+        }
+        for (proposed in proposals) {
             observation = classifier.classify(bitmap, rotationDegrees, proposed)
             inferenceCount++
             elapsedMs += observation.inferenceMs
             fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
+            if (BoardGeometry.goodFit(fit) && observation.classes.all { it.isFinite() }) break
         }
         if (observation.classes.any { !it.isFinite() }) {
             // Expire the search ROI even when Nano skipped a rejected geometry observation.

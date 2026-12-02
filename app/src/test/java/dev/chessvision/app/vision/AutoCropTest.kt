@@ -5,6 +5,16 @@ import org.junit.Test
 
 /** Mirrors board acquisition, motion and loss cases in ChessCamRecorder v0.4.2 autoCrop.test.ts. */
 class AutoCropTest {
+    @Test fun tightAcquisitionKeepsOriginalBoxAndDoesNotReplaceEstablishedCrop() {
+        val crop = AutoCrop(1.4)
+        val rough = fit(100.0, 120.0, size = 200.0, sigma = 0.9)
+        assertEquals(Roi(100.0, 120.0, 200.0, 200.0), crop.proposeTight(rough, 480, 640))
+        assertTrue(crop.propose(rough, 480, 640)!!.width > crop.proposeTight(rough, 480, 640)!!.width)
+        assertNull(crop.proposeTight(rough.copy(sigma = 2.0), 480, 640))
+        assertNull(crop.proposeTight(rough.copy(inliers = 20), 480, 640))
+        crop.update(rough.copy(sigma = 0.3), 480, 640, 0)
+        assertNull(crop.proposeTight(rough, 480, 640))
+    }
     @Test fun wideReadKeepsCentreAndDoesNotGrowOnRepeatedFits() {
         val crop = AutoCrop(1.4)
         val board = fit(500.0, 300.0)
