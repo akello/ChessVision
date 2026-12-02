@@ -5,6 +5,37 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SparseCaptureReplayTest {
+    @Test fun actualCameraNb6SequenceKeepsExactPlacementAndStableCandidate() {
+        val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4"
+        val truth = buildString {
+            for(c in "r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1") when {
+                c=='/' -> Unit
+                c.isDigit() -> repeat(c.digitToInt()) { append('.') }
+                else -> append(c)
+            }
+        }
+        val tracker = BeamMoveTracker(requireOccupancyEvidence=true).apply { replaceMoves(seed) }
+        val initial = tracker.snapshot()
+        val filter = ProvisionalMoveFilter()
+        var count=0
+        GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/nb6-rotated-live.tsv.gz")))
+            .bufferedReader().useLines { lines -> lines.forEach { line ->
+                val (time,values)=line.split('\t')
+                val p=values.split(',').map { it.toFloat() }.toFloatArray()
+                val labels=(0 until 64).map { square ->
+                    ".PNBRQKpnbrqk"[(0 until 13).maxBy { p[square*13+it] }]
+                }.joinToString("")
+                assertEquals("physical placement at frame $count",truth,labels)
+                val shown=filter.apply(tracker.update(p,time.toLong()),p,time.toLong())
+                assertEquals(initial.fen,shown.fen)
+                assertEquals(initial.moves,shown.moves)
+                if(count>=2) assertEquals("frame $count","Nb6",shown.provisionalSan)
+                else assertNull(shown.provisionalSan)
+                count++
+            } }
+        assertEquals(80,count)
+    }
+
     @Test fun measuredAndroidRotatedInputSupportsNb6WithoutInventingAnotherMove() {
         val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4"
         val tracker = BeamMoveTracker(requireOccupancyEvidence=true).apply { replaceMoves(seed) }
