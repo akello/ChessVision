@@ -7,6 +7,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RuleGuidedGameReplayTest {
+    @Test fun measuredKingReplyConfirmsQueenCaptureWithoutInventingOtherMoves() {
+        val before="6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 w - - 0 28"
+        val after="6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1 b - - 0 28"
+        val tracker=BayesianMoveTracker(before,requireOccupancyEvidence=true)
+        val filter=ProvisionalMoveFilter()
+        val rows=GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/qxg7-reply-transition.tsv.gz")))
+            .bufferedReader().use { it.readLines() }
+        var queenSeen=false
+        var kingSeen=false
+        for(line in rows) {
+            val (time,values)=line.split('\t')
+            val p=values.split(',').map(String::toFloat).toFloatArray()
+            val shown=filter.apply(tracker.update(p,time.toLong()),p,time.toLong())
+            assertTrue(shown.fen==before || shown.fen==after)
+            if(shown.fen==before) {
+                assertTrue(shown.provisionalSan==null || shown.provisionalSan=="Qxg7+")
+                if(shown.provisionalSan=="Qxg7+") queenSeen=true
+            } else {
+                assertTrue(shown.provisionalSan==null || shown.provisionalSan=="Kxg7")
+                if(kingSeen) assertEquals("Kxg7",shown.provisionalSan)
+                if(shown.provisionalSan=="Kxg7") kingSeen=true
+            }
+        }
+        assertTrue(queenSeen)
+        assertTrue(kingSeen)
+        assertEquals(after,tracker.snapshot().fen)
+    }
+
     @Test fun measuredLiveQueenRecoveryRemainsStableDespiteStationaryTypeErrors() {
         val before="6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
         val after="6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 w - - 0 28"
