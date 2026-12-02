@@ -7,6 +7,12 @@ import kotlin.math.max
 
 /** Conservative publication gate; never modifies the upstream beam posterior or confirmed history. */
 class ProvisionalMoveFilter {
+    private companion object {
+        // Two Nano passes can take >1 s. Cadence is distinct from the grace period:
+        // every qualifying frame must still independently support the same legal move.
+        const val MAX_OBSERVATION_INTERVAL_MS = 2000L
+        const val UNSUPPORTED_GRACE_MS = 1000L
+    }
     private enum class Evidence { SUPPORTED, UNCERTAIN, CONTRADICTED }
     private var key: String? = null
     private var since = 0L
@@ -29,7 +35,7 @@ class ProvisionalMoveFilter {
     fun missing(state: BayesianMoveTracker.Snapshot, now: Long): BayesianMoveTracker.Snapshot {
         key = null
         frames = 0
-        if (publishedIdentity != identity(state) || now < lastSupported || now - lastSupported > 1000) {
+        if (publishedIdentity != identity(state) || now < lastSupported || now - lastSupported > UNSUPPORTED_GRACE_MS) {
             published = null
             publishedIdentity = null
         }
@@ -39,7 +45,7 @@ class ProvisionalMoveFilter {
     private fun identity(state: BayesianMoveTracker.Snapshot) = state.fen + "|" + state.moves
 
     fun apply(state: BayesianMoveTracker.Snapshot, probabilities: FloatArray, now: Long): BayesianMoveTracker.Snapshot {
-        if (lastObservation?.let { now < it || now - it > 1000 } == true) reset()
+        if (lastObservation?.let { now < it || now - it > MAX_OBSERVATION_INTERVAL_MS } == true) reset()
         lastObservation = now
         val identity = identity(state)
         val san = state.provisionalSan
@@ -51,7 +57,7 @@ class ProvisionalMoveFilter {
         val evidence = if (checkedSan == null) Evidence.UNCERTAIN else evidence(state.fen, checkedSan, probabilities)
         if (san != null && evidence == Evidence.SUPPORTED) {
             val current = identity + "|" + san
-            if (current != key || now - lastTime > 1000) {
+            if (current != key || now - lastTime > MAX_OBSERVATION_INTERVAL_MS) {
                 key = current
                 since = now
                 frames = 0
@@ -69,7 +75,7 @@ class ProvisionalMoveFilter {
         }
         // Only previously validated candidates get a short grace period. Missing raw candidates
         // and ambiguous occupancy never refresh it; clear immediately on strong contrary evidence.
-        if (evidence == Evidence.CONTRADICTED || now - lastSupported > 1000) {
+        if (evidence == Evidence.CONTRADICTED || now - lastSupported > UNSUPPORTED_GRACE_MS) {
             published = null
             publishedIdentity = null
         }

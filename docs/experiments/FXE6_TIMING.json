@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-02",
+  "baseCommit": "2637c35",
+  "originalAppCommit": "ac1ceb6",
+  "device": "HONOR VER-N49 / Android 15",
+  "physicalLastMove": "19... fxe6",
+  "confirmedThrough": "19. Bxe6",
+  "productionChanges": [
+    "Provisional filter observation cadence limit 1000 -> 2000 ms",
+    "Unsupported grace remains 1000 ms; confirmation tracker and geometry unchanged",
+    "Explicit debug probability capture can rearm without restarting camera"
+  ],
+  "syntheticBeforeFix": {
+    "tests": 11,
+    "failures": 2,
+    "source": "diagnostics/fxe6-unit-before.txt"
+  },
+  "unitAfterFix": {
+    "tests": 49,
+    "failures": 0,
+    "errors": 0
+  },
+  "apkSha256": "6c04cd17ae8c9c8c61a21469fc23f113579a164d5cbf26c70eff9d07964c7008",
+  "installed": true,
+  "fixedPid": 26475,
+  "liveValidation": "blocked_by_initial_localization",
+  "freshProbabilityCaptureCompleted": false,
+  "debugRearmObserved": true,
+  "limitations": [
+    "Original seven withdrawals lack per-frame probability/timing evidence; timing defect is reproduced independently, not proven as sole original cause.",
+    "User adjusted camera angle twice; no valid geometry in the captured new sessions. No new physical moves.",
+    "Old tracker-probabilities.tsv from 18:30 was not mistaken for new capture.",
+    "No claim of native geometry fix or successful live fxe6 stability."
+  ],
+  "logs": {
+    "fxe6-baseline-stream.log": [
+      "--------- beginning of main",
+      "12-02 18:53:33.656 26138 26311 I ChessVision: INFERENCE count=924 ms=447.589687 crop=false fit=64/1.148461218508209 geometry=lost localizerSigma=1.148461218508209 pieceInput=model alternative=false",
+      "12-02 18:53:40.170 26138 26311 I ChessVision: INFERENCE count=966 ms=459.19796799999995 crop=false fit=64/1.3283749161493503 geometry=lost localizerSigma=1.3283749161493503 pieceInput=model alternative=false",
+      "12-02 18:53:46.673 26138 26311 I ChessVision: INFERENCE count=1008 ms=449.045 crop=false fit=64/1.1320631633690599 geometry=lost localizerSigma=1.1320631633690599 pieceInput=model alternative=false",
+      "12-02 18:53:53.181 26138 26311 I ChessVision: INFERENCE count=1050 ms=448.226978 crop=false fit=64/1.276213780122916 geometry=lost localizerSigma=1.276213780122916 pieceInput=model alternative=false",
+      "12-02 18:53:59.655 26138 26311 I ChessVision: INFERENCE count=1092 ms=445.921874 crop=false fit=64/1.3505831113888285 geometry=lost localizerSigma=1.3505831113888285 pieceInput=model alternative=false",
+      "12-02 18:54:06.161 26138 26311 I ChessVision: INFERENCE count=1134 ms=449.01546899999994 crop=false fit=64/1.4782940442639676 geometry=lost localizerSigma=1.4782940442639676 pieceInput=model alternative=false",
+      "12-02 18:54:12.656 26138 26311 I ChessVision: INFERENCE count=1176 ms=448.400208 crop=false fit=64/1.4551941957833026 geometry=lost localizerSigma=1.4551941957833026 pieceInput=model alternative=false",
+      "12-02 18:54:19.171 26138 26311 I ChessVision: INFERENCE count=1218 ms=417.97474 crop=false fit=64/5.011176871184765 geometry=lost localizerSigma=5.011176871184765 pieceInput=model alternative=false",
+      "12-02 18:54:25.679 26138 26311 I ChessVision: INFERENCE count=1260 ms=454.64114600000005 crop=false fit=64/1.4098926264718732 geometry=lost localizerSigma=1.4098926264718732 pieceInput=model alternative=false",
+      "12-02 18:54:32.197 26138 26311 I ChessVision: INFERENCE count=1302 ms=446.109428 crop=false fit=64/1.504651845322223 geometry=lost localizerSigma=1.504651845322223 pieceInput=model alternative=false",
+      "12-02 18:54:38.686 26138 26311 I ChessVision: INFERENCE count=1344 ms=461.923125 crop=false fit=64/1.335304306037597 geometry=lost localizerSigma=1.335304306037597 pieceInput=model alternative=false",
+      "12-02 18:54:45.185 26138 26311 I ChessVision: INFERENCE count=1386 ms=446.27416600000004 crop=false fit=64/1.6442698195784653 geometry=lost localizerSigma=1.6442698195784653 pieceInput=model alternative=false",
+      "12-02 18:54:51.680 26138 26311 I ChessVision: INFERENCE count=1428 ms=455.57770800000003 crop=false fit=64/1.6889339191770059 geometry=lost localizerSigma=1.6889339191770059 pieceInput=model alternative=false",
+      "12-02 18:54:58.166 26138 26311 I ChessVision: INFERENCE count=1468 ms=453.1675 crop=false fit=64/1.100723006844502 geometry=lost localizerSigma=1.100723006844502 pieceInput=model alternative=false",
+      "12-02 18:55:05.082 26138 26311 I ChessVision: INFERENCE count=1508 ms=166.175052 crop=false fit=64/1.710880662357561 geometry=lost localizerSigma=1.710880662357561 pieceInput=model alternative=false",
+      "12-02 18:55:12.968 26138 26311 I ChessVision: INFERENCE count=1550 ms=471.048333 crop=false fit=64/1.1650066030443684 geometry=lost localizerSigma=1.1650066030443684 pieceInput=model alternative=false",
+      "12-02 18:55:19.960 26138 26311 I ChessVision: INFERENCE count=1591 ms=466.77176999999995 crop=false fit=64/0.9695137651156573 geometry=lost localizerSigma=0.9695137651156573 pieceInput=model alternative=false",
+      "12-02 18:55:26.696 26138 26311 I ChessVision: INFERENCE count=1633 ms=458.611095 crop=false fit=64/1.1881627010307914 geometry=lost localizerSigma=1.1881627010307914 pieceInput=model alternative=false",
+      "12-02 18:55:33.481 26138 26311 I ChessVision: INFERENCE count=1675 ms=464.869063 crop=false fit=64/0.9354238780548122 geometry=lost localizerSigma=0.9354238780548122 pieceInput=model alternative=false",
+      "12-02 18:55:40.213 26138 26311 I ChessVision: INFERENCE count=1717 ms=467.86890600000004 crop=false fit=64/0.9545898594404643 geometry=lost localizerSigma=0.9545898594404643 pieceInput=model alternative=false",
+      "12-02 18:55:47.018 26138 26311 I ChessVision: INFERENCE count=1759 ms=474.353386 crop=false fit=64/1.0371032429171294 geometry=lost localizerSigma=1.0371032429171294 pieceInput=model alternative=false",
+      "12-02 18:55:53.765 26138 26311 I ChessVision: INFERENCE count=1801 ms=469.03328 crop=false fit=64/0.9609117775790553 geometry=lost localizerSigma=0.9609117775790553 pieceInput=model alternative=false",
+      "12-02 18:56:00.536 26138 26311 I ChessVision: INFERENCE count=1843 ms=456.45661299999995 crop=false fit=64/0.8716466280657084 geometry=lost localizerSigma=0.8716466280657084 pieceInput=model alternative=false",
+      "12-02 18:56:07.267 26138 26311 I ChessVision: INFERENCE count=1885 ms=471.984634 crop=false fit=64/1.0878918935410808 geometry=lost localizerSigma=1.0878918935410808 pieceInput=model alternative=false",
+      "12-02 18:56:14.018 26138 26311 I ChessVision: INFERENCE count=1927 ms=473.560156 crop=false fit=64/1.0917966362977998 geometry=lost localizerSigma=1.0917966362977998 pieceInput=model alternative=false",
+      "12-02 18:56:20.694 26138 26311 I ChessVision: INFERENCE count=1969 ms=473.61338600000005 crop=false fit=64/0.9312905147090591 geometry=lost localizerSigma=0.9312905147090591 pieceInput=model alternative=false",
+      "12-02 18:56:27.420 26138 26311 I ChessVision: INFERENCE count=2011 ms=462.245729 crop=false fit=64/0.9519616155448972 geometry=lost localizerSigma=0.9519616155448972 pieceInput=model alternative=false",
+      "12-02 18:56:34.179 26138 26311 I ChessVision: INFERENCE count=2053 ms=466.075469 crop=false fit=64/0.9160644656777972 geometry=lost localizerSigma=0.9160644656777972 pieceInput=model alternative=false",
+      "12-02 18:56:40.972 26138 26311 I ChessVision: INFERENCE count=2095 ms=461.3123959999999 crop=false fit=64/0.993823963884011 geometry=lost localizerSigma=0.993823963884011 pieceInput=model alternative=false",
+      "12-02 18:56:47.751 26138 26311 I ChessVision: INFERENCE count=2137 ms=462.858906 crop=false fit=64/1.06477671801679 geometry=lost localizerSigma=1.06477671801679 pieceInput=model alternative=false",
+      "12-02 18:56:54.483 26138 26311 I ChessVision: INFERENCE count=2179 ms=463.80895799999996 crop=false fit=63/0.8593420984300081 geometry=lost localizerSigma=0.8593420984300081 pieceInput=model alternative=false",
+      "12-02 18:57:01.206 26138 26311 I ChessVision: INFERENCE count=2221 ms=462.383957 crop=false fit=64/1.043693591776766 geometry=lost localizerSigma=1.043693591776766 pieceInput=model alternative=false"
+    ],
+    "fxe6-fixed-live.log": [
+      "--------- beginning of main",
+      "12-02 18:57:33.192 26475 26740 I ChessVision: INFERENCE count=43 ms=236.167135 crop=false fit=64/2.3221141465510744 geometry=lost localizerSigma=2.3221141465510744 pieceInput=model alternative=false",
+      "12-02 18:57:44.021 26475 26740 I ChessVision: INFERENCE count=83 ms=165.091563 crop=false fit=64/2.2846014199877835 geometry=lost localizerSigma=2.2846014199877835 pieceInput=model alternative=false",
+      "12-02 18:57:54.883 26475 26740 I ChessVision: INFERENCE count=123 ms=174.844792 crop=false fit=64/2.142524638838738 geometry=lost localizerSigma=2.142524638838738 pieceInput=model alternative=false",
+      "12-02 18:58:05.883 26475 26740 I ChessVision: INFERENCE count=163 ms=179.922604 crop=false fit=64/2.0474042028653296 geometry=lost localizerSigma=2.0474042028653296 pieceInput=model alternative=false",
+      "12-02 18:58:16.719 26475 26740 I ChessVision: INFERENCE count=203 ms=264.182552 crop=false fit=64/2.0704461808846797 geometry=lost localizerSigma=2.0704461808846797 pieceInput=model alternative=false",
+      "12-02 18:58:27.308 26475 26740 I ChessVision: INFERENCE count=243 ms=137.487864 crop=false fit=64/1.8259291296239464 geometry=lost localizerSigma=1.8259291296239464 pieceInput=model alternative=false",
+      "12-02 18:58:30.411 26475 26740 I ChessVision: DIAGNOSTIC_REARMED",
+      "12-02 18:58:38.216 26475 26740 I ChessVision: INFERENCE count=283 ms=218.2875 crop=false fit=64/1.8726727331287556 geometry=lost localizerSigma=1.8726727331287556 pieceInput=model alternative=false",
+      "12-02 18:58:49.059 26475 26740 I ChessVision: INFERENCE count=323 ms=216.598125 crop=false fit=64/1.859935291507008 geometry=lost localizerSigma=1.859935291507008 pieceInput=model alternative=false",
+      "12-02 18:58:59.886 26475 26740 I ChessVision: INFERENCE count=363 ms=220.515834 crop=false fit=64/1.8030268134661953 geometry=lost localizerSigma=1.8030268134661953 pieceInput=model alternative=false",
+      "12-02 18:59:10.608 26475 26740 I ChessVision: INFERENCE count=403 ms=138.499219 crop=false fit=64/1.7713788718889576 geometry=lost localizerSigma=1.7713788718889576 pieceInput=model alternative=false",
+      "12-02 18:59:21.577 26475 26740 I ChessVision: INFERENCE count=443 ms=247.919739 crop=false fit=64/1.8816137373226878 geometry=lost localizerSigma=1.8816137373226878 pieceInput=model alternative=false",
+      "12-02 18:59:30.537 26475 26740 I ChessVision: INFERENCE count=483 ms=151.200729 crop=false fit=64/1.7412120906201731 geometry=lost localizerSigma=1.7412120906201731 pieceInput=model alternative=false",
+      "12-02 18:59:41.098 26475 26740 I ChessVision: INFERENCE count=523 ms=201.751146 crop=false fit=64/1.8426222706856183 geometry=lost localizerSigma=1.8426222706856183 pieceInput=model alternative=false"
+    ]
+  }
+}

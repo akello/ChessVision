@@ -24,21 +24,26 @@ class ProvisionalMoveFilterTest {
         return p
     }
     @Test fun rejectsRealFalseQd1WithoutChangingConfirmedHistory() {
-        val tracker = BeamMoveTracker().apply { replaceMoves(history) }
-        val filter = ProvisionalMoveFilter()
-        var rawFalse = 0
-        GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/false-qd1.tsv.gz"))).bufferedReader().useLines { lines ->
-            lines.forEach { line ->
-                val (time, values) = line.split('\t')
-                val p = values.split(',').map { it.toFloat() }.toFloatArray()
-                val raw = tracker.update(p, time.toLong())
-                if (raw.provisionalSan == "Qd1") rawFalse++
-                val shown = filter.apply(raw, p, time.toLong())
-                assertNull(shown.provisionalSan)
-                assertEquals(position(history), shown.fen)
+        // Reuse the actual false-candidate probabilities also at double-inference cadence.
+        for (slowCadence in listOf(false, true)) {
+            val tracker = BeamMoveTracker().apply { replaceMoves(history) }
+            val filter = ProvisionalMoveFilter()
+            var rawFalse = 0
+            var frame = 0L
+            GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/false-qd1.tsv.gz"))).bufferedReader().useLines { lines ->
+                lines.forEach { line ->
+                    val (time, values) = line.split('\t')
+                    val p = values.split(',').map { it.toFloat() }.toFloatArray()
+                    val now = if (slowCadence) frame++ * 1050L else time.toLong()
+                    val raw = tracker.update(p, now)
+                    if (raw.provisionalSan == "Qd1") rawFalse++
+                    val shown = filter.apply(raw, p, now)
+                    assertNull(shown.provisionalSan)
+                    assertEquals(position(history), shown.fen)
+                }
             }
+            assertTrue("Must reproduce original failure", rawFalse > 0)
         }
-        assertTrue("Must reproduce original failure", rawFalse > 0)
     }
     @Test fun permitsActualQueenReturnAfterConsistentObservations() {
         val filter = ProvisionalMoveFilter()
@@ -135,6 +140,41 @@ class ProvisionalMoveFilterTest {
         assertNull(filter.apply(other, p, 750).provisionalSan)
         assertNull(filter.apply(other, p, 1000).provisionalSan)
         assertEquals("h3", filter.apply(other, p, 1250).provisionalSan)
+    }
+
+    @Test fun supportedCaptureSurvivesSlowInferenceWithoutExtendingMissingEvidenceGrace() {
+        val fen = "r5k1/p4ppp/2p1Bn2/8/8/2P5/P4PPP/R1BQ2K1 b - - 0 19"
+        val state = BayesianMoveTracker.Snapshot(fen, "", "fxe6")
+        // Diagnostic UI on 2026-12-02 mislabelled both black pawns as bishops.
+        // This is synthetic occupancy evidence, not a captured probability vector.
+        val p = probabilities("r5k1/p5pp/2b1bn2/8/8/2P5/P4PPP/R1BQ2K1")
+        val filter = ProvisionalMoveFilter()
+        assertNull(filter.apply(state, p, 0).provisionalSan)
+        assertNull(filter.apply(state, p, 1050).provisionalSan)
+        assertEquals("fxe6", filter.apply(state, p, 2100).provisionalSan)
+        for (time in listOf(3050L, 4100L, 5050L, 6120L))
+            assertEquals("fresh supported frame at $time", "fxe6", filter.apply(state, p, time).provisionalSan)
+        assertNull(filter.missing(state, 7121).provisionalSan)
+        assertNull(filter.apply(state, p, 7200).provisionalSan)
+        assertNull(filter.apply(state, p, 8250).provisionalSan)
+        assertEquals("fxe6", filter.apply(state, p, 9300).provisionalSan)
+        assertNull(filter.apply(state, probabilities(fen), 10350).provisionalSan)
+    }
+
+    @Test fun longObservationPauseStillRequiresThreeFreshFrames() {
+        val (filter, state) = validatedQueen()
+        val p = probabilities(position("$history Qd1"))
+        assertNull(filter.apply(state, p, 2501).provisionalSan)
+        assertNull(filter.apply(state, p, 3551).provisionalSan)
+        assertEquals("Qd1", filter.apply(state, p, 4601).provisionalSan)
+    }
+
+    @Test fun publishedMoveDoesNotBlinkWhenNextSupportedFrameTakesOverASecond() {
+        val (filter, state) = validatedQueen()
+        val p = probabilities(position("$history Qd1"))
+        assertEquals("Qd1", filter.apply(state, p, 1550).provisionalSan)
+        // A slow frame without the raw candidate must not renew the grace period.
+        assertNull(filter.apply(state.copy(provisionalSan = null), p, 2600).provisionalSan)
     }
 
     @Test fun supportsCastlingEnPassantAndPromotionIncludingTurnedInput() {

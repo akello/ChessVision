@@ -65,6 +65,9 @@ class CameraSession(
     private var analyzedFrames = 0
     private var lastReportedInferenceCount = 0
     private var diagnosticFrames = 0
+    // Only present in explicitly enabled debug sessions. ADB can rearm capture without
+    // restarting the camera and losing its visually validated reference.
+    private val diagnosticTrigger = diagnosticOutput?.let { File(it.parentFile, "capture-tracker") }
 
     fun start() {
         val future = ProcessCameraProvider.getInstance(activity)
@@ -104,7 +107,12 @@ class CameraSession(
         try {
             val now = SystemClock.elapsedRealtime()
             if (now - lastAnalyzedAt < 250) return
+            val frameInterval = now - lastAnalyzedAt
             lastAnalyzedAt = now
+            if (diagnosticTrigger?.delete() == true) {
+                diagnosticFrames = 0
+                Log.i(tag, "DIAGNOSTIC_REARMED")
+            }
             val bitmap = image.toBitmap()
             try {
                 val fen = tracker.snapshot().fen
@@ -112,14 +120,16 @@ class CameraSession(
                     if (roiProbe == null) { p -> legalObservations.matches(fen, p) } else null)
                 roiProbe?.observe(bitmap, image.imageInfo.rotationDegrees, now, result)
                 result.probabilities?.let { probabilities ->
+                    val raw = tracker.update(probabilities, now)
+                    val game = provisionalFilter.apply(raw, probabilities, now)
                     // Explicit debug-only capture: at most 80 probability frames, no camera images.
                     if (diagnosticOutput != null && diagnosticFrames < 80) {
                         if (diagnosticFrames == 0) diagnosticOutput.writeText("")
                         diagnosticOutput.appendText("$now\t${probabilities.joinToString(",")}\n")
+                        Log.i(tag, "DIAGNOSTIC_FRAME now=$now interval=$frameInterval raw=${raw.provisionalSan} shown=${game.provisionalSan}")
                         diagnosticFrames++
                         if (diagnosticFrames == 80) Log.i(tag, "DIAGNOSTIC_COMPLETE frames=80")
                     }
-                    val game = provisionalFilter.apply(tracker.update(probabilities, now), probabilities, now)
                     publishGame(game)
                 } ?: publishGame(provisionalFilter.missing(tracker.snapshot(), now))
                 inferenceCount += result.inferenceCount
