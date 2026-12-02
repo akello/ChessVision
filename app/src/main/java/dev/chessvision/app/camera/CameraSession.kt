@@ -53,6 +53,7 @@ class CameraSession(
     private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it, compareFullFrame, initialMoves) }
     private val tracker = BeamMoveTracker(requireOccupancyEvidence = true).apply { replaceMoves(initialMoves) }
     private val provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
+    private val legalObservations = dev.chessvision.app.game.LegalObservationMatcher()
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
@@ -61,6 +62,8 @@ class CameraSession(
     private var closed = false
     private var lastAnalyzedAt = 0L
     private var inferenceCount = 0
+    private var analyzedFrames = 0
+    private var lastReportedInferenceCount = 0
     private var diagnosticFrames = 0
 
     fun start() {
@@ -104,7 +107,9 @@ class CameraSession(
             lastAnalyzedAt = now
             val bitmap = image.toBitmap()
             try {
-                val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now)
+                val fen = tracker.snapshot().fen
+                val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now,
+                    if (roiProbe == null) { p -> legalObservations.matches(fen, p) } else null)
                 roiProbe?.observe(bitmap, image.imageInfo.rotationDegrees, now, result)
                 result.probabilities?.let { probabilities ->
                     // Explicit debug-only capture: at most 80 probability frames, no camera images.
@@ -118,10 +123,12 @@ class CameraSession(
                     publishGame(game)
                 } ?: publishGame(provisionalFilter.missing(tracker.snapshot(), now))
                 inferenceCount += result.inferenceCount
-                if (inferenceCount == 1 || inferenceCount % 40 == 0) {
-                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma} geometry=${result.observation?.geometrySource} localizerSigma=${result.observation?.localizerSigma}")
+                analyzedFrames++
+                if (analyzedFrames == 1 || inferenceCount - lastReportedInferenceCount >= 40) {
+                    lastReportedInferenceCount = inferenceCount
+                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma} geometry=${result.observation?.geometrySource} localizerSigma=${result.observation?.localizerSigma} pieceInput=${result.observation?.pieceInput} alternative=${result.alternativeAttempted}")
                 }
-                if (inferenceCount % 4 == 0 || inferenceCount == 1) {
+                if (analyzedFrames % 4 == 0 || analyzedFrames == 1) {
                     val count = inferenceCount
                     main.post { if (!closed) onInference(count, result.inferenceMs) }
                 }

@@ -25,10 +25,15 @@ data class ChessQObservation(
     val effectiveFit: BoardFit? = null,
     val geometrySource: String = "model",
     val localizerSigma: Double? = null,
+    val pieceInput: String = "model",
 )
 
 interface FrameClassifier : AutoCloseable {
     fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi? = null): ChessQObservation
+    /** Optional fresh alternative, on the SAME bitmap whose geometry was just validated.
+     * Call only within this frame's analysis; never reuse the observation on a later frame.
+     */
+    fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation): ChessQObservation? = null
 }
 
 /**

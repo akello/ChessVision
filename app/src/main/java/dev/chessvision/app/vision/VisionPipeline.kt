@@ -11,6 +11,7 @@ data class VisionFrameResult(
     val inferenceMs: Double,
     val probabilities: FloatArray?,
     val observation: ChessQObservation? = null,
+    val alternativeAttempted: Boolean = false,
 )
 
 /**
@@ -21,8 +22,35 @@ data class VisionFrameResult(
 class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double = 1.4,
     private val preferFullFrame: Boolean = true) {
     private val autoCrop = AutoCrop(roiScale)
+    // Remember an input choice, never an image, geometry or probabilities. Once it recovers
+    // a consistent board, prefer its fresh result to avoid mixing conflicting views.
+    private var preferAlternativePieces = false
 
-    fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long): VisionFrameResult {
+    fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long,
+        acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
+        val primary = analyzePrimary(bitmap, rotationDegrees, nowMs)
+        val p = primary.probabilities ?: return primary
+        val observation = primary.observation ?: return primary
+        if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) return primary
+        val started = System.nanoTime()
+        if (!preferAlternativePieces && acceptsObservation(p))
+            return primary.copy(inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6)
+        val alternative = classifier.classifyAlternative(bitmap, rotationDegrees, observation)
+        val accepted = alternative != null && BoardGeometry.goodFit(alternative.effectiveFit) &&
+            acceptsObservation(alternative.classes)
+        if (accepted) preferAlternativePieces = true
+        // Publish one whole measured observation, never stitch expected labels into the image.
+        return primary.copy(
+            candidate = if (accepted) decodeCandidate(alternative.classes) else primary.candidate,
+            probabilities = if (accepted) alternative.classes else p,
+            observation = if (accepted) alternative else observation,
+            inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6,
+            inferenceCount = primary.inferenceCount + if (alternative != null) 1 else 0,
+            alternativeAttempted = alternative != null,
+        )
+    }
+
+    private fun analyzePrimary(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long): VisionFrameResult {
         var observation = classifier.classify(bitmap, rotationDegrees, if (preferFullFrame) null else autoCrop.readRoi)
         var inferenceCount = 1
         var elapsedMs = observation.inferenceMs
