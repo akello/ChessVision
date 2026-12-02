@@ -76,16 +76,9 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
                 }.toString(2))
                 savedAnchor = true
             }
-            val rect = AutoCrop.padBox(BoardGeometry.boundingBox(fit.corners))
-            val left = rect.x.roundToInt()
-            val top = rect.y.roundToInt()
-            val width = (rect.x + rect.width).roundToInt() - left
-            val height = (rect.y + rect.height).roundToInt() - top
-            if (width !in 32..(observation.frameWidth * 2) || height !in 32..(observation.frameHeight * 2))
-                return observation.copy(classes = FloatArray(832) { Float.NaN })
-            val crop = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val crop = pieceCrop(upright, fit)
+                ?: return observation.copy(classes = FloatArray(832) { Float.NaN })
             try {
-                Canvas(crop).apply { drawColor(Color.BLACK); drawBitmap(upright, -left.toFloat(), -top.toFloat(), null) }
                 val probabilities = inferPieces(crop, "board-crop")
                 return observation.copy(classes = probabilities, inferenceMs = (System.nanoTime() - totalStarted) / 1e6,
                     effectiveFit = fit, geometrySource = visualTracker.source, localizerSigma = rawFit?.sigma,
@@ -99,7 +92,13 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
     }
 
 
-    override fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation): ChessQObservation? {
+    override val alternativeInputs = AlternativePieceInput.entries.toList()
+
+    override fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation) =
+        classifyAlternative(bitmap, rotationDegrees, validated, AlternativePieceInput.FULL_FRAME)
+
+    override fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation,
+        input: AlternativePieceInput): ChessQObservation? {
         if (!BoardGeometry.goodFit(validated.effectiveFit) || validated.geometrySource == "lost" ||
             validated.classes.any { !it.isFinite() }) return null
         val started = System.nanoTime()
@@ -107,9 +106,28 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
             bitmap.width, bitmap.height, Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true)
         try {
             if (upright.width != validated.frameWidth || upright.height != validated.frameHeight) return null
-            return validated.copy(classes = inferPieces(upright, "full-frame"), pieceInput = "full-frame",
+            val probabilities = if (input.cropRotation == null) inferPieces(upright, input.label) else {
+                val crop = pieceCrop(upright, validated.effectiveFit!!) ?: return null
+                try {
+                    val rotated = Bitmap.createBitmap(crop,0,0,crop.width,crop.height,
+                        Matrix().apply { postRotate(input.cropRotation.toFloat()) },true)
+                    try { inferPieces(rotated, input.label) } finally { if (rotated !== crop) rotated.recycle() }
+                } finally { crop.recycle() }
+            }
+            return validated.copy(classes = probabilities, pieceInput = input.label,
                 inferenceMs = (System.nanoTime() - started) / 1e6)
         } finally { if (upright !== bitmap) upright.recycle() }
+    }
+
+    private fun pieceCrop(upright: Bitmap, fit: BoardFit): Bitmap? {
+        val rect = AutoCrop.padBox(BoardGeometry.boundingBox(fit.corners))
+        val left = rect.x.roundToInt(); val top = rect.y.roundToInt()
+        val width = (rect.x + rect.width).roundToInt() - left
+        val height = (rect.y + rect.height).roundToInt() - top
+        if (width !in 32..upright.width * 2 || height !in 32..upright.height * 2) return null
+        return Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also { crop ->
+            Canvas(crop).apply { drawColor(Color.BLACK); drawBitmap(upright,-left.toFloat(),-top.toFloat(),null) }
+        }
     }
 
     private fun inferPieces(inputImage: Bitmap, kind: String): FloatArray {

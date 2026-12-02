@@ -29,12 +29,23 @@ data class ChessQObservation(
     val localizationRotation: Int = 0,
 )
 
+enum class AlternativePieceInput(val label: String, val cropRotation: Int?) {
+    FULL_FRAME("full-frame", null),
+    CROP_90("board-crop-90", 90),
+    CROP_180("board-crop-180", 180),
+    CROP_270("board-crop-270", 270),
+}
+
 interface FrameClassifier : AutoCloseable {
     fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi? = null): ChessQObservation
     /** Optional fresh alternative, on the SAME bitmap whose geometry was just validated.
      * Call only within this frame's analysis; never reuse the observation on a later frame.
      */
     fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation): ChessQObservation? = null
+    val alternativeInputs: List<AlternativePieceInput> get() = listOf(AlternativePieceInput.FULL_FRAME)
+    fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation,
+        input: AlternativePieceInput): ChessQObservation? =
+        if (input == AlternativePieceInput.FULL_FRAME) classifyAlternative(bitmap, rotationDegrees, validated) else null
 }
 
 /**

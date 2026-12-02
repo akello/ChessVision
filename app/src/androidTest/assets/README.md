@@ -10,3 +10,10 @@ unchanged geometry threshold. Nano's raw classification is not perfect:
 the original replay misses c6 and invents rooks f8/f1. The guarded tracker
 must nevertheless keep the confirmed history and suggest only fxe6.
 See `docs/SPARSE_ACQUISITION.md` and `SparseAcquisitionDeviceTest`.
+
+`nb6-upright.png`: first accepted CameraX upright frame from the diagnostic
+restart on 2026-12-02, physical position after 21... Nb6. Expected placement:
+`r5k1/p5pp/1np1p3/8/2P5/5Q2/P4PPP/R1B3K1`. Exact PNG bytes are compared on
+Mac and Android; the crop uses the production fit/padding. The rotated crop
+recovers all 64 labels. This is a new capture, not the missing original
+per-frame image from the earlier failing session.

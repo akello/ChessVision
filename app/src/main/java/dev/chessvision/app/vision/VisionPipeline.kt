@@ -24,7 +24,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
     private val autoCrop = AutoCrop(roiScale)
     // Remember an input choice, never an image, geometry or probabilities. Once it recovers
     // a consistent board, prefer its fresh result to avoid mixing conflicting views.
-    private var preferAlternativePieces = false
+    private var preferredAlternative: AlternativePieceInput? = null
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long,
         acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
@@ -33,20 +33,28 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         val observation = primary.observation ?: return primary
         if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) return primary
         val started = System.nanoTime()
-        if (!preferAlternativePieces && acceptsObservation(p))
+        if (preferredAlternative == null && acceptsObservation(p))
             return primary.copy(inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6)
-        val alternative = classifier.classifyAlternative(bitmap, rotationDegrees, observation)
-        val accepted = alternative != null && BoardGeometry.goodFit(alternative.effectiveFit) &&
-            acceptsObservation(alternative.classes)
-        if (accepted) preferAlternativePieces = true
+        var alternative: ChessQObservation? = null
+        var attempts = 0
+        val inputs = classifier.alternativeInputs.sortedBy { if (it == preferredAlternative) 0 else 1 }
+        for (input in inputs) {
+            val candidate = classifier.classifyAlternative(bitmap, rotationDegrees, observation, input) ?: continue
+            attempts++
+            if (BoardGeometry.goodFit(candidate.effectiveFit) && acceptsObservation(candidate.classes)) {
+                alternative = candidate
+                preferredAlternative = input
+                break
+            }
+        }
         // Publish one whole measured observation, never stitch expected labels into the image.
         return primary.copy(
-            candidate = if (accepted) decodeCandidate(alternative.classes) else primary.candidate,
-            probabilities = if (accepted) alternative.classes else p,
-            observation = if (accepted) alternative else observation,
+            candidate = alternative?.let { decodeCandidate(it.classes) } ?: primary.candidate,
+            probabilities = alternative?.classes ?: p,
+            observation = alternative ?: observation,
             inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6,
-            inferenceCount = primary.inferenceCount + if (alternative != null) 1 else 0,
-            alternativeAttempted = alternative != null,
+            inferenceCount = primary.inferenceCount + attempts,
+            alternativeAttempted = attempts > 0,
         )
     }
 

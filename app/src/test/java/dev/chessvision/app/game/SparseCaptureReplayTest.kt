@@ -5,6 +5,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SparseCaptureReplayTest {
+    @Test fun measuredAndroidRotatedInputSupportsNb6WithoutInventingAnotherMove() {
+        val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4"
+        val tracker = BeamMoveTracker(requireOccupancyEvidence=true).apply { replaceMoves(seed) }
+        val initial = tracker.snapshot()
+        val filter = ProvisionalMoveFilter()
+        val p = GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/nb6-rotated-90.txt.gz")))
+            .bufferedReader().use { it.readText() }.split(',').map { it.toFloat() }.toFloatArray()
+        assertTrue(LegalObservationMatcher().matches(initial.fen,p))
+        repeat(20) { i ->
+            val shown = filter.apply(tracker.update(p,i*900L),p,i*900L)
+            assertEquals(initial.fen,shown.fen)
+            assertEquals(initial.moves,shown.moves)
+            if(i>=2) assertEquals("Nb6",shown.provisionalSan)
+        }
+    }
+
     @Test fun realFxe6StaysVisibleDespiteGhostRookWithoutChangingHistory() {
         val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6"
         val tracker = BeamMoveTracker(requireOccupancyEvidence=true).apply { replaceMoves(seed) }
