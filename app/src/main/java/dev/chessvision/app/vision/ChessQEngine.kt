@@ -26,6 +26,7 @@ data class ChessQObservation(
     val geometrySource: String = "model",
     val localizerSigma: Double? = null,
     val pieceInput: String = "model",
+    val localizationRotation: Int = 0,
 )
 
 interface FrameClassifier : AutoCloseable {

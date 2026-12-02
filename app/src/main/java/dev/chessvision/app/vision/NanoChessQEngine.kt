@@ -42,11 +42,29 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
     override fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi?): ChessQObservation {
         val totalStarted = System.nanoTime()
         val observation = geometry.classify(bitmap, rotationDegrees, roi)
-        val rawFit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+        var rawFit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
         val upright = if (rotationDegrees == 0) bitmap else Bitmap.createBitmap(bitmap, 0, 0,
             bitmap.width, bitmap.height, Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true)
         try {
-            val fit = visualTracker.resolve(upright, rawFit)
+            var fit = visualTracker.resolve(upright, rawFit)
+            var localizationRotation = 0
+            // The v2 localizer is not rotation invariant on sparse positions. Search only
+            // when fresh LK/model geometry is unavailable, on this same full camera frame.
+            // Nano never receives the rotated image or the v2 piece probabilities.
+            if (fit == null && roi == null) {
+                for (turn in listOf(90, 180, 270)) {
+                    val rotated = geometry.classify(upright, turn)
+                    val detected = BoardGeometry.fitBoard(rotated.positions, rotated.readRect)
+                    if (!BoardGeometry.goodFit(detected)) continue
+                    val mapped = GeometryRotation.toUpright(detected!!, turn, upright.width, upright.height)
+                    fit = visualTracker.resolve(upright, mapped)
+                    if (fit != null) {
+                        rawFit = mapped
+                        localizationRotation = turn
+                        break
+                    }
+                }
+            }
             if (fit == null) return observation.copy(classes = FloatArray(832) { Float.NaN }, geometrySource = "lost",
                 localizerSigma = rawFit?.sigma, inferenceMs = (System.nanoTime() - totalStarted) / 1e6)
             if (diagnostics != null && !savedAnchor && visualTracker.source == "model-anchor") {
@@ -70,7 +88,8 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
                 Canvas(crop).apply { drawColor(Color.BLACK); drawBitmap(upright, -left.toFloat(), -top.toFloat(), null) }
                 val probabilities = inferPieces(crop, "board-crop")
                 return observation.copy(classes = probabilities, inferenceMs = (System.nanoTime() - totalStarted) / 1e6,
-                    effectiveFit = fit, geometrySource = visualTracker.source, localizerSigma = rawFit?.sigma, pieceInput = "board-crop")
+                    effectiveFit = fit, geometrySource = visualTracker.source, localizerSigma = rawFit?.sigma,
+                    pieceInput = "board-crop", localizationRotation = localizationRotation)
             } finally {
                 crop.recycle()
             }

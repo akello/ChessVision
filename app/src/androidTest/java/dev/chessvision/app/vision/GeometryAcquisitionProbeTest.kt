@@ -8,9 +8,36 @@ import org.json.JSONObject
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.Assert.*
+import org.opencv.android.OpenCVLoader
+import org.opencv.android.Utils
+import org.opencv.calib3d.Calib3d
+import org.opencv.core.Mat
+import org.opencv.core.MatOfPoint2f
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
 
 /** Opt-in diagnostic on identical captured bytes; no camera interaction or production tuning. */
 class GeometryAcquisitionProbeTest {
+    @Test fun probeOpenCvGrid() {
+        val name = InstrumentationRegistry.getArguments().getString("geometryImage")
+        assumeTrue(name != null)
+        require(name == File(name!!).name)
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val bitmap = requireNotNull(BitmapFactory.decodeFile(File(context.filesDir, name).path))
+        check(OpenCVLoader.initLocal())
+        val rgba = Mat(); val gray = Mat(); val corners = MatOfPoint2f()
+        try {
+            Utils.bitmapToMat(bitmap, rgba)
+            Imgproc.cvtColor(rgba, gray, Imgproc.COLOR_RGBA2GRAY)
+            val start = System.nanoTime()
+            val found = Calib3d.findChessboardCornersSB(gray, Size(7.0, 7.0), corners,
+                Calib3d.CALIB_CB_NORMALIZE_IMAGE or Calib3d.CALIB_CB_EXHAUSTIVE or Calib3d.CALIB_CB_ACCURACY)
+            File(context.filesDir, "opencv-grid-probe.json").writeText(JSONObject().apply {
+                put("found", found); put("ms", (System.nanoTime()-start)/1e6)
+                put("corners", JSONArray(corners.toArray().map { JSONArray(listOf(it.x,it.y)) }))
+            }.toString(2))
+        } finally { bitmap.recycle(); rgba.release(); gray.release(); corners.release() }
+    }
     @Test fun verifyCapturedStartingPositionThroughProductionPipeline() {
         val name = InstrumentationRegistry.getArguments().getString("geometryImage")
         assumeTrue("Pass labelled initial-position geometryImage", name != null)
@@ -70,6 +97,15 @@ class GeometryAcquisitionProbeTest {
                     })
                 }
                 val root = JSONObject().put("width", bitmap.width).put("height",bitmap.height).put("rows", rows)
+                for (rotation in listOf(90, 180, 270)) {
+                    val observation = engine.classify(bitmap, rotation)
+                    val current = BoardGeometry.fitBoard(observation.positions, observation.readRect)
+                    rows.put(JSONObject().apply {
+                        put("name", "rotation=$rotation"); put("sigma", current?.sigma)
+                        put("good", BoardGeometry.goodFit(current)); put("inliers", current?.inliers)
+                        put("corners",current?.let { JSONArray(it.corners.map { p -> JSONArray(listOf(p.x,p.y)) }) })
+                    })
+                }
                 File(context.filesDir, "geometry-sweep.json").writeText(root.toString(2))
             }
         } finally { bitmap.recycle() }

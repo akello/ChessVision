@@ -1,0 +1,1069 @@
+{
+  "date": "2026-12-02",
+  "timezone": "Europe/Moscow",
+  "baseCommit": "3400a13",
+  "device": "HONOR VER-N49 / Android 15",
+  "livePid": 29383,
+  "physicalLastMove": "19... fxe6",
+  "seededOnlyThrough": "19. Bxe6",
+  "video": false,
+  "unitTests": {
+    "tests": 51,
+    "failures": 0,
+    "errors": 0
+  },
+  "nativeSuite": {
+    "tests": 10,
+    "passed": true,
+    "elapsedSeconds": 44.346
+  },
+  "packagedFixtureTest": {
+    "tests": 1,
+    "passed": true,
+    "elapsedSeconds": 20.954
+  },
+  "rotationSweep": {
+    "width": 480,
+    "height": 640,
+    "rows": [
+      {
+        "name": "full-frame",
+        "roi": null,
+        "good": false,
+        "sigma": 1.4000128122025517,
+        "inliers": 64,
+        "corners": [
+          [
+            511.7724012189014,
+            179.1398111976412
+          ],
+          [
+            183.19808457099322,
+            491.21926144807884
+          ],
+          [
+            100.26170731052947,
+            373.1742187415282
+          ],
+          [
+            201.68674875399134,
+            214.663035459434
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.0",
+        "roi": [
+          100.26170731052947,
+          179.1398111976412,
+          411.51069390837193,
+          312.0794502504376
+        ],
+        "good": false,
+        "sigma": 3.2024883322061606,
+        "inliers": 64,
+        "corners": [
+          [
+            260.37038800883954,
+            279.7045607668892
+          ],
+          [
+            274.84584707484606,
+            497.0921484286983
+          ],
+          [
+            49.16715433441598,
+            466.5997109844291
+          ],
+          [
+            171.84984094049835,
+            247.288138583061
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.05",
+        "roi": [
+          79.68617261511088,
+          158.56427650222258,
+          452.66176329920916,
+          348.25895745837806
+        ],
+        "good": false,
+        "sigma": 2.0185787377239914,
+        "inliers": 64,
+        "corners": [
+          [
+            379.29884133493,
+            247.60464330847213
+          ],
+          [
+            274.04333617851637,
+            555.0681570610996
+          ],
+          [
+            69.89421533868361,
+            384.79876848529113
+          ],
+          [
+            189.94857856662472,
+            233.29429332099036
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.1",
+        "roi": [
+          59.11063791969228,
+          137.988741806804,
+          493.8128326900463,
+          384.43846466631857
+        ],
+        "good": false,
+        "sigma": 2.699670307558251,
+        "inliers": 64,
+        "corners": [
+          [
+            439.31442562733594,
+            326.8978242850665
+          ],
+          [
+            182.62628690024366,
+            540.5558106793867
+          ],
+          [
+            106.43825295122944,
+            335.6193005199551
+          ],
+          [
+            226.28611310167864,
+            234.40276851543578
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.15",
+        "roi": [
+          38.53510322427368,
+          117.4132071113854,
+          534.9639020808835,
+          420.61797187425907
+        ],
+        "good": false,
+        "sigma": 2.344088527040104,
+        "inliers": 64,
+        "corners": [
+          [
+            420.4375336572792,
+            265.0254464712662
+          ],
+          [
+            214.87681785997552,
+            520.4330667676657
+          ],
+          [
+            80.66327035140992,
+            367.4568740866816
+          ],
+          [
+            200.87657175510213,
+            224.0479557193645
+          ]
+        ]
+      },
+      {
+        "name": "padding=0.25",
+        "roi": [
+          -2.61596616656351,
+          76.26213772054821,
+          617.2660408625579,
+          492.97698629013996
+        ],
+        "good": false,
+        "sigma": 2.762638803590233,
+        "inliers": 64,
+        "corners": [
+          [
+            426.39896566832454,
+            270.34009689626004
+          ],
+          [
+            210.51032288494707,
+            487.4968791983735
+          ],
+          [
+            85.58941152780947,
+            363.5232785927951
+          ],
+          [
+            195.97947748144094,
+            212.5979538896338
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=0.8",
+        "roi": [
+          92.03149343236203,
+          122.43904184705782,
+          427.9711216647068,
+          369.415233012077
+        ],
+        "good": false,
+        "sigma": 2.837257659894411,
+        "inliers": 64,
+        "corners": [
+          [
+            355.63666604616253,
+            261.5635707869049
+          ],
+          [
+            315.1904236047821,
+            535.7934361553314
+          ],
+          [
+            76.01606013357998,
+            373.7162973443809
+          ],
+          [
+            179.76443997795374,
+            209.41032523154604
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=1.0",
+        "roi": [
+          38.53510322427368,
+          76.26213772054821,
+          534.9639020808835,
+          461.76904126509623
+        ],
+        "good": false,
+        "sigma": 2.1252094013455736,
+        "inliers": 64,
+        "corners": [
+          [
+            484.08042645873536,
+            263.94864816060897
+          ],
+          [
+            183.8346450682373,
+            494.7290485785296
+          ],
+          [
+            95.23471648831887,
+            351.851102282385
+          ],
+          [
+            208.1598346034093,
+            212.1910022778788
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=1.2",
+        "roi": [
+          -14.961286983814652,
+          30.0852335940386,
+          641.9566824970601,
+          554.1228495181155
+        ],
+        "good": false,
+        "sigma": 1.6094204364311886,
+        "inliers": 64,
+        "corners": [
+          [
+            524.3305063151992,
+            280.73571621556704
+          ],
+          [
+            179.7530198548173,
+            488.7762716088173
+          ],
+          [
+            85.45935302668731,
+            339.56602012955017
+          ],
+          [
+            210.7049213698255,
+            200.62102726111263
+          ]
+        ]
+      },
+      {
+        "name": "upstream-scale=1.4",
+        "roi": [
+          -68.45767719190299,
+          -16.091670532471014,
+          748.9494629132369,
+          646.4766577711347
+        ],
+        "good": false,
+        "sigma": 1.099841436580927,
+        "inliers": 64,
+        "corners": [
+          [
+            400.56332612657394,
+            184.489311590986
+          ],
+          [
+            274.3977345561446,
+            481.1488922135574
+          ],
+          [
+            107.64137514697367,
+            424.27330575722317
+          ],
+          [
+            149.91641512956403,
+            190.30280992233503
+          ]
+        ]
+      },
+      {
+        "name": "rotation=90",
+        "sigma": 0.4003177716615061,
+        "good": true,
+        "inliers": 64,
+        "corners": [
+          [
+            473.11300874477905,
+            373.1906068550921
+          ],
+          [
+            139.9907373656054,
+            341.3250405524585
+          ],
+          [
+            178.82092233901363,
+            121.3134896468626
+          ],
+          [
+            430.502679849122,
+            124.2838619669061
+          ]
+        ]
+      },
+      {
+        "name": "rotation=180",
+        "sigma": 0.9723253683152693,
+        "good": false,
+        "inliers": 64,
+        "corners": [
+          [
+            110.38764170791136,
+            464.13701959628935
+          ],
+          [
+            127.72100502945224,
+            162.0363338191223
+          ],
+          [
+            350.8822184194368,
+            189.2974301290493
+          ],
+          [
+            356.51030831842303,
+            424.8019207104867
+          ]
+        ]
+      },
+      {
+        "name": "rotation=270",
+        "sigma": 3.044599392136596,
+        "good": false,
+        "inliers": 64,
+        "corners": [
+          [
+            162.56300205304242,
+            48.134002956576474
+          ],
+          [
+            457.87685614980063,
+            210.77801564243478
+          ],
+          [
+            374.7180330014489,
+            340.3444938022155
+          ],
+          [
+            224.1213398900922,
+            304.00966261958865
+          ]
+        ]
+      }
+    ]
+  },
+  "openCvGridProbe": {
+    "found": false,
+    "ms": 340.935156,
+    "corners": []
+  },
+  "nativeReplay": [
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 90,
+      "source": "model-anchor",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.1906068550921,
+          166.88699125522095
+        ],
+        [
+          341.3250405524585,
+          500.0092626343946
+        ],
+        [
+          121.3134896468626,
+          461.17907766098637
+        ],
+        [
+          124.2838619669061,
+          209.497320150878
+        ]
+      ],
+      "candidate": null
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": null
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    },
+    {
+      "placement": "r4rk1/p5pp/4pn2/8/8/2P5/P4PPP/R1BQ1RK1",
+      "rotation": 0,
+      "source": "optical-flow",
+      "sigma": 0.4003177716615061,
+      "corners": [
+        [
+          373.19061279296875,
+          166.88699340820312
+        ],
+        [
+          341.3250427246094,
+          500.00927734375
+        ],
+        [
+          121.31349182128906,
+          461.1790771484375
+        ],
+        [
+          124.28385925292969,
+          209.497314453125
+        ]
+      ],
+      "candidate": "fxe6"
+    }
+  ],
+  "liveObservations": {
+    "frames": 80,
+    "correctSquaresCounts": {
+      "62": 10,
+      "63": 70
+    },
+    "errors": {
+      "f8:.->r": 80,
+      "c6:p->.": 10
+    },
+    "intervalMinMs": 638,
+    "intervalMaxMs": 1101
+  },
+  "liveValidation": {
+    "expected": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "Nf6",
+      "Bxc4",
+      "e6",
+      "Nf3",
+      "Be7",
+      "O-O",
+      "O-O",
+      "Qe2",
+      "Nc6",
+      "Rd1",
+      "Bd6",
+      "e4",
+      "e5",
+      "d5",
+      "Nd4",
+      "Nxd4",
+      "exd4",
+      "Rxd4",
+      "c5",
+      "dxc6",
+      "bxc6",
+      "e5",
+      "Bxe5",
+      "Rxd8",
+      "Rxd8",
+      "Nc3",
+      "Bxc3",
+      "bxc3",
+      "Rd1+",
+      "Qxd1",
+      "Be6",
+      "Bxe6",
+      "fxe6"
+    ],
+    "events": [
+      {
+        "time": "12-02 19:10:30.758",
+        "session": 1,
+        "confirmed": [
+          "d4",
+          "d5",
+          "c4",
+          "dxc4",
+          "e3",
+          "Nf6",
+          "Bxc4",
+          "e6",
+          "Nf3",
+          "Be7",
+          "O-O",
+          "O-O",
+          "Qe2",
+          "Nc6",
+          "Rd1",
+          "Bd6",
+          "e4",
+          "e5",
+          "d5",
+          "Nd4",
+          "Nxd4",
+          "exd4",
+          "Rxd4",
+          "c5",
+          "dxc6",
+          "bxc6",
+          "e5",
+          "Bxe5",
+          "Rxd8",
+          "Rxd8",
+          "Nc3",
+          "Bxc3",
+          "bxc3",
+          "Rd1+",
+          "Qxd1",
+          "Be6",
+          "Bxe6"
+        ],
+        "provisional": "fxe6",
+        "fen": "r5k1/p4ppp/2p1Bn2/8/8/2P5/P4PPP/R1BQ2K1 b - - 0 19",
+        "expectedPrefix": true
+      }
+    ],
+    "unexpectedEvents": 0,
+    "provisionalWithdrawals": [],
+    "directConfirmations": 0,
+    "lastConfirmed": [
+      "d4",
+      "d5",
+      "c4",
+      "dxc4",
+      "e3",
+      "Nf6",
+      "Bxc4",
+      "e6",
+      "Nf3",
+      "Be7",
+      "O-O",
+      "O-O",
+      "Qe2",
+      "Nc6",
+      "Rd1",
+      "Bd6",
+      "e4",
+      "e5",
+      "d5",
+      "Nd4",
+      "Nxd4",
+      "exd4",
+      "Rxd4",
+      "c5",
+      "dxc6",
+      "bxc6",
+      "e5",
+      "Bxe5",
+      "Rxd8",
+      "Rxd8",
+      "Nc3",
+      "Bxc3",
+      "bxc3",
+      "Rd1+",
+      "Qxd1",
+      "Be6",
+      "Bxe6"
+    ],
+    "lastProvisional": "fxe6"
+  },
+  "lastLogTime": "12-02 19:13:30.406",
+  "candidateStableMs": 179648,
+  "opticalFlowPeriodicAnalysis": {
+    "samples": 13,
+    "medianMs": 709.157344,
+    "minMs": 644.562551,
+    "maxMs": 724.550469
+  },
+  "apkSha256": "714459f62fe5f373804943ef5f44f9ea70b245bb41c076b2533560abec2f8c21",
+  "log": [
+    "--------- beginning of main",
+    "12-02 19:09:54.236 29383 29383 I ChessVision: CAMERA_READY",
+    "12-02 19:10:29.435 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7230351 interval=7230351 raw=fxe6 shown=null",
+    "12-02 19:10:29.435 29383 29718 I ChessVision: INFERENCE count=2 ms=1070.308436 crop=true fit=64/0.3216998166022677 geometry=model-anchor localizerSigma=0.3216998166022677 pieceInput=board-crop alternative=true localizationRotation=90",
+    "12-02 19:10:30.104 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7231452 interval=1101 raw=fxe6 shown=null",
+    "12-02 19:10:30.758 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7232120 interval=668 raw=fxe6 shown=fxe6",
+    "12-02 19:10:30.758 29383 29718 I ChessVision: GAME moves=1. d4 d5 2. c4 dxc4 3. e3 Nf6 4. Bxc4 e6 5. Nf3 Be7 6. O-O O-O 7. Qe2 Nc6 8. Rd1 Bd6 9. e4 e5 10. d5 Nd4 11. Nxd4 exd4 12. Rxd4 c5 13. dxc6 bxc6 14. e5 Bxe5 15. Rxd8 Rxd8 16. Nc3 Bxc3 17. bxc3 Rd1+ 18. Qxd1 Be6 19. Bxe6  provisional=fxe6 fen=r5k1/p4ppp/2p1Bn2/8/8/2P5/P4PPP/R1BQ2K1 b - - 0 19",
+    "12-02 19:10:31.432 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7232775 interval=655 raw=fxe6 shown=fxe6",
+    "12-02 19:10:32.208 29383 29718 I ChessVision: NANO_CAPTURE_COMPLETE inferenceMs=137.777031 crop=480x640 pieceInput=full-frame",
+    "12-02 19:10:32.220 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7233448 interval=673 raw=fxe6 shown=fxe6",
+    "12-02 19:10:32.877 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7234236 interval=788 raw=fxe6 shown=fxe6",
+    "12-02 19:10:33.538 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7234892 interval=656 raw=fxe6 shown=fxe6",
+    "12-02 19:10:34.190 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7235554 interval=662 raw=fxe6 shown=fxe6",
+    "12-02 19:10:34.580 29383 29718 I ChessVision: INPUT_CAPTURE_COMPLETE",
+    "12-02 19:10:35.132 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7236210 interval=656 raw=fxe6 shown=fxe6",
+    "12-02 19:10:35.783 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7237147 interval=937 raw=fxe6 shown=fxe6",
+    "12-02 19:10:36.435 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7237803 interval=656 raw=fxe6 shown=fxe6",
+    "12-02 19:10:37.096 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7238455 interval=652 raw=fxe6 shown=fxe6",
+    "12-02 19:10:37.758 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7239112 interval=657 raw=fxe6 shown=fxe6",
+    "12-02 19:10:38.409 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7239779 interval=667 raw=fxe6 shown=fxe6",
+    "12-02 19:10:39.058 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7240424 interval=645 raw=fxe6 shown=fxe6",
+    "12-02 19:10:39.718 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7241074 interval=650 raw=fxe6 shown=fxe6",
+    "12-02 19:10:40.391 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7241734 interval=660 raw=fxe6 shown=fxe6",
+    "12-02 19:10:41.049 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7242412 interval=678 raw=fxe6 shown=fxe6",
+    "12-02 19:10:41.699 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7243065 interval=653 raw=fxe6 shown=fxe6",
+    "12-02 19:10:42.346 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7243714 interval=649 raw=fxe6 shown=fxe6",
+    "12-02 19:10:43.002 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7244362 interval=648 raw=fxe6 shown=fxe6",
+    "12-02 19:10:43.002 29383 29718 I ChessVision: INFERENCE count=42 ms=644.562551 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.30766750298748646 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:10:43.645 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7245017 interval=655 raw=fxe6 shown=fxe6",
+    "12-02 19:10:44.294 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7245660 interval=643 raw=fxe6 shown=fxe6",
+    "12-02 19:10:44.942 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7246314 interval=654 raw=fxe6 shown=fxe6",
+    "12-02 19:10:45.597 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7246963 interval=649 raw=fxe6 shown=fxe6",
+    "12-02 19:10:46.242 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7247618 interval=655 raw=fxe6 shown=fxe6",
+    "12-02 19:10:46.880 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7248258 interval=640 raw=fxe6 shown=fxe6",
+    "12-02 19:10:47.523 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7248896 interval=638 raw=fxe6 shown=fxe6",
+    "12-02 19:10:48.178 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7249539 interval=643 raw=fxe6 shown=fxe6",
+    "12-02 19:10:48.825 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7250194 interval=655 raw=fxe6 shown=fxe6",
+    "12-02 19:10:49.474 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7250841 interval=647 raw=fxe6 shown=fxe6",
+    "12-02 19:10:50.133 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7251490 interval=649 raw=fxe6 shown=fxe6",
+    "12-02 19:10:50.820 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7252148 interval=658 raw=fxe6 shown=fxe6",
+    "12-02 19:10:51.505 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7252835 interval=687 raw=fxe6 shown=fxe6",
+    "12-02 19:10:52.180 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7253521 interval=686 raw=fxe6 shown=fxe6",
+    "12-02 19:10:52.856 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7254200 interval=679 raw=fxe6 shown=fxe6",
+    "12-02 19:10:53.529 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7254872 interval=672 raw=fxe6 shown=fxe6",
+    "12-02 19:10:54.203 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7255549 interval=677 raw=fxe6 shown=fxe6",
+    "12-02 19:10:54.880 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7256224 interval=675 raw=fxe6 shown=fxe6",
+    "12-02 19:10:55.550 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7256900 interval=676 raw=fxe6 shown=fxe6",
+    "12-02 19:10:56.250 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7257571 interval=671 raw=fxe6 shown=fxe6",
+    "12-02 19:10:56.250 29383 29718 I ChessVision: INFERENCE count=82 ms=686.198594 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.6339691403483454 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:10:56.921 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7258266 interval=695 raw=fxe6 shown=fxe6",
+    "12-02 19:10:57.592 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7258937 interval=671 raw=fxe6 shown=fxe6",
+    "12-02 19:10:58.261 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7259608 interval=671 raw=fxe6 shown=fxe6",
+    "12-02 19:10:58.978 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7260277 interval=669 raw=fxe6 shown=fxe6",
+    "12-02 19:10:59.661 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7260997 interval=720 raw=fxe6 shown=fxe6",
+    "12-02 19:11:00.347 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7261677 interval=680 raw=fxe6 shown=fxe6",
+    "12-02 19:11:01.035 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7262368 interval=691 raw=fxe6 shown=fxe6",
+    "12-02 19:11:01.712 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7263056 interval=688 raw=fxe6 shown=fxe6",
+    "12-02 19:11:02.387 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7263728 interval=672 raw=fxe6 shown=fxe6",
+    "12-02 19:11:03.067 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7264407 interval=679 raw=fxe6 shown=fxe6",
+    "12-02 19:11:03.741 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7265083 interval=676 raw=fxe6 shown=fxe6",
+    "12-02 19:11:04.433 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7265761 interval=678 raw=fxe6 shown=fxe6",
+    "12-02 19:11:05.123 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7266454 interval=693 raw=fxe6 shown=fxe6",
+    "12-02 19:11:05.800 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7267139 interval=685 raw=fxe6 shown=fxe6",
+    "12-02 19:11:06.482 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7267816 interval=677 raw=fxe6 shown=fxe6",
+    "12-02 19:11:07.161 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7268498 interval=682 raw=fxe6 shown=fxe6",
+    "12-02 19:11:07.853 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7269181 interval=683 raw=fxe6 shown=fxe6",
+    "12-02 19:11:08.531 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7269873 interval=692 raw=fxe6 shown=fxe6",
+    "12-02 19:11:09.203 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7270547 interval=674 raw=fxe6 shown=fxe6",
+    "12-02 19:11:09.912 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7271219 interval=672 raw=fxe6 shown=fxe6",
+    "12-02 19:11:09.912 29383 29718 I ChessVision: INFERENCE count=122 ms=700.4571880000001 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.7882576013932465 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:11:10.580 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7271928 interval=709 raw=fxe6 shown=fxe6",
+    "12-02 19:11:11.258 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7272596 interval=668 raw=fxe6 shown=fxe6",
+    "12-02 19:11:11.930 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7273274 interval=678 raw=fxe6 shown=fxe6",
+    "12-02 19:11:12.637 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7273951 interval=677 raw=fxe6 shown=fxe6",
+    "12-02 19:11:13.314 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7274657 interval=706 raw=fxe6 shown=fxe6",
+    "12-02 19:11:13.989 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7275330 interval=673 raw=fxe6 shown=fxe6",
+    "12-02 19:11:14.671 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7276005 interval=675 raw=fxe6 shown=fxe6",
+    "12-02 19:11:15.350 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7276686 interval=681 raw=fxe6 shown=fxe6",
+    "12-02 19:11:16.028 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7277366 interval=680 raw=fxe6 shown=fxe6",
+    "12-02 19:11:16.707 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7278044 interval=678 raw=fxe6 shown=fxe6",
+    "12-02 19:11:17.383 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7278724 interval=680 raw=fxe6 shown=fxe6",
+    "12-02 19:11:18.094 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7279404 interval=680 raw=fxe6 shown=fxe6",
+    "12-02 19:11:18.769 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7280115 interval=711 raw=fxe6 shown=fxe6",
+    "12-02 19:11:19.453 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7280784 interval=669 raw=fxe6 shown=fxe6",
+    "12-02 19:11:20.126 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7281469 interval=685 raw=fxe6 shown=fxe6",
+    "12-02 19:11:20.826 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7282147 interval=678 raw=fxe6 shown=fxe6",
+    "12-02 19:11:21.501 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7282847 interval=700 raw=fxe6 shown=fxe6",
+    "12-02 19:11:22.169 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7283516 interval=669 raw=fxe6 shown=fxe6",
+    "12-02 19:11:22.847 29383 29718 I ChessVision: DIAGNOSTIC_FRAME now=7284189 interval=673 raw=fxe6 shown=fxe6",
+    "12-02 19:11:22.848 29383 29718 I ChessVision: DIAGNOSTIC_COMPLETE frames=80",
+    "12-02 19:11:23.521 29383 29718 I ChessVision: INFERENCE count=162 ms=661.751614 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.70508587833476 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:11:36.982 29383 29718 I ChessVision: INFERENCE count=202 ms=666.184011 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.8689035887930727 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:11:50.516 29383 29718 I ChessVision: INFERENCE count=242 ms=671.3619269999999 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.8409459267878715 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:12:04.397 29383 29718 I ChessVision: INFERENCE count=282 ms=724.550469 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.9039647543133346 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:12:18.759 29383 29718 I ChessVision: INFERENCE count=322 ms=714.134895 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.8078018035626829 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:12:33.163 29383 29718 I ChessVision: INFERENCE count=362 ms=711.581875 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.3804034374976681 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:12:47.465 29383 29718 I ChessVision: INFERENCE count=402 ms=718.349322 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.6569685011718739 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:13:01.792 29383 29718 I ChessVision: INFERENCE count=442 ms=711.2082290000001 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.8335816178735003 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:13:16.085 29383 29718 I ChessVision: INFERENCE count=482 ms=714.1826040000001 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.7251671227816984 pieceInput=board-crop alternative=true localizationRotation=0",
+    "12-02 19:13:30.406 29383 29718 I ChessVision: INFERENCE count=522 ms=709.157344 crop=true fit=64/0.3216998166022677 geometry=optical-flow localizerSigma=0.73316256268565 pieceInput=board-crop alternative=true localizationRotation=0"
+  ],
+  "limitations": [
+    "Phone was locked after native tests; CAMERA_READY to first frame is not acquisition latency. First processed frame already accepted rotated geometry.",
+    "80 probability observations are from a new angle; this does not reproduce all seven original fxe6 withdrawals.",
+    "Raw classes still invent f8 rook in 80/80 observations and miss c6 pawn in 10/80.",
+    "fxe6 remains provisional; no new white reply or video was requested.",
+    "Only fixed camera live stability was checked; black-frame occlusion/recovery was native replay."
+  ]
+}

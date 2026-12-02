@@ -1,0 +1,27 @@
+package dev.chessvision.app.game
+
+import java.util.zip.GZIPInputStream
+import org.junit.Assert.*
+import org.junit.Test
+
+class SparseCaptureReplayTest {
+    @Test fun realFxe6StaysVisibleDespiteGhostRookWithoutChangingHistory() {
+        val seed = "d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6"
+        val tracker = BeamMoveTracker(requireOccupancyEvidence=true).apply { replaceMoves(seed) }
+        val filter = ProvisionalMoveFilter()
+        val initial = tracker.snapshot()
+        var count = 0
+        GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/fxe6-rotation-live.tsv.gz")))
+            .bufferedReader().useLines { lines -> lines.forEach { line ->
+                val (time,values) = line.split('\t')
+                val p = values.split(',').map { it.toFloat() }.toFloatArray()
+                val shown = filter.apply(tracker.update(p,time.toLong()),p,time.toLong())
+                assertEquals(initial.fen,shown.fen)
+                assertEquals(initial.moves,shown.moves)
+                if (count >= 2) assertEquals("frame $count", "fxe6",shown.provisionalSan)
+                else assertNull(shown.provisionalSan)
+                count++
+            } }
+        assertEquals(80,count)
+    }
+}

@@ -136,7 +136,7 @@ class CameraSession(
                 analyzedFrames++
                 if (analyzedFrames == 1 || inferenceCount - lastReportedInferenceCount >= 40) {
                     lastReportedInferenceCount = inferenceCount
-                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma} geometry=${result.observation?.geometrySource} localizerSigma=${result.observation?.localizerSigma} pieceInput=${result.observation?.pieceInput} alternative=${result.alternativeAttempted}")
+                    Log.i(tag, "INFERENCE count=$inferenceCount ms=${result.inferenceMs} crop=${result.cropActive} fit=${result.fit?.inliers}/${result.fit?.sigma} geometry=${result.observation?.geometrySource} localizerSigma=${result.observation?.localizerSigma} pieceInput=${result.observation?.pieceInput} alternative=${result.alternativeAttempted} localizationRotation=${result.observation?.localizationRotation}")
                 }
                 if (analyzedFrames % 4 == 0 || analyzedFrames == 1) {
                     val count = inferenceCount
