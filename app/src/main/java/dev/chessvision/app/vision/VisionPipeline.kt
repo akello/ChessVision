@@ -25,16 +25,22 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
     // Remember an input choice, never an image, geometry or probabilities. Once it recovers
     // a consistent board, prefer its fresh result to avoid mixing conflicting views.
     private var preferredAlternative: AlternativePieceInput? = null
+    private var corroboratingAlternative: AlternativePieceInput? = null
     private var searchCursor = 0
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long,
+        recoveryKey: ((FloatArray) -> String?)? = null,
         acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
         val primary = analyzePrimary(bitmap, rotationDegrees, nowMs)
         val p = primary.probabilities ?: return primary
         val observation = primary.observation ?: return primary
         if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) return primary
         val started = System.nanoTime()
-        if (preferredAlternative == null && acceptsObservation(p))
+        val primaryAccepted = acceptsObservation(p)
+        val primaryRecovery = if (primaryAccepted) recoveryKey?.invoke(p) else null
+        val witnesses = mutableMapOf<String, AlternativePieceInput?>()
+        primaryRecovery?.let { witnesses[it] = null }
+        if (preferredAlternative == null && primaryAccepted && primaryRecovery == null)
             return primary.copy(inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6)
         var alternative: ChessQObservation? = null
         var attempts = 0
@@ -43,6 +49,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         val available = classifier.alternativeInputs
         val inputs = buildList {
             preferredAlternative?.takeIf { it in available }?.let(::add)
+            corroboratingAlternative?.takeIf { it in available && it !in this }?.let(::add)
             for (offset in available.indices) {
                 val input = available[(searchCursor + offset) % available.size]
                 if (input !in this) add(input)
@@ -53,11 +60,25 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
             val candidate = classifier.classifyAlternative(bitmap, rotationDegrees, observation, input) ?: continue
             attempts++
             if (BoardGeometry.goodFit(candidate.effectiveFit) && acceptsObservation(candidate.classes)) {
+                val key = recoveryKey?.invoke(candidate.classes)
+                if (key != null && !witnesses.containsKey(key)) {
+                    witnesses[key] = input
+                    // Remember only an input to retry, never its witness on a later frame.
+                    if (preferredAlternative == null) preferredAlternative = input
+                    continue
+                }
                 alternative = candidate
+                corroboratingAlternative = key?.let { witnesses[it] }
                 preferredAlternative = input
                 break
             }
         }
+        // A lone legal-looking two-ply observation is not enough to recover history.
+        // No image evidence or witness is retained across camera frames.
+        if (alternative == null && primaryRecovery != null) return primary.copy(
+            candidate = null, probabilities = null,
+            inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6,
+            inferenceCount = primary.inferenceCount + attempts, alternativeAttempted = attempts > 0)
         // Publish one whole measured observation, never stitch expected labels into the image.
         return primary.copy(
             candidate = alternative?.let { decodeCandidate(it.classes) } ?: primary.candidate,

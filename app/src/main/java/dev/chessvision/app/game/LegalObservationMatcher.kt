@@ -8,76 +8,66 @@ import com.github.bhlangonijr.chesslib.Board
  */
 class LegalObservationMatcher {
     private var cachedFen: String? = null
-    private var placements = emptySet<String>()
+    private var singlePlyPlacements = emptySet<String>()
     private var groupedPlacements = emptyMap<String, Set<String>>()
 
-    /** Used only to reopen a two-ply path after its intermediate position is no longer visible. */
-    fun uniquePlacement(fen: String, probabilities: FloatArray): String? {
-        if (!matches(fen, probabilities)) return null
-        // Color alone can alias two capture/recapture sequences (e.g. Rxg7/Qxg7
-        // and Rxf2/Qxf2). Preserve confident full-board type evidence when it
-        // uniquely distinguishes them; never choose arbitrarily from grouped matches.
-        val exact = String(CharArray(64) { square ->
-            val offset = square * 13
-            val best = (0 until 13).maxBy { probabilities[offset + it] }
-            val total = (0 until 13).sumOf { probabilities[offset + it].toDouble() }
-            if (probabilities[offset + best] / total <= 0.5) return@CharArray '?'
-            ".PNBRQKpnbrqk"[best]
-        })
-        val typed = setOf(exact, exact.reversed()).intersect(placements)
-        if (typed.size == 1) return typed.single()
-        val grouped = (0 until 64).map { square ->
-            val offset = square * 13
-            val groups = doubleArrayOf(probabilities[offset].toDouble(),
-                (1..6).sumOf { probabilities[offset+it].toDouble() },
-                (7..12).sumOf { probabilities[offset+it].toDouble() })
-            ".Wb"[groups.indices.maxBy { groups[it] }]
-        }.joinToString("")
-        return (groupedPlacements[grouped].orEmpty() + groupedPlacements[grouped.reversed()].orEmpty()).singleOrNull()
-    }
+    fun matches(fen: String, probabilities: FloatArray): Boolean = uniquePlacement(fen, probabilities) != null
 
-    fun matches(fen: String, probabilities: FloatArray): Boolean {
-        if (probabilities.size != 832 || probabilities.any { !it.isFinite() || it < 0 }) return false
+    /** Non-null only for an observation requiring a previously unseen move AND reply.
+     * The camera policy requires two independently inferred inputs of the same fresh frame.
+     */
+    fun recoveryKey(fen: String, probabilities: FloatArray): String? =
+        uniquePlacement(fen, probabilities)?.takeUnless { it in singlePlyPlacements }
+
+    fun uniquePlacement(fen: String, probabilities: FloatArray): String? {
+        if (probabilities.size != 832 || probabilities.any { !it.isFinite() || it < 0 }) return null
         val symbols = ".PNBRQKpnbrqk"
-        val observed = CharArray(64)
         val observedGroups = CharArray(64)
-        var exactConfident = true
+        val totals = DoubleArray(64)
         for (square in 0 until 64) {
             val offset = square * 13
             val total = (0 until 13).sumOf { probabilities[offset + it].toDouble() }
-            val best = (0 until 13).maxBy { probabilities[offset + it] }
-            if (total <= 0) return false
-            if (probabilities[offset + best] / total <= 0.5) exactConfident = false
-            observed[square] = symbols[best]
+            if (total <= 0) return null
+            totals[square] = total
             val groups = doubleArrayOf(probabilities[offset].toDouble(),
                 (1..6).sumOf { probabilities[offset+it].toDouble() },
                 (7..12).sumOf { probabilities[offset+it].toDouble() })
             val group = groups.indices.maxBy { groups[it] }
-            if (groups[group] / total <= 0.5) return false
+            if (groups[group] / total <= 0.5) return null
             observedGroups[square] = ".Wb"[group]
         }
         if (cachedFen != fen) {
             val board = Board().apply { loadFromFen(fen) }
-            val reachable = mutableSetOf(labels(board.fen))
+            val singles = mutableSetOf(labels(board.fen))
+            val reachable = singles.toMutableSet()
             for (move in board.legalMoves()) {
                 val first = board.clone().apply { check(doMove(move)) }
+                singles += labels(first.fen)
                 reachable += labels(first.fen)
                 for (reply in first.legalMoves()) {
                     val second = first.clone().apply { check(doMove(reply)) }
                     reachable += labels(second.fen)
                 }
             }
-            placements = reachable
+            singlePlyPlacements = singles
             groupedPlacements = reachable.groupBy(::groups).mapValues { it.value.toSet() }
             cachedFen = fen
         }
-        val value = String(observed)
-        if (exactConfident && (value in placements || value.reversed() in placements)) return true
         val grouped = String(observedGroups)
-        // Piece identity comes from legal history only when the whole measured occupancy/color
-        // admits exactly one placement. In particular, promotion types must remain ambiguous.
-        val possible = groupedPlacements[grouped].orEmpty() + groupedPlacements[grouped.reversed()].orEmpty()
-        return possible.size == 1
+        // Pair the legal placement with its orientation in the measured tensor.
+        val candidates = groupedPlacements[grouped].orEmpty().map { it to it } +
+            groupedPlacements[grouped.reversed()].orEmpty().map { it to it.reversed() }
+        val possible = candidates.map { it.first }.toSet()
+        if (possible.size <= 1) return possible.singleOrNull()
+        // Only types distinguishing these legal color-equivalent positions are relevant.
+        // A misclassified stationary knight must not erase evidence distinguishing queen
+        // capture on g7 from queen capture on f2. Promotion types remain distinguishing.
+        return candidates.filter { (_, oriented) ->
+            oriented.indices.all { square ->
+                candidates.all { it.second[square] == oriented[square] } ||
+                    probabilities[square * 13 + symbols.indexOf(oriented[square])] / totals[square] > 0.5
+            }
+        }.map { it.first }.toSet().singleOrNull()
     }
 
     private fun groups(placement: String) = placement.map {

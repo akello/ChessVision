@@ -117,7 +117,8 @@ class CameraSession(
             try {
                 val fen = tracker.snapshot().fen
                 val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now,
-                    if (roiProbe == null) { p -> legalObservations.matches(fen, p) } else null)
+                    recoveryKey = if (roiProbe == null) { p -> legalObservations.recoveryKey(fen, p) } else null,
+                    acceptsObservation = if (roiProbe == null) { p -> legalObservations.matches(fen, p) } else null)
                 roiProbe?.observe(bitmap, image.imageInfo.rotationDegrees, now, result)
                 result.probabilities?.let { probabilities ->
                     val raw = tracker.update(probabilities, now)

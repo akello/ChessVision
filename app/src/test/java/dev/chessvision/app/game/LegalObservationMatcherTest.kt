@@ -32,6 +32,11 @@ class LegalObservationMatcherTest {
         // Both color maps are identical, but this measured rook on g7 fits neither.
         assertNull(matcher.uniquePlacement(before,probabilities(queenCapture.replace("p5Q1","p5R1"))))
         assertFalse(matcher.matches(before,probabilities(queenCapture.replace("6k1","3r2k1"))))
+        // The knight's appearance does not distinguish the two legal capture paths.
+        val wrongKnight=probabilities(queenCapture.replace("2Pn4","2Pr4"))
+        assertEquals(matcher.uniquePlacement(before,probabilities(queenCapture)),matcher.uniquePlacement(before,wrongKnight))
+        assertNotNull(matcher.recoveryKey(before,wrongKnight))
+        assertNull(matcher.recoveryKey("6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 w - - 0 28",wrongKnight))
     }
 
     @Test fun infersUniqueBishopMoveFromEmptySourceAndWhiteDestinationDespiteWrongType() {

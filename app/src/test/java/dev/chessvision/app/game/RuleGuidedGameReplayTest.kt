@@ -7,6 +7,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RuleGuidedGameReplayTest {
+    @Test fun measuredLiveQueenRecoveryRemainsStableDespiteStationaryTypeErrors() {
+        val before="6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
+        val after="6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 w - - 0 28"
+        val tracker=BayesianMoveTracker(before,requireOccupancyEvidence=true)
+        val filter=ProvisionalMoveFilter()
+        val rows=GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/qxg7-live.tsv.gz")))
+            .bufferedReader().use { it.readLines() }
+        var appeared=false
+        for(line in rows) {
+            val (time,values)=line.split('\t')
+            val p=values.split(',').map(String::toFloat).toFloatArray()
+            val shown=filter.apply(tracker.update(p,time.toLong()),p,time.toLong())
+            assertTrue(shown.fen==before || shown.fen==after)
+            assertTrue(shown.provisionalSan==null || shown.provisionalSan=="Qxg7+")
+            if(appeared) assertEquals("Qxg7+",shown.provisionalSan)
+            if(shown.provisionalSan!=null) appeared=true
+        }
+        assertEquals(80,rows.size)
+        assertTrue(appeared)
+        assertEquals(after,tracker.snapshot().fen)
+    }
+
     @Test fun capturedQueenInputsResolveColorAmbiguityWithoutAcceptingPhantomRook() {
         val before="6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
         val matcher=LegalObservationMatcher()
