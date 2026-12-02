@@ -7,6 +7,11 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RuleGuidedGameReplayTest {
+    @Test fun measuredContinuationConfirmsKingCaptureRookKingAndPawnMoves() {
+        val seed="d4 d5 c4 dxc4 e3 Nf6 Bxc4 e6 Nf3 Be7 O-O O-O Qe2 Nc6 Rd1 Bd6 e4 e5 d5 Nd4 Nxd4 exd4 Rxd4 c5 dxc6 bxc6 e5 Bxe5 Rxd8 Rxd8 Nc3 Bxc3 bxc3 Rd1+ Qxd1 Be6 Bxe6 fxe6 Qf3 Nd5 c4 Nb6 Be3 Rd8 c5 Nd5 Bd4 h6 Qg3 Rd7 Be5 Rf7 Bxg7 Rxg7 Qxg7+"
+        replay(seed,"Kxg7 Re1 Kf6 f4 Nxf4","/after-kxg7-live.tsv.gz")
+    }
+
     @Test fun measuredKingReplyConfirmsQueenCaptureWithoutInventingOtherMoves() {
         val before="6k1/p5r1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 w - - 0 28"
         val after="6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1 b - - 0 28"

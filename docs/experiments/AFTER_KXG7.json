@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-02",
+  "pid": 8534,
+  "installedCode": "54d80b5",
+  "sequence": "29. Re1 Kf6 30. f4 Nxf4",
+  "confirmedThrough": "30. f4",
+  "provisional": "Nxf4",
+  "holdFrames": 80,
+  "fullColorCorrect": 80,
+  "fullTypeCorrect": 79,
+  "typeErrors": {
+    "f6:k>r": 1
+  },
+  "medianIntervalMs": 856,
+  "firstLog": "12-02 21:48:25.482",
+  "lastLog": "12-02 21:52:56.577",
+  "unexpectedEvents": 0,
+  "unitTests": 70,
+  "video": false
+}
