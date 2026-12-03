@@ -35,7 +35,7 @@ interface GameDao {
 }
 
 @Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class, JournalRunRow::class, JournalFrameRow::class, ProtocolIssueRow::class, HistoryRevisionRow::class],
-    version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)])
+    version = 3, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
 abstract class GameDatabase : RoomDatabase() {
     abstract fun games(): GameDao
     abstract fun journal(): JournalDao
@@ -63,7 +63,7 @@ class RoomGameRepository(private val database: GameDatabase) : GameRepository {
             val after = game.moves.joinToString(" ") { it.san }
             dao.game(GameRow(game.id, game.createdAtMs, game.updatedAtMs, game.status.name,
                 game.startFen, game.provisionalSan, game.provisionalAtMs, game.result))
-            if (before != after || origin.startsWith("RECOVERY_V1") || origin in setOf("MANUAL_REPLACE", "MANUAL_EDIT", "FINISH")) {
+            if (before != after || origin.startsWith("RECOVERY_") || origin in setOf("MANUAL_REPLACE", "MANUAL_EDIT", "FINISH")) {
                 database.journal().revision(HistoryRevisionRow(java.util.UUID.randomUUID().toString(), game.id, runId,
                     game.updatedAtMs, origin, before, after, previous?.game?.provisionalSan, game.provisionalSan, game.result))
             }

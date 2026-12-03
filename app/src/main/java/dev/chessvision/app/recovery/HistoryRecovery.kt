@@ -10,9 +10,11 @@ import dev.chessvision.app.vision.BoardGeometry
 import dev.chessvision.app.vision.Point
 
 /** Historical evidence only. No tensor produced here may enter the live camera tracker. */
-data class RecoveryFrame(val sequence: Long, val elapsedMs: Long, val imageTimestampNs: Long, val inputs: List<MeasuredInput>)
+data class RecoveryFrame(val sequence: Long, val elapsedMs: Long, val imageTimestampNs: Long, val inputs: List<MeasuredInput>, val runId: String = "")
+data class EvidenceRef(val runId: String, val sequence: Long)
 data class RecoveryResult(val status: String, val sans: List<String> = emptyList(), val nodes: Int = 0,
-    val frames: List<Long> = emptyList(), val lastElapsedMs: Long = 0, val paths: Int = 0)
+    val frames: List<Long> = emptyList(), val lastElapsedMs: Long = 0, val paths: Int = 0,
+    val references: List<EvidenceRef> = emptyList(), val lastRunId: String = "")
 
 /** Exhaustive, bounded Chesslib search. A cutoff is UNKNOWN, never a winning beam branch. */
 class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int = 100_000,
@@ -33,14 +35,14 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
             val witness = witness(frame)
             val prior = recent.peekLast()
             if (witness == null) { recent.clear(); continue }
-            if (prior == null || witness.key != prior.key || frame.sequence <= prior.frame.sequence ||
+            if (prior == null || frame.runId != prior.frame.runId || witness.key != prior.key || frame.sequence <= prior.frame.sequence ||
                 frame.imageTimestampNs <= prior.frame.imageTimestampNs ||
                 frame.elapsedMs - prior.frame.elapsedMs !in 1..3000) recent.clear()
             while (recent.isNotEmpty() && frame.elapsedMs-recent.peekFirst().frame.elapsedMs > 3000) recent.removeFirst()
             val first = recent.lastOrNull { frame.elapsedMs-it.frame.elapsedMs >= 500 }
             if (first != null) {
                 val checkpoint = Checkpoint(first,witness)
-                if (checkpoints.lastOrNull()?.last?.key == witness.key) checkpoints[checkpoints.lastIndex] = checkpoint
+                if (checkpoints.lastOrNull()?.last?.let { it.key == witness.key && it.frame.runId == frame.runId } == true) checkpoints[checkpoints.lastIndex] = checkpoint
                 else checkpoints += checkpoint
             }
             recent.addLast(witness)
@@ -50,7 +52,7 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
         if (checkpoints.size > maxPlies + 1) return RecoveryResult("WINDOW_LIMIT")
         val last = checkpoints.last().last.frame
         // The final observed frame must corroborate the endpoint; a later loss cannot be ignored.
-        if (frames.lastOrNull()?.sequence != last.sequence) return RecoveryResult("WAITING_FOR_EVIDENCE")
+        if (frames.lastOrNull()?.let { it.sequence == last.sequence && it.runId == last.runId } != true) return RecoveryResult("WAITING_FOR_EVIDENCE")
         val evidence = checkpoints.flatMap { listOf(it.first.frame.sequence, it.last.frame.sequence) }.distinct()
         val target = checkpoints.last().last.key
         val board = Board().apply { loadFromFen(anchorFen) }
@@ -130,7 +132,8 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
         if (supported.size != 1) return RecoveryResult(if (supported.isEmpty()) "NO_PATH" else "AMBIGUOUS",
             nodes = nodes, frames = evidence, lastElapsedMs = last.elapsedMs, paths = supported.size)
         val sans = MoveList(anchorFen).apply { addAll(supported.single().moves) }.toSanArray().toList()
-        return RecoveryResult("UNIQUE", sans, nodes, evidence, last.elapsedMs, 1)
+        return RecoveryResult("UNIQUE", sans, nodes, evidence, last.elapsedMs, 1,
+            checkpoints.flatMap { listOf(it.first.frame,it.last.frame) }.map { EvidenceRef(it.runId,it.sequence) }.distinct(),last.runId)
     }
     private fun supports(read: Read, placement: String, alternatives: Set<String>): Boolean {
         val oriented = listOf(placement, placement.reversed()).filter { groups(it) == read.groups }

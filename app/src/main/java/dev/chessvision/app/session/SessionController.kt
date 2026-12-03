@@ -100,12 +100,11 @@ class SessionController(application: Application) {
         val game = service.current ?: return
         val now = SystemClock.elapsedRealtime()
         if (recoveryBusy || lost != null || now-lastRecoveryAttempt < 5000) return
-        val pending = database.journal().issues(game.id).filter { it.state != "RESOLVED" }
+        val pending = database.journal().pendingIssues(game.id)
         // An earlier unresolved interval may invalidate this anchor. Never jump over it.
         val issue = pending.firstOrNull() ?: return
-        if (issue.runId != token || issue.reason !in setOf("NO_GEOMETRY","NO_OBSERVATION","CONFLICT","UNALIGNED","FRAME_GAP")) return
         lastRecoveryAttempt = now
-        val rows = database.journal().recoveryFrames(token,issue.startedAtMs)
+        val rows = RecoveryWindows(database).load(issue,token) ?: return
         if (rows.size !in 2..160 || now - rows.last().elapsedMs !in 0..3000) return
         val basis = HistoryBasis.of(game)
         val revisions = database.journal().revisionCount(game.id)
@@ -113,20 +112,20 @@ class SessionController(application: Application) {
         recoveryWorker.execute {
             val result = runCatching {
                 val frames = rows.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
-                    it.evidence?.let(EvidenceCodec::decode) ?: emptyList()) }
+                    it.evidence?.let(EvidenceCodec::decode) ?: emptyList(),it.runId) }
                 HistoryRecovery().recover(issue.anchorFen,frames)
             }
             worker.execute {
                 recoveryBusy = false
                 result.onSuccess { proof ->
                     android.util.Log.i("ChessVision", "RECOVERY status=${proof.status} nodes=${proof.nodes} paths=${proof.paths}")
-                    if (proof.status != "UNIQUE" || service.runToken != token ||
+                    if (proof.status != "UNIQUE" || proof.lastRunId != token || service.runToken != token ||
                         SystemClock.elapsedRealtime()-proof.lastElapsedMs !in 0..3000) return@onSuccess
                     try {
                         // Flush any history changes made while search ran, then recheck the basis.
                         recoveryBusy = true
                         flushFrames()
-                        if (service.runToken == token && repository.applyRecovery(database,basis,revisions,issue,proof,System.currentTimeMillis())) {
+                        if (service.runToken == token && repository.applyRecovery(database,basis,revisions,issue,proof,System.currentTimeMillis(),token,SystemClock.elapsedRealtime())) {
                             service.reloadAfterRecovery()
                             journal.resetAfterRecovery(token)
                             historyEpoch++

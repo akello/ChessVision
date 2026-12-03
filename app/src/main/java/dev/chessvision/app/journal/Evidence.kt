@@ -14,7 +14,7 @@ data class FrameEvidence(val sequence: Long, val elapsedMs: Long, val wallMs: Lo
     val videoFile: String? = null, val videoOffsetMs: Long? = null, val droppedCount: Int = 0, val historyEpoch: Long = 0)
 
 data class ProtocolIssue(val id: String, val startedAtMs: Long, val endedAtMs: Long?,
-    val reason: String, val anchorMoves: String, val anchorFen: String, val state: String = "OPEN")
+    val reason: String, val anchorMoves: String, val anchorFen: String, val state: String = "OPEN", val startSequence: Long? = null)
 data class JournalSummary(val frames: Long = 0, val bytes: Long = 0, val revisions: Long = 0,
     val limited: Boolean = false, val issues: List<ProtocolIssue> = emptyList())
 
@@ -97,7 +97,7 @@ class DisputeTracker(private val runId: String, private val delayMs: Long = 2000
         if (gap && issue == null) {
             val anchor = pending ?: requireNotNull(previous)
             issue = ProtocolIssue("$runId:gap:${frame.sequence}", anchor.wallMs, null,
-                pending?.kind ?: "FRAME_GAP", anchor.before.moves, anchor.before.fen)
+                pending?.kind ?: "FRAME_GAP", anchor.before.moves, anchor.before.fen, startSequence=anchor.sequence)
             updates += issue!!
         }
         if (bad) {
@@ -105,7 +105,7 @@ class DisputeTracker(private val runId: String, private val delayMs: Long = 2000
             val start = requireNotNull(pending)
             val immediate = frame.droppedCount > 0 || frame.kind in setOf("EVIDENCE_LIMIT", "JOURNAL_WRITE_FAILED", "CAMERA_ERROR")
             if (issue == null && (immediate || frame.elapsedMs - start.elapsedMs >= delayMs)) {
-                issue = ProtocolIssue("$runId:${start.sequence}", start.wallMs, null, start.kind, start.before.moves, start.before.fen)
+                issue = ProtocolIssue("$runId:${start.sequence}", start.wallMs, null, start.kind, start.before.moves, start.before.fen, startSequence=start.sequence)
                 updates += issue!!
             }
         } else {
@@ -117,7 +117,7 @@ class DisputeTracker(private val runId: String, private val delayMs: Long = 2000
     }
     fun end(wallMs: Long): List<ProtocolIssue> {
         // Even a short terminal loss has no later evidence: preserve it for review.
-        val active = issue ?: pending?.let { ProtocolIssue("$runId:${it.sequence}", it.wallMs, null, it.kind, it.before.moves, it.before.fen) }
+        val active = issue ?: pending?.let { ProtocolIssue("$runId:${it.sequence}", it.wallMs, null, it.kind, it.before.moves, it.before.fen, startSequence=it.sequence) }
         pending = null; issue = null
         return listOfNotNull(active?.copy(endedAtMs = wallMs, state = "UNRESOLVED"))
     }

@@ -59,6 +59,21 @@ class HistoryRecoveryTest {
         val result=solver().recover(start,frames(start))
         assertEquals("AMBIGUOUS",result.status) // Includes Nf3 Nf6 Ng1 Ng8, among others.
     }
+    @Test fun differentRunsNeverSupplyHalfOfEachOthersWitnessPair() {
+        val f=frames(GameHistory.replay(start,"e4 d5 exd5").fen)
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,listOf(f[0].copy(runId="old"),f[1].copy(runId="new"))).status)
+        // The same sequence number and a reset elapsed clock are not a fresh endpoint.
+        val old=f.map { it.copy(runId="old") }
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,old+f[0].copy(runId="new",elapsedMs=10,imageTimestampNs=10)).status)
+    }
+    @Test fun previousRunStillConstrainsOrderAndNewRunSuppliesItsOwnFreshPair() {
+        val old=frames(GameHistory.replay(start,"e4 e5").fen).map { it.copy(runId="old") }
+        val fresh=frames(GameHistory.replay(start,"e4 e5 Nf3").fen,time=10).map { it.copy(runId="new") }
+        val result=solver().recover(start,old+fresh)
+        assertEquals(listOf("e4","e5","Nf3"),result.sans);assertEquals("new",result.lastRunId)
+        assertEquals(listOf(EvidenceRef("old",1),EvidenceRef("old",2),EvidenceRef("new",1),EvidenceRef("new",2)),result.references)
+        assertEquals("AMBIGUOUS",solver().recover(start,fresh).status)
+    }
     @Test fun fastConsecutiveFramesAccumulateSupportInsteadOfWaitingForeverForASlowFrame() {
         val base=frames(GameHistory.replay(start,"e4 d5 exd5").fen).first()
         val fast=(0..2).map { base.copy(sequence=it+1L,elapsedMs=1000L+it*350,imageTimestampNs=1000000L+it*350) }

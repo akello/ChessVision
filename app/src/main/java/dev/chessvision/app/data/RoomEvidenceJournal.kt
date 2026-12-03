@@ -3,7 +3,7 @@ package dev.chessvision.app.data
 import dev.chessvision.app.journal.*
 import dev.chessvision.app.session.SavedGame
 
-fun ProtocolIssueRow.toDomain() = ProtocolIssue(id, startedAtMs, endedAtMs, reason, anchorMoves, anchorFen, state)
+fun ProtocolIssueRow.toDomain() = ProtocolIssue(id, startedAtMs, endedAtMs, reason, anchorMoves, anchorFen, state, startSequence)
 
 /** Shares the serial session worker. A failed batch never advances the in-memory reducer. */
 class RoomEvidenceJournal(private val db: GameDatabase,
@@ -15,8 +15,17 @@ class RoomEvidenceJournal(private val db: GameDatabase,
     private val reducers = mutableMapOf<String, DisputeTracker>()
     fun start(id: String, game: SavedGame, elapsedMs: Long, wallMs: Long) {
         if (dao.run(id) != null) return
-        dao.start(JournalRunRow(id, game.id, wallMs, elapsedMs, null, null, game.startFen,
-            game.snapshot().moves, "nano-v6-int8:e6633a41;geometry-v2:a878e9c6;ADR016;codec1"))
+        db.runInTransaction {
+            val previous=dao.runs(game.id).lastOrNull()
+            if (previous?.endedWallMs!=null && previous.endReason!="PROCESS_INTERRUPTED") {
+                val snapshot=game.snapshot()
+                val last=dao.lastFrame(previous.id)
+                dao.issues(listOf(ProtocolIssueRow("${previous.id}:pause",game.id,previous.id,
+                    previous.endedWallMs,wallMs,"CAPTURE_PAUSED",snapshot.moves,snapshot.fen,"UNRESOLVED",last?.sequence)))
+            }
+            dao.start(JournalRunRow(id, game.id, wallMs, elapsedMs, null, null, game.startFen,
+                game.snapshot().moves, "nano-v6-int8:e6633a41;geometry-v2:a878e9c6;ADR016;codec1", revisionAtStart=dao.revisionCount(game.id)))
+        }
         reducers[id] = DisputeTracker(id)
     }
     fun append(id: String, batch: List<FrameEvidence>) {
@@ -62,7 +71,7 @@ class RoomEvidenceJournal(private val db: GameDatabase,
     private fun limitIssue(run: JournalRunRow, frame: FrameEvidence) = ProtocolIssueRow(
         "${run.id}:limit", run.gameId, run.id, frame.wallMs, null, "EVIDENCE_LIMIT", frame.before.moves, frame.before.fen, "UNRESOLVED")
     private fun ProtocolIssue.row(run: JournalRunRow) = ProtocolIssueRow(id, run.gameId, run.id,
-        startedAtMs, endedAtMs, reason, anchorMoves, anchorFen, state)
+        startedAtMs, endedAtMs, reason, anchorMoves, anchorFen, state, startSequence)
     fun end(id: String, reason: String, wallMs: Long, loss: FrameEvidence? = null) {
         val run = dao.run(id) ?: return
         if (run.endedWallMs != null) return
@@ -83,7 +92,7 @@ class RoomEvidenceJournal(private val db: GameDatabase,
                 val anchor = last?.afterMoves ?: last?.anchorMoves ?: run.startMoves
                 dao.issues(listOf(ProtocolIssueRow("${run.id}:interrupted", run.gameId, run.id,
                     last?.wallMs ?: run.startedWallMs, wallMs, "PROCESS_INTERRUPTED",
-                    anchor, dev.chessvision.app.session.GameHistory.replay(run.startFen, anchor).fen, "UNRESOLVED")))
+                    anchor, dev.chessvision.app.session.GameHistory.replay(run.startFen, anchor).fen, "UNRESOLVED",last?.sequence)))
                 dao.update(run.copy(endedWallMs = wallMs, endReason = "PROCESS_INTERRUPTED"))
             }
         }
@@ -97,23 +106,36 @@ class RoomEvidenceJournal(private val db: GameDatabase,
 /** Validate the exact saved basis again inside the same transaction as revision + resolution. */
 fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision.app.session.HistoryBasis,
     expectedRevisions: Long, issue: ProtocolIssueRow, result: dev.chessvision.app.recovery.RecoveryResult,
-    nowMs: Long): Boolean {
+    nowMs: Long, activeRunId: String = issue.runId, nowElapsedMs: Long = result.lastElapsedMs): Boolean {
     var applied = false
     db.runInTransaction {
         val game = get(expected.id) ?: return@runInTransaction
         if (dev.chessvision.app.session.HistoryBasis.of(game) != expected ||
             db.journal().revisionCount(game.id) != expectedRevisions ||
             db.journal().issues(game.id).find { it.id == issue.id } != issue || result.status != "UNIQUE") return@runInTransaction
-        val run = db.journal().run(issue.runId) ?: return@runInTransaction
+        val window = RecoveryWindows(db).eligible(issue,activeRunId) ?: return@runInTransaction
+        val run = window.last()
+        if (result.lastRunId != activeRunId || nowElapsedMs-result.lastElapsedMs !in 0..3000 || result.references.isEmpty()) return@runInTransaction
+        if (result.references.any { ref -> ref.runId !in window.map { it.id } || db.journal().frame(ref.runId,ref.sequence)?.evidence == null }) return@runInTransaction
+        val endpoint=result.references.last()
+        if (endpoint.runId != activeRunId || db.journal().frame(endpoint.runId,endpoint.sequence)?.elapsedMs != result.lastElapsedMs) return@runInTransaction
         if (game.status != dev.chessvision.app.session.SessionStatus.ACTIVE ||
             run.gameId != game.id || run.endedWallMs != null ||
             dev.chessvision.app.session.GameHistory.replay(game.startFen,issue.anchorMoves).fen != issue.anchorFen) return@runInTransaction
         val prefix = dev.chessvision.app.session.GameHistory.sans(issue.anchorMoves)
         if (game.moves.take(prefix.size).map { it.san } != prefix || game.moves.size > prefix.size + 4) return@runInTransaction
         val observation = dev.chessvision.app.session.GameHistory.replay(game.startFen,(prefix + result.sans).joinToString(" "))
+        val policy=RecoveryWindows(db)
+        val covered=db.journal().pendingIssues(game.id).filter { other ->
+            val index=window.indexOfFirst { it.id==other.runId }
+            policy.supported(other) && index>=0 && other.anchorFen==issue.anchorFen &&
+                dev.chessvision.app.session.GameHistory.sans(other.anchorMoves)==prefix &&
+                (index>0 || policy.startSequence(other)>=policy.startSequence(issue)) &&
+                (other.runId!=activeRunId || policy.startSequence(other)<=endpoint.sequence)
+        }
         saveHistory(dev.chessvision.app.session.GameHistory.withObservation(game,observation,nowMs),
-            "RECOVERY_V1 horizon=4 nodes=${result.nodes} frames=${result.frames.joinToString(",")}",issue.runId)
-        db.journal().issues(listOf(issue.copy(state="RESOLVED",endedAtMs=nowMs)))
+            "RECOVERY_V2 anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=4 nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
+        db.journal().issues(covered.map { it.copy(state="RESOLVED",endedAtMs=nowMs) })
         applied = true
     }
     return applied

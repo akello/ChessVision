@@ -41,7 +41,10 @@ class RecoveryDeviceTest {
             val issue=ProtocolIssueRow("gap",game.id,run,10000,null,"NO_GEOMETRY","",game.startFen,"OPEN")
             db.journal().issues(listOf(issue))
             val begin=System.nanoTime()
-            val result=HistoryRecovery().recover(game.startFen,frames(GameHistory.replay(game.startFen,"e4 d5 exd5 Qxd5").fen))
+            val measured=frames(GameHistory.replay(game.startFen,"e4 d5 exd5 Qxd5").fen).map { it.copy(runId=run) }
+            db.journal().frames(measured.map { f -> JournalFrameRow(run,f.sequence,f.elapsedMs,10000+f.elapsedMs,f.imageTimestampNs,
+                "CONFLICT",game.startFen,"",null,null,0,dev.chessvision.app.journal.EvidenceCodec.encode(f.inputs),null,null,0) })
+            val result=HistoryRecovery().recover(game.startFen,measured)
             android.util.Log.i("ChessVision","RECOVERY_BENCH status=${result.status} nodes=${result.nodes} ms=${(System.nanoTime()-begin)/1e6}")
             assertEquals("UNIQUE",result.status)
             val basis=HistoryBasis.of(game);val revisions=db.journal().revisionCount(game.id)
@@ -53,7 +56,7 @@ class RecoveryDeviceTest {
             assertEquals(listOf("e4","d5","exd5","Qxd5"),repo.get(game.id)!!.moves.map { it.san })
             assertTrue(repo.get(game.id)!!.uncertainties.isEmpty())
             assertEquals("RESOLVED",db.journal().issues(game.id).single().state)
-            assertTrue(db.journal().revisions(game.id).single().origin.contains("frames=1,2"))
+            assertTrue(db.journal().revisions(game.id).single().origin.contains("frames=$run:1,$run:2"))
             assertFalse(repo.applyRecovery(db,basis,revisions,issue,result,13000))
         } finally { db.close() }
     }
