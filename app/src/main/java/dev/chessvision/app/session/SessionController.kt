@@ -104,16 +104,15 @@ class SessionController(application: Application) {
         // An earlier unresolved interval may invalidate this anchor. Never jump over it.
         val issue = pending.firstOrNull() ?: return
         lastRecoveryAttempt = now
-        val rows = RecoveryWindows(database).load(issue,token) ?: return
-        if (rows.size !in 2..160 || now - rows.last().elapsedMs !in 0..3000) return
         val basis = HistoryBasis.of(game)
         val revisions = database.journal().revisionCount(game.id)
         recoveryBusy = true
         recoveryWorker.execute {
             val result = runCatching {
-                val frames = rows.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
+                val rows = RecoveryWindows(database).load(issue,token)
+                val frames = rows?.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
                     it.evidence?.let(EvidenceCodec::decode) ?: emptyList(),it.runId) }
-                HistoryRecovery().recover(issue.anchorFen,frames)
+                if (frames == null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery().recover(issue.anchorFen,frames)
             }
             worker.execute {
                 recoveryBusy = false

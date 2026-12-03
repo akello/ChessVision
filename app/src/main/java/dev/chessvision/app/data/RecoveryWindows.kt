@@ -25,15 +25,24 @@ class RecoveryWindows(private val db: GameDatabase) {
         issue.reason in setOf("PROCESS_INTERRUPTED","CAPTURE_PAUSED") -> dao.lastFrame(issue.runId)?.sequence ?: 1
         else -> issue.id.substringAfterLast(':').toLongOrNull()?.let { if(issue.reason=="FRAME_GAP") (it-1).coerceAtLeast(1) else it } ?: 1
     }
-    fun load(issue: ProtocolIssueRow, activeRunId: String): List<JournalFrameRow>? {
+    /** Read on the recovery worker, with fixed endpoints and bounded pages, never a tail sample. */
+    fun load(issue: ProtocolIssueRow, activeRunId: String): Sequence<JournalFrameRow>? {
         val runs=eligible(issue,activeRunId) ?: return null
-        val rows=mutableListOf<JournalFrameRow>()
+        val endpoints=runs.map { dao.lastFrame(it.id)?.sequence }
+        if (endpoints.last()==null) return null
         val start=startSequence(issue)
-        for ((index,run) in runs.withIndex()) {
-            rows += dao.recoveryFrames(run.id,if(index==0) start else 1,161-rows.size)
-            if (rows.size>160) return null
+        return sequence {
+            for ((index,run) in runs.withIndex()) {
+                val through=endpoints[index] ?: continue
+                var since=if(index==0) start else 1L
+                while (since<=through) {
+                    val page=dao.recoveryPage(run.id,since,through)
+                    if (page.isEmpty()) break
+                    yieldAll(page)
+                    if (page.last().sequence==through) break
+                    since=page.last().sequence+1
+                }
+            }
         }
-        if (rows.size<2 || rows.last().runId!=activeRunId) return null
-        return rows
     }
 }

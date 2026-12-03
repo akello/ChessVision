@@ -2,6 +2,8 @@ package dev.chessvision.app.recovery
 
 import com.github.bhlangonijr.chesslib.Board
 import com.github.bhlangonijr.chesslib.Side
+import com.github.bhlangonijr.chesslib.CastleRight
+import com.github.bhlangonijr.chesslib.game.GameContext
 import com.github.bhlangonijr.chesslib.move.Move
 import com.github.bhlangonijr.chesslib.move.MoveList
 import dev.chessvision.app.journal.MeasuredInput
@@ -14,12 +16,12 @@ data class RecoveryFrame(val sequence: Long, val elapsedMs: Long, val imageTimes
 data class EvidenceRef(val runId: String, val sequence: Long)
 data class RecoveryResult(val status: String, val sans: List<String> = emptyList(), val nodes: Int = 0,
     val frames: List<Long> = emptyList(), val lastElapsedMs: Long = 0, val paths: Int = 0,
-    val references: List<EvidenceRef> = emptyList(), val lastRunId: String = "")
+    val references: List<EvidenceRef> = emptyList(), val lastRunId: String = "", val horizon: Int = 4)
 
 /** Exhaustive, bounded Chesslib search. A cutoff is UNKNOWN, never a winning beam branch. */
-class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int = 100_000,
-    private val maxMillis: Long = 500, private val nanoTime: () -> Long = System::nanoTime) {
-    init { require(maxPlies in 1..4); require(maxNodes > 0 && maxMillis > 0) }
+class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int = 300_000,
+    private val maxMillis: Long = 1200, private val nanoTime: () -> Long = System::nanoTime) {
+    init { require(maxPlies in 1..6); require(maxNodes > 0 && maxMillis > 0) }
     private data class Read(val input: MeasuredInput, val groups: String, val totals: DoubleArray)
     private data class Witness(val frame: RecoveryFrame, val key: String, val reads: List<Read>)
     private data class Checkpoint(val first: Witness, val last: Witness)
@@ -27,23 +29,31 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
     private data class Alignment(val path: Path, val depths: List<Int>)
     private val symbols = ".PNBRQKpnbrqk"
 
-    fun recover(anchorFen: String, frames: List<RecoveryFrame>): RecoveryResult {
-        val started = nanoTime()
+    fun recover(anchorFen: String, frames: List<RecoveryFrame>): RecoveryResult = recover(anchorFen, frames.asSequence())
+
+    fun recover(anchorFen: String, frames: Sequence<RecoveryFrame>): RecoveryResult {
+        val readingStarted = nanoTime()
+        var frameCount = 0
+        var endpoint: RecoveryFrame? = null
         val checkpoints = mutableListOf<Checkpoint>()
         val recent = java.util.ArrayDeque<Witness>()
         for (frame in frames) {
+            if (++frameCount > 100_000) return RecoveryResult("WINDOW_LIMIT")
+            if ((nanoTime()-readingStarted)/1_000_000 >= 750) return RecoveryResult("BUDGET_EXHAUSTED")
+            endpoint = frame
             val witness = witness(frame)
             val prior = recent.peekLast()
             if (witness == null) { recent.clear(); continue }
-            if (prior == null || frame.runId != prior.frame.runId || witness.key != prior.key || frame.sequence <= prior.frame.sequence ||
+            if (prior == null || frame.runId != prior.frame.runId || witness.key != prior.key || frame.sequence != prior.frame.sequence + 1 ||
                 frame.imageTimestampNs <= prior.frame.imageTimestampNs ||
                 frame.elapsedMs - prior.frame.elapsedMs !in 1..3000) recent.clear()
-            while (recent.isNotEmpty() && frame.elapsedMs-recent.peekFirst().frame.elapsedMs > 3000) recent.removeFirst()
+            while (recent.isNotEmpty() && frame.elapsedMs-recent.first().frame.elapsedMs > 3000) recent.removeFirst()
             val first = recent.lastOrNull { frame.elapsedMs-it.frame.elapsedMs >= 500 }
             if (first != null) {
                 val checkpoint = Checkpoint(first,witness)
                 if (checkpoints.lastOrNull()?.last?.let { it.key == witness.key && it.frame.runId == frame.runId } == true) checkpoints[checkpoints.lastIndex] = checkpoint
                 else checkpoints += checkpoint
+                if (checkpoints.size > maxPlies + 1) return RecoveryResult("WINDOW_LIMIT")
             }
             recent.addLast(witness)
             while (recent.size > 16) recent.removeFirst()
@@ -52,10 +62,11 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
         if (checkpoints.size > maxPlies + 1) return RecoveryResult("WINDOW_LIMIT")
         val last = checkpoints.last().last.frame
         // The final observed frame must corroborate the endpoint; a later loss cannot be ignored.
-        if (frames.lastOrNull()?.let { it.sequence == last.sequence && it.runId == last.runId } != true) return RecoveryResult("WAITING_FOR_EVIDENCE")
+        if (endpoint?.let { it.sequence == last.sequence && it.runId == last.runId } != true) return RecoveryResult("WAITING_FOR_EVIDENCE")
+        val started = nanoTime()
         val evidence = checkpoints.flatMap { listOf(it.first.frame.sequence, it.last.frame.sequence) }.distinct()
         val target = checkpoints.last().last.key
-        val board = Board().apply { loadFromFen(anchorFen) }
+        val board = Board(GameContext(), false).apply { loadFromFen(anchorFen); isEnableEvents = false }
         val paths = mutableListOf<Path>()
         val moves = mutableListOf<Move>()
         fun mask(group: String, color: Char): Long {
@@ -64,18 +75,21 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
             return bits
         }
         val targets=listOf(target,target.reversed()).map { mask(it,'W') to mask(it,'b') }
+        val checkpointTargets=checkpoints.map { c -> listOf(c.last.key,c.last.key.reversed()).map { mask(it,'W') to mask(it,'b') } }
         fun pathLabels(): List<String> {
             val replay=Board().apply { loadFromFen(anchorFen) }
             return listOf(labels(anchorFen)) + moves.map { check(replay.doMove(it));labels(replay.fen) }
         }
         var nodes = 0
         var cutoff = false
-        fun search(depth: Int) {
+        fun search(depth: Int, reached: Int) {
             if (cutoff) return
             if (++nodes > maxNodes || (nanoTime() - started) / 1_000_000 >= maxMillis) { cutoff = true; return }
             val white=board.getBitboard(Side.WHITE)
             val black=board.getBitboard(Side.BLACK)
-            if (targets.any { it.first==white && it.second==black }) {
+            var next = reached
+            while (next < checkpointTargets.size && checkpointTargets[next].any { it.first==white && it.second==black }) next++
+            if (next == checkpointTargets.size && targets.any { it.first==white && it.second==black }) {
                 paths += Path(moves.toList(), pathLabels())
                 if (paths.size > 256) { cutoff = true; return }
             }
@@ -83,20 +97,32 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
             if (remaining == 0) return
             // Chesslib bitboards avoid constructing a FEN at every search node. The bounds
             // only reject impossible color changes; they never assume a model piece type.
-            if (targets.none { (w,b) ->
-                java.lang.Long.bitCount((white xor w) or (black xor b)) <= remaining*4 &&
-                    java.lang.Long.bitCount(w) <= java.lang.Long.bitCount(white) &&
-                    java.lang.Long.bitCount(b) <= java.lang.Long.bitCount(black)
-            }) return
+            // Every new square of a color requires that side to move. A castle can
+            // populate two squares once; captures cannot create pieces. These are
+            // optimistic lower bounds, independent of the observed piece types.
+            val whiteTurns = (remaining + if (board.sideToMove == Side.WHITE) 1 else 0) / 2
+            val blackTurns = remaining - whiteTurns
+            fun reachable(targets: List<Pair<Long,Long>>) = targets.any { (w,b) ->
+                val whiteLost = java.lang.Long.bitCount(white) - java.lang.Long.bitCount(w)
+                val blackLost = java.lang.Long.bitCount(black) - java.lang.Long.bitCount(b)
+                val whiteCastle = if (board.getCastleRight(Side.WHITE) != CastleRight.NONE) 1 else 0
+                val blackCastle = if (board.getCastleRight(Side.BLACK) != CastleRight.NONE) 1 else 0
+                whiteLost in 0..blackTurns && blackLost in 0..whiteTurns &&
+                    java.lang.Long.bitCount(w and white.inv()) <= whiteTurns + whiteCastle &&
+                    java.lang.Long.bitCount(b and black.inv()) <= blackTurns + blackCastle &&
+                    java.lang.Long.bitCount(white and w.inv()) <= whiteTurns + whiteCastle + whiteLost &&
+                    java.lang.Long.bitCount(black and b.inv()) <= blackTurns + blackCastle + blackLost
+            }
+            if (!reachable(targets) || (next < checkpointTargets.size && !reachable(checkpointTargets[next]))) return
             for (move in board.legalMoves()) {
                 check(board.doMove(move))
                 moves += move
-                search(depth + 1)
+                search(depth + 1, next)
                 moves.removeAt(moves.lastIndex); board.undoMove()
                 if (cutoff) return
             }
         }
-        search(0)
+        search(0, 0)
         if (cutoff) return RecoveryResult("BUDGET_EXHAUSTED", nodes = nodes, frames = evidence, lastElapsedMs = last.elapsedMs)
         // Preserve coordinate histories AND all chronological alignments, even at identical FENs.
         val alignments = mutableListOf<Alignment>()
@@ -133,7 +159,7 @@ class HistoryRecovery(private val maxPlies: Int = 4, private val maxNodes: Int =
             nodes = nodes, frames = evidence, lastElapsedMs = last.elapsedMs, paths = supported.size)
         val sans = MoveList(anchorFen).apply { addAll(supported.single().moves) }.toSanArray().toList()
         return RecoveryResult("UNIQUE", sans, nodes, evidence, last.elapsedMs, 1,
-            checkpoints.flatMap { listOf(it.first.frame,it.last.frame) }.map { EvidenceRef(it.runId,it.sequence) }.distinct(),last.runId)
+            checkpoints.flatMap { listOf(it.first.frame,it.last.frame) }.map { EvidenceRef(it.runId,it.sequence) }.distinct(),last.runId,maxPlies)
     }
     private fun supports(read: Read, placement: String, alternatives: Set<String>): Boolean {
         val oriented = listOf(placement, placement.reversed()).filter { groups(it) == read.groups }

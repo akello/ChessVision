@@ -24,7 +24,7 @@ class ResumeRecoveryDeviceTest {
     }
     private fun solve(db: GameDatabase,issue: ProtocolIssueRow,run: String): RecoveryResult {
         val rows=RecoveryWindows(db).load(issue,run)!!
-        return HistoryRecovery().recover(issue.anchorFen,rows.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
+        return HistoryRecovery(maxPlies=4).recover(issue.anchorFen,rows.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
             EvidenceCodec.decode(it.evidence!!),it.runId) })
     }
     @Test fun processRestartPreservesOldConstraintsAndRequiresFreshFramesDespiteResetClock() {

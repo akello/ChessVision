@@ -18,6 +18,51 @@ class HistoryRecoveryTest {
         RecoveryFrame(sequence+i,time+i*600,1000000+time+i*600,listOf(input(vector(fen)),input(vector(fen),"full-frame")))
     }
     private fun solver(depth: Int = 4) = HistoryRecovery(depth,1_000_000,30_000)
+    @Test fun sixHiddenPliesWithForcedCaptureOrder() {
+        val moves="e4 d5 exd5 Qxd5 Nc3 Qxg2"
+        val result=solver(6).recover(start,frames(GameHistory.replay(start,moves).fen))
+        println("six ply nodes=${result.nodes} status=${result.status} paths=${result.paths}")
+        assertEquals("UNIQUE",result.status);assertEquals(moves.split(" "),result.sans)
+        assertEquals(6,result.horizon)
+    }
+    @Test fun sixPlyHorizonMustNotReuseAUniqueFourPlyProof() {
+        val result=solver(6).recover(start,frames(GameHistory.replay(start,"e4 d5 exd5").fen))
+        println("expanded three nodes=${result.nodes} status=${result.status} paths=${result.paths}")
+        assertTrue(result.status in setOf("AMBIGUOUS","BUDGET_EXHAUSTED"));assertTrue(result.sans.isEmpty())
+        assertEquals("UNIQUE",solver(4).recover(start,frames(GameHistory.replay(start,"e4 d5 exd5").fen)).status)
+    }
+    @Test fun longOcclusionDoesNotConsumeTheEvidenceWindowOrJoinNonconsecutiveFrames() {
+        val target=GameHistory.replay(start,"e4 d5 exd5 Qxd5 Nc3 Qxg2").fen
+        val visible=frames(target,7201,1801000)
+        val hidden=(1L..7200L).asSequence().map { RecoveryFrame(it,it*250,it*250,emptyList()) }
+        val result=solver(6).recover(start,hidden+visible.asSequence())
+        assertEquals("UNIQUE",result.status);assertEquals(listOf(7201L,7202L),result.frames)
+        val broken=visible.mapIndexed { i,f -> f.copy(sequence=if(i==0) 7201 else 7203) }
+        assertEquals("WAITING_FOR_EVIDENCE",solver(6).recover(start,broken).status)
+        assertEquals("WAITING_FOR_EVIDENCE",solver(6).recover(start,visible+RecoveryFrame(7203,1802000,1802000,emptyList())).status)
+    }
+    @Test fun longReadCannotDiscardAnEarlierContradictoryCheckpoint() {
+        val early=frames(GameHistory.replay(start,"a4 a5").fen)
+        val hidden=(3L..7200L).asSequence().map { RecoveryFrame(it,it*250+2000,it*250+2000,emptyList()) }
+        val late=frames(GameHistory.replay(start,"e4 d5 exd5 Qxd5 Nc3 Qxg2").fen,7201,1901000)
+        val result=solver(6).recover(start,early.asSequence()+hidden+late.asSequence())
+        assertNotEquals("UNIQUE",result.status);assertTrue(result.sans.isEmpty())
+    }
+    @Test fun readingHasItsOwnBudgetAndDoesNotFallBackToAnIncompleteWindow() {
+        var clock=0L
+        val source=frames(GameHistory.replay(start,"e4 d5 exd5 Qxd5 Nc3 Qxg2").fen)
+        val result=HistoryRecovery(nanoTime={ clock.also { clock+=400_000_000 } }).recover(start,source)
+        assertEquals("BUDGET_EXHAUSTED",result.status);assertTrue(result.sans.isEmpty())
+        val tooLong=(1L..100001L).asSequence().map { RecoveryFrame(it,it*250,it*250,emptyList()) }+source.asSequence()
+        assertEquals("WINDOW_LIMIT",HistoryRecovery(nanoTime={0L}).recover(start,tooLong).status)
+    }
+    @Test fun sixPlyProofRequiresCompletingTheWholeSearchEvenAfterFindingTheRightPath() {
+        val source=frames(GameHistory.replay(start,"e4 d5 exd5 Qxd5 Nc3 Qxg2").fen)
+        val complete=solver(6).recover(start,source)
+        assertEquals("UNIQUE",complete.status)
+        val stopped=HistoryRecovery(6,complete.nodes-1,30000).recover(start,source)
+        assertEquals("BUDGET_EXHAUSTED",stopped.status);assertTrue(stopped.sans.isEmpty())
+    }
     @Test fun actualJournalWindowRecoversHiddenCaptureWithoutEditingAnyMeasuredVector() {
         val stream=requireNotNull(javaClass.getResourceAsStream("/recovery/hidden-capture.bin.gz"))
         val frames=java.io.DataInputStream(java.util.zip.GZIPInputStream(stream)).use { input ->

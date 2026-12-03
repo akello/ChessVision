@@ -123,7 +123,8 @@ fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision
             run.gameId != game.id || run.endedWallMs != null ||
             dev.chessvision.app.session.GameHistory.replay(game.startFen,issue.anchorMoves).fen != issue.anchorFen) return@runInTransaction
         val prefix = dev.chessvision.app.session.GameHistory.sans(issue.anchorMoves)
-        if (game.moves.take(prefix.size).map { it.san } != prefix || game.moves.size > prefix.size + 4) return@runInTransaction
+        if (game.moves.take(prefix.size).map { it.san } != prefix || game.moves.size > prefix.size + result.horizon ||
+            result.horizon !in 1..6 || result.sans.size > result.horizon) return@runInTransaction
         val observation = dev.chessvision.app.session.GameHistory.replay(game.startFen,(prefix + result.sans).joinToString(" "))
         val policy=RecoveryWindows(db)
         val covered=db.journal().pendingIssues(game.id).filter { other ->
@@ -134,7 +135,7 @@ fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision
                 (other.runId!=activeRunId || policy.startSequence(other)<=endpoint.sequence)
         }
         saveHistory(dev.chessvision.app.session.GameHistory.withObservation(game,observation,nowMs),
-            "RECOVERY_V2 anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=4 nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
+            "RECOVERY_V3 anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=${result.horizon} nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
         db.journal().issues(covered.map { it.copy(state="RESOLVED",endedAtMs=nowMs) })
         applied = true
     }

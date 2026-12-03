@@ -27,7 +27,7 @@ class RecoveryDeviceTest {
                 RecoveryFrame(seq,elapsed,stamp,dev.chessvision.app.journal.EvidenceCodec.decode(bytes))
             }
         }
-        val result=HistoryRecovery().recover(BayesianMoveTracker.START_FEN,frames)
+        val result=HistoryRecovery(maxPlies=4).recover(BayesianMoveTracker.START_FEN,frames)
         assertEquals("UNIQUE",result.status);assertEquals(listOf("e4","d5","exd5"),result.sans)
         assertEquals(listOf(372L,373L),result.frames)
     }
@@ -44,7 +44,7 @@ class RecoveryDeviceTest {
             val measured=frames(GameHistory.replay(game.startFen,"e4 d5 exd5 Qxd5").fen).map { it.copy(runId=run) }
             db.journal().frames(measured.map { f -> JournalFrameRow(run,f.sequence,f.elapsedMs,10000+f.elapsedMs,f.imageTimestampNs,
                 "CONFLICT",game.startFen,"",null,null,0,dev.chessvision.app.journal.EvidenceCodec.encode(f.inputs),null,null,0) })
-            val result=HistoryRecovery().recover(game.startFen,measured)
+            val result=HistoryRecovery(maxPlies=4).recover(game.startFen,measured)
             android.util.Log.i("ChessVision","RECOVERY_BENCH status=${result.status} nodes=${result.nodes} ms=${(System.nanoTime()-begin)/1e6}")
             assertEquals("UNIQUE",result.status)
             val basis=HistoryBasis.of(game);val revisions=db.journal().revisionCount(game.id)
@@ -81,6 +81,6 @@ class RecoveryDeviceTest {
         val p=text.split(',').map(String::toFloat).toFloatArray()
         val frames=frames(BayesianMoveTracker.START_FEN).map { frame -> frame.copy(inputs=listOf(frame.inputs[0].copy(probabilities=p))) }
         val fen="6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
-        assertEquals("WAITING_FOR_EVIDENCE",HistoryRecovery().recover(fen,frames).status)
+        assertEquals("WAITING_FOR_EVIDENCE",HistoryRecovery(maxPlies=4).recover(fen,frames).status)
     }
 }
