@@ -83,6 +83,11 @@ class EvidenceTest {
         assertTrue(pgn.contains("unresolved observation"));assertTrue(pgn.endsWith("1. e4 e5 *\n"))
         assertFalse(pgn.contains("Nf3"));assertTrue(pgn.contains("[Result \"*\"]"))
         assertEquals(game.snapshot().fen+"\n",GameExport.create(game,ExportFormat.FEN).text)
+        val resolved=game.copy(uncertainties=game.uncertainties.map { it.copy(state="RESOLVED") })
+        val complete=GameExport.create(resolved,ExportFormat.PGN).text
+        assertTrue(complete.contains("Nf3 Nc6"));assertTrue(complete.endsWith("1-0\n"))
+        assertFalse(complete.contains("unresolved observation"))
+        assertEquals(4,GameExport.verifiedPrefixCount(resolved))
         // A manual edit of the prefix cannot make an old observation anchor authoritative.
         val edited=GameHistory.withObservation(game,GameHistory.replay(game.startFen,"d4 d5"),2)
         assertEquals(0,GameExport.verifiedPrefixCount(edited))

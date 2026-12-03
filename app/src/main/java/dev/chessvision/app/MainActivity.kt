@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
     private val controller get() = (application as ChessVisionApplication).sessions
     private var camera: CameraSession? = null
     private var cameraToken: String? = null
+    private var appliedRecoveryEpoch = 0L
     private var foreground = false
     private var unsubscribe: (() -> Unit)? = null
     private var sessions by mutableStateOf(SessionState())
@@ -126,6 +127,11 @@ class MainActivity : ComponentActivity() {
                     else -> "Партия сохранена · пауза"
                 })
         } else if(foreground && cameraToken!=state.runToken) startCamera(state)
+        state.recovery?.takeIf { it.token == cameraToken && it.epoch > appliedRecoveryEpoch }?.let {
+            appliedRecoveryEpoch = it.epoch
+            uiState = uiState.copy(aligned=false,status="История восстановлена · сверяем свежие кадры")
+            camera?.acceptRecovery(it.epoch,it.moves)
+        }
     }
     private fun requestResume() {
         if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) controller.resume()
@@ -136,6 +142,7 @@ class MainActivity : ComponentActivity() {
         val token=state.runToken ?: return
         stopCamera()
         cameraToken=token
+        appliedRecoveryEpoch=0
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiState=uiState.copy(ready=false,aligned=false,recording=false,inferences=0,inferenceMs=0.0,
             status="Сверяем позицию · наблюдения сохраняются")

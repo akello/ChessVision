@@ -6,13 +6,16 @@ import android.os.Looper
 import android.os.SystemClock
 import dev.chessvision.app.data.*
 import dev.chessvision.app.journal.*
+import dev.chessvision.app.recovery.*
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** One process-owned writer serializes game commands and bounded evidence batches. */
+data class RecoveryHandoff(val token: String, val epoch: Long, val moves: String)
 data class SessionState(val loaded: Boolean = false, val games: List<SavedGame> = emptyList(),
     val current: SavedGame? = null, val runToken: String? = null, val error: String? = null,
-    val journal: JournalSummary = JournalSummary(), val journalWarning: String? = null)
+    val journal: JournalSummary = JournalSummary(), val journalWarning: String? = null,
+    val recovery: RecoveryHandoff? = null)
 class SessionController(application: Application) {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -21,6 +24,11 @@ class SessionController(application: Application) {
     private val service by lazy { SessionService(repository) }
     private val journal by lazy { RoomEvidenceJournal(database, spaceAvailable = { application.filesDir.usableSpace > 64L * 1024 * 1024 }) }
     private val inbox = EvidenceInbox()
+    private val recoveryWorker = Executors.newSingleThreadExecutor()
+    private var recoveryBusy = false
+    private var lastRecoveryAttempt = 0L
+    private var historyEpoch = 0L
+    private var handoff: RecoveryHandoff? = null
     private var journalWarning: String? = null
     private var lost: FrameEvidence? = null
     private val listeners = mutableSetOf<(SessionState) -> Unit>() // Main thread only.
@@ -63,26 +71,73 @@ class SessionController(application: Application) {
         }
     }
     private fun flushFrames(): Boolean {
-        val frames = inbox.drain()
+        val frames = inbox.drain().map { if (it.historyEpoch == historyEpoch) it else it.copy(kind="STALE_HISTORY",after=null) }
         if (frames.isEmpty()) return false
         val token = service.runToken ?: return false
         // Store observations first. A later history-write failure leaves evidence available.
         append(token, frames)
         for (frame in frames) frame.after?.let { service.observe(token, it) }
+        maybeRecover()
         return true
     }
     private fun transition(previous: String?) {
         val next = service.runToken
         if (previous == next) return
-        val remaining = inbox.switchTo(next)
+        val remaining = inbox.switchTo(next).map { if (it.historyEpoch == historyEpoch) it else it.copy(kind="STALE_HISTORY",after=null) }
         if (previous != null) {
             append(previous, remaining)
             runCatching { journal.end(previous, if (lost == null) "PAUSED_OR_REVIEWED" else "JOURNAL_WRITE_FAILED", System.currentTimeMillis(), lost) }
                 .onFailure { journalWarning = "Не удалось закрыть журнал: ${it.message}" }
         }
         lost = null
+        historyEpoch = 0; handoff = null
         if (next != null) {
             journal.start(next, requireNotNull(service.current), SystemClock.elapsedRealtime(), System.currentTimeMillis())
+        }
+    }
+    private fun maybeRecover() {
+        val token = service.runToken ?: return
+        val game = service.current ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (recoveryBusy || lost != null || now-lastRecoveryAttempt < 5000) return
+        val pending = database.journal().issues(game.id).filter { it.state != "RESOLVED" }
+        // An earlier unresolved interval may invalidate this anchor. Never jump over it.
+        val issue = pending.firstOrNull() ?: return
+        if (issue.runId != token || issue.reason !in setOf("NO_GEOMETRY","NO_OBSERVATION","CONFLICT","UNALIGNED","FRAME_GAP")) return
+        lastRecoveryAttempt = now
+        val rows = database.journal().recoveryFrames(token,issue.startedAtMs)
+        if (rows.size !in 2..160 || now - rows.last().elapsedMs !in 0..3000) return
+        val basis = HistoryBasis.of(game)
+        val revisions = database.journal().revisionCount(game.id)
+        recoveryBusy = true
+        recoveryWorker.execute {
+            val result = runCatching {
+                val frames = rows.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
+                    it.evidence?.let(EvidenceCodec::decode) ?: emptyList()) }
+                HistoryRecovery().recover(issue.anchorFen,frames)
+            }
+            worker.execute {
+                recoveryBusy = false
+                result.onSuccess { proof ->
+                    android.util.Log.i("ChessVision", "RECOVERY status=${proof.status} nodes=${proof.nodes} paths=${proof.paths}")
+                    if (proof.status != "UNIQUE" || service.runToken != token ||
+                        SystemClock.elapsedRealtime()-proof.lastElapsedMs !in 0..3000) return@onSuccess
+                    try {
+                        // Flush any history changes made while search ran, then recheck the basis.
+                        recoveryBusy = true
+                        flushFrames()
+                        if (service.runToken == token && repository.applyRecovery(database,basis,revisions,issue,proof,System.currentTimeMillis())) {
+                            service.reloadAfterRecovery()
+                            journal.resetAfterRecovery(token)
+                            historyEpoch++
+                            handoff = RecoveryHandoff(token,historyEpoch,requireNotNull(service.current).snapshot().moves)
+                            android.util.Log.i("ChessVision", "RECOVERY_APPLIED epoch=$historyEpoch moves=${handoff!!.moves}")
+                            publish()
+                        }
+                    } catch (error: Exception) { journalWarning = "Не удалось сохранить восстановление: ${error.message}" }
+                    finally { recoveryBusy = false }
+                }
+            }
         }
     }
     private fun submit(action: SessionService.() -> Unit) {
@@ -98,8 +153,8 @@ class SessionController(application: Application) {
     }
     private fun publish(error: String? = null) {
         val summary = service.current?.let { journal.summary(it.id) } ?: JournalSummary()
-        val current = service.current?.copy(uncertainties = summary.issues)
-        val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning)
+        val current = service.current?.copy(uncertainties = summary.issues.filter { it.state != "RESOLVED" })
+        val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning, handoff)
         main.post { state = next; listeners.toList().forEach { it(next) } }
     }
     private fun fail(error: Exception, previous: String? = service.runToken) {

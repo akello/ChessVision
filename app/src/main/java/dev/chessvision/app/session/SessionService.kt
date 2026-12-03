@@ -15,6 +15,7 @@ class SessionService(private val repository: GameRepository, private val now: ()
         repository.recoverInterrupted()
         current = repository.selectedId()?.let(repository::get)
     }
+    fun reloadAfterRecovery() { current = current?.id?.let(repository::get) }
     fun games(): List<SavedGame> = repository.all()
     fun create(initialMoves: String = "") {
         pause()

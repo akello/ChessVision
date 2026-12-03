@@ -10,3 +10,5 @@ java_pid*.hprof
 hs_err_pid*.log
 /diagnostics/
 __pycache__/
+
+.kotlin/

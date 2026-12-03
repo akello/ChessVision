@@ -61,8 +61,8 @@ class CameraSession(
         preferFullFrame = roiComparisonOutput == null)
     private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it, compareFullFrame, initialMoves) }
     private val tracker = BeamMoveTracker(requireOccupancyEvidence = true, startFen = initialFen).apply { replaceMoves(initialMoves) }
-    private val resumeGate = ResumePositionGate(tracker.snapshot().copy(provisionalSan = savedProvisional))
-    private val provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
+    private var resumeGate = ResumePositionGate(tracker.snapshot().copy(provisionalSan = savedProvisional))
+    private var provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
     private val legalObservations = dev.chessvision.app.game.LegalObservationMatcher()
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
@@ -72,6 +72,7 @@ class CameraSession(
     private data class VideoClock(val file: String, val elapsed: Long)
     @Volatile private var videoClock: VideoClock? = null
     private var frameSequence = 0L
+    @Volatile private var historyEpoch = 0L
     @Volatile private var closed = false
     private var lastAnalyzedAt = 0L
     private var inferenceCount = 0
@@ -159,7 +160,8 @@ class CameraSession(
                 if (aligned && !wasAligned) {
                     Log.i(tag,"SESSION_BOARD_MATCHED")
                     lastGame = tracker.snapshot() // Saved hints are re-derived only after fresh alignment.
-                    main.post { if (!closed) { onAligned(); onStatus("Камера активна · ходы сохраняются") } }
+                    val alignedEpoch = historyEpoch
+                    main.post { if (!closed && historyEpoch == alignedEpoch) { onAligned(); onStatus("Камера активна · ходы сохраняются") } }
                 }
                 if (aligned) result.probabilities?.let { probabilities ->
                     val raw = tracker.update(probabilities, now)
@@ -185,7 +187,7 @@ class CameraSession(
                 onEvidence(FrameEvidence(sequence, now, wall, image.imageInfo.timestamp, kind, before,
                     if (aligned) lastGame else null, measured,
                     identities.indexOfLast { it === result.probabilities }, clip?.file,
-                    clip?.let { (now - it.elapsed).takeIf { offset -> offset >= 0 } }))
+                    clip?.let { (now - it.elapsed).takeIf { offset -> offset >= 0 } }, historyEpoch=historyEpoch))
                 inferenceCount += result.inferenceCount
                 analyzedFrames++
                 if (analyzedFrames == 1 || inferenceCount - lastReportedInferenceCount >= 40) {
@@ -203,7 +205,7 @@ class CameraSession(
         } catch (error: Throwable) {
             Log.e(tag, "ANALYSIS_FAILED", error)
             onEvidence(FrameEvidence(sequence, now, wall, image.imageInfo.timestamp, "ANALYSIS_ERROR", before,
-                null, measured, -1, clip?.file, clip?.let { (now - it.elapsed).coerceAtLeast(0) }))
+                null, measured, -1, clip?.file, clip?.let { (now - it.elapsed).coerceAtLeast(0) }, historyEpoch=historyEpoch))
             main.post { if (!closed) onStatus("Ошибка анализа кадра: ${error.message}") }
         } finally {
             image.close()
@@ -215,6 +217,19 @@ class CameraSession(
             Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
             lastGame = game
             // The enclosing frame is handed to the serial persistence worker.
+        }
+    }
+
+    /** Rebase the tracker on its analysis executor; keep CameraX/video and measured geometry alive. */
+    fun acceptRecovery(epoch: Long, moves: String) {
+        if (closed) return
+        executor.execute {
+            if (closed || epoch <= historyEpoch) return@execute
+            lastGame = tracker.replaceMoves(moves)
+            resumeGate = ResumePositionGate(lastGame)
+            provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
+            historyEpoch = epoch
+            Log.i(tag,"RECOVERY_CAMERA_REBASED epoch=$epoch")
         }
     }
 

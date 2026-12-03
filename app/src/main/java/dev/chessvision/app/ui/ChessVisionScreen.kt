@@ -96,7 +96,7 @@ fun ChessVisionScreen(
                     Text("Журнал: ${sessions.journal.frames} записей · изменений истории: ${sessions.journal.revisions}")
                     if (sessions.journal.limited) Text("Достигнут лимит журнала. Часть наблюдений отсутствует; запись партии продолжается.")
                     if (sessions.journal.issues.isNotEmpty()) {
-                        TextButton(onClick = { showJournal = !showJournal }) { Text("Спорные участки: ${sessions.journal.issues.size}") }
+                        TextButton(onClick = { showJournal = !showJournal }) { Text("Спорных: ${sessions.journal.issues.count { it.state != "RESOLVED" }} · восстановлено: ${sessions.journal.issues.count { it.state == "RESOLVED" }}") }
                         if (showJournal) sessions.journal.issues.takeLast(20).forEach { issue ->
                             val time = java.time.Instant.ofEpochMilli(issue.startedAtMs).atZone(java.time.ZoneId.systemDefault())
                                 .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
@@ -112,7 +112,7 @@ fun ChessVisionScreen(
                                 "JOURNAL_WRITE_FAILED" -> "ошибка записи наблюдений"
                                 else -> "ошибка анализа"
                             }
-                            Text("$time · $reason · ${if (issue.state == "OPEN") "наблюдения продолжаются" else "ходы участка ещё не восстановлены"}", style = MaterialTheme.typography.bodySmall)
+                            Text("$time · $reason · ${when (issue.state) { "OPEN" -> "наблюдения продолжаются"; "RESOLVED" -> "восстановлен по наблюдениям"; else -> "ходы участка ещё не восстановлены" }}", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }

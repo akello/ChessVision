@@ -11,7 +11,7 @@ data class MeasuredInput(val source: String, val pieceInput: String, val geometr
 data class FrameEvidence(val sequence: Long, val elapsedMs: Long, val wallMs: Long,
     val imageTimestampNs: Long, val kind: String, val before: BayesianMoveTracker.Snapshot,
     val after: BayesianMoveTracker.Snapshot?, val inputs: List<MeasuredInput>, val selectedInput: Int,
-    val videoFile: String? = null, val videoOffsetMs: Long? = null, val droppedCount: Int = 0)
+    val videoFile: String? = null, val videoOffsetMs: Long? = null, val droppedCount: Int = 0, val historyEpoch: Long = 0)
 
 data class ProtocolIssue(val id: String, val startedAtMs: Long, val endedAtMs: Long?,
     val reason: String, val anchorMoves: String, val anchorFen: String, val state: String = "OPEN")
@@ -89,6 +89,7 @@ class DisputeTracker(private val runId: String, private val delayMs: Long = 2000
     private var last: FrameEvidence? = null
     fun fork() = DisputeTracker(runId, delayMs).also { it.pending = pending; it.issue = issue; it.last = last }
     fun observe(frame: FrameEvidence): List<ProtocolIssue> {
+        if (frame.kind == "STALE_HISTORY") return emptyList()
         val updates = mutableListOf<ProtocolIssue>()
         val previous = last
         val gap = previous != null && (frame.elapsedMs - previous.elapsedMs > 3000 || frame.sequence > previous.sequence + 1)

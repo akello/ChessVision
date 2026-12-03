@@ -1,0 +1,94 @@
+package dev.chessvision.app.recovery
+
+import dev.chessvision.app.game.BayesianMoveTracker
+import dev.chessvision.app.journal.MeasuredInput
+import dev.chessvision.app.session.GameHistory
+import org.junit.Assert.*
+import org.junit.Test
+
+class HistoryRecoveryTest {
+    private val start = BayesianMoveTracker.START_FEN
+    private fun vector(fen: String): FloatArray {
+        val labels = HistoryRecovery.labels(fen)
+        return FloatArray(832) { if (".PNBRQKpnbrqk"[it%13] == labels[it/13]) 1f else 0f }
+    }
+    private fun input(p: FloatArray, name: String = "board-crop") = MeasuredInput(name,name,"optical-flow",.2,64,
+        400,400,0,doubleArrayOf(0.0,0.0,400.0,400.0,20.0,20.0,380.0,20.0,380.0,380.0,20.0,380.0),p)
+    private fun frames(fen: String, sequence: Long = 1, time: Long = 1000) = (0..1).map { i ->
+        RecoveryFrame(sequence+i,time+i*600,1000000+time+i*600,listOf(input(vector(fen)),input(vector(fen),"full-frame")))
+    }
+    private fun solver(depth: Int = 4) = HistoryRecovery(depth,1_000_000,30_000)
+    @Test fun actualJournalWindowRecoversHiddenCaptureWithoutEditingAnyMeasuredVector() {
+        val stream=requireNotNull(javaClass.getResourceAsStream("/recovery/hidden-capture.bin.gz"))
+        val frames=java.io.DataInputStream(java.util.zip.GZIPInputStream(stream)).use { input ->
+            List(input.readInt()) {
+                val seq=input.readLong();val elapsed=input.readLong();val stamp=input.readLong()
+                val bytes=ByteArray(input.readInt());input.readFully(bytes)
+                RecoveryFrame(seq,elapsed,stamp,dev.chessvision.app.journal.EvidenceCodec.decode(bytes))
+            }
+        }
+        val result=solver().recover(start,frames)
+        assertEquals("UNIQUE",result.status);assertEquals(listOf("e4","d5","exd5"),result.sans)
+        assertEquals(listOf(372L,373L),result.frames)
+        assertTrue(frames.any { it.inputs.none { p -> p.probabilities!=null } })
+    }
+    @Test fun recoversThreeMissingPliesWithCaptureAndKeepsMeasuredTypesIndependent() {
+        val final = GameHistory.replay(start,"e4 d5 exd5").fen
+        val observations = frames(final)
+        // A stationary white bishop classified as a pawn must not decide this path.
+        observations.forEach { f -> f.inputs.forEach { x -> x.probabilities!![61*13+3]=0f; x.probabilities[61*13+1]=1f } }
+        val result=solver().recover(start,observations)
+        println("three ply nodes=${result.nodes} status=${result.status}")
+        assertEquals("UNIQUE",result.status);assertEquals(listOf("e4","d5","exd5"),result.sans)
+    }
+    @Test fun fourMissingPliesKeepCaptureOrder() {
+        val final = GameHistory.replay(start,"e4 d5 exd5 Qxd5").fen
+        val result=solver().recover(start,frames(final))
+        assertEquals("UNIQUE",result.status)
+        assertEquals(listOf("e4","d5","exd5","Qxd5"),result.sans)
+    }
+    @Test fun identicalFinalPositionDoesNotEraseDifferentMoveOrders() {
+        val final = GameHistory.replay(start,"e4 e5 Nf3").fen
+        val result=solver().recover(start,frames(final))
+        assertEquals("AMBIGUOUS",result.status);assertTrue(result.paths>=2)
+        val first = GameHistory.replay(start,"e4 e5").fen
+        val resolved=solver().recover(start,frames(first)+frames(final,3,2400))
+        assertEquals("UNIQUE",resolved.status);assertEquals(listOf("e4","e5","Nf3"),resolved.sans)
+    }
+    @Test fun returnToSameBoardCannotProveThatNoMovesOccurred() {
+        val result=solver().recover(start,frames(start))
+        assertEquals("AMBIGUOUS",result.status) // Includes Nf3 Nf6 Ng1 Ng8, among others.
+    }
+    @Test fun fastConsecutiveFramesAccumulateSupportInsteadOfWaitingForeverForASlowFrame() {
+        val base=frames(GameHistory.replay(start,"e4 d5 exd5").fen).first()
+        val fast=(0..2).map { base.copy(sequence=it+1L,elapsedMs=1000L+it*350,imageTimestampNs=1000000L+it*350) }
+        val result=solver().recover(start,fast)
+        assertEquals("UNIQUE",result.status);assertEquals(listOf(1L,3L),result.frames)
+    }
+    @Test fun incompleteSearchCannotBecomeAProof() {
+        val result=HistoryRecovery(4,2,30000).recover(start,frames(GameHistory.replay(start,"e4 d5 exd5").fen))
+        assertEquals("BUDGET_EXHAUSTED",result.status);assertTrue(result.sans.isEmpty())
+    }
+    @Test fun needsTwoInputsOnEachOfTwoDistinctFramesWithGoodGeometry() {
+        val f=frames(GameHistory.replay(start,"e4 d5 exd5").fen)
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,f.map { it.copy(inputs=it.inputs.take(1)) }).status)
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,f.map { it.copy(imageTimestampNs=1) }).status)
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,f.map { it.copy(inputs=it.inputs.map { p -> p.copy(sigma=1.0) }) }).status)
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,f+RecoveryFrame(3,2500,2500000,emptyList())).status)
+        // Two callbacks for one physical input do not corroborate each other.
+        assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,f.map { it.copy(inputs=listOf(it.inputs[0],it.inputs[0])) }).status)
+    }
+    @Test fun promotionNeedsObservedTypeAndEnPassantUsesLegalRemoval() {
+        val fen="7k/P7/8/8/8/8/8/7K w - - 0 1"
+        val promoted=GameHistory.replay(fen,"a8=N").fen
+        val result=solver(1).recover(fen,frames(promoted))
+        assertEquals(listOf("a8=N"),result.sans)
+        val uncertain=frames(promoted).map { f -> f.copy(inputs=f.inputs.map { x ->
+            x.copy(probabilities=x.probabilities!!.copyOf().apply { for(t in 1..6) this[t]=1f/6 }) }) }
+        assertNotEquals("UNIQUE",solver(1).recover(fen,uncertain).status)
+        val ep=GameHistory.replay(start,"e4 a6 e5 d5").fen
+        assertEquals(listOf("exd6"),solver(1).recover(ep,frames(GameHistory.replay(ep,"exd6").fen)).sans)
+        val castle="r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1"
+        assertEquals(listOf("O-O"),solver(1).recover(castle,frames(GameHistory.replay(castle,"O-O").fen)).sans)
+    }
+}

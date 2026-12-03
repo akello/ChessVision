@@ -89,6 +89,32 @@ class RoomEvidenceJournal(private val db: GameDatabase,
         }
         reducers.clear()
     }
+    fun resetAfterRecovery(runId: String) { reducers[runId] = DisputeTracker(runId) }
     fun summary(gameId: String) = JournalSummary(dao.count(gameId), dao.bytes(gameId), dao.revisionCount(gameId),
         dao.limited(gameId), dao.issues(gameId).map { it.toDomain() })
+}
+
+/** Validate the exact saved basis again inside the same transaction as revision + resolution. */
+fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision.app.session.HistoryBasis,
+    expectedRevisions: Long, issue: ProtocolIssueRow, result: dev.chessvision.app.recovery.RecoveryResult,
+    nowMs: Long): Boolean {
+    var applied = false
+    db.runInTransaction {
+        val game = get(expected.id) ?: return@runInTransaction
+        if (dev.chessvision.app.session.HistoryBasis.of(game) != expected ||
+            db.journal().revisionCount(game.id) != expectedRevisions ||
+            db.journal().issues(game.id).find { it.id == issue.id } != issue || result.status != "UNIQUE") return@runInTransaction
+        val run = db.journal().run(issue.runId) ?: return@runInTransaction
+        if (game.status != dev.chessvision.app.session.SessionStatus.ACTIVE ||
+            run.gameId != game.id || run.endedWallMs != null ||
+            dev.chessvision.app.session.GameHistory.replay(game.startFen,issue.anchorMoves).fen != issue.anchorFen) return@runInTransaction
+        val prefix = dev.chessvision.app.session.GameHistory.sans(issue.anchorMoves)
+        if (game.moves.take(prefix.size).map { it.san } != prefix || game.moves.size > prefix.size + 4) return@runInTransaction
+        val observation = dev.chessvision.app.session.GameHistory.replay(game.startFen,(prefix + result.sans).joinToString(" "))
+        saveHistory(dev.chessvision.app.session.GameHistory.withObservation(game,observation,nowMs),
+            "RECOVERY_V1 horizon=4 nodes=${result.nodes} frames=${result.frames.joinToString(",")}",issue.runId)
+        db.journal().issues(listOf(issue.copy(state="RESOLVED",endedAtMs=nowMs)))
+        applied = true
+    }
+    return applied
 }

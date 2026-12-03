@@ -36,6 +36,8 @@ interface JournalDao {
     @Insert fun frames(frames: List<JournalFrameRow>)
     @Query("SELECT * FROM journal_frames WHERE runId=:run ORDER BY sequence LIMIT :limit OFFSET :offset")
     fun frames(run: String, limit: Int = 100, offset: Int = 0): List<JournalFrameRow>
+    @Query("SELECT * FROM journal_frames WHERE runId=:run AND wallMs>=:since ORDER BY sequence LIMIT :limit")
+    fun recoveryFrames(run: String, since: Long, limit: Int = 161): List<JournalFrameRow>
     @Query("SELECT * FROM journal_frames WHERE runId=:run ORDER BY sequence DESC LIMIT 1") fun lastFrame(run: String): JournalFrameRow?
     @Upsert fun issues(rows: List<ProtocolIssueRow>)
     @Query("SELECT * FROM protocol_issues WHERE gameId=:game ORDER BY startedAtMs, id") fun issues(game: String): List<ProtocolIssueRow>

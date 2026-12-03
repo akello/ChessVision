@@ -12,18 +12,19 @@ data class ExportPayload(val name: String, val text: String)
 object GameExport {
     fun verifiedPrefixCount(game: SavedGame): Int {
         val sans = game.moves.map { it.san }
-        return game.uncertainties.minOfOrNull { issue ->
+        return game.uncertainties.filter { it.state != "RESOLVED" }.minOfOrNull { issue ->
             val anchor = GameHistory.sans(issue.anchorMoves)
             sans.zip(anchor).takeWhile { (a, b) -> a == b }.size
         } ?: sans.size
     }
     fun create(game: SavedGame, format: ExportFormat, zone: ZoneId = ZoneId.systemDefault()): ExportPayload {
+        val pending = game.uncertainties.filter { it.state != "RESOLVED" }
         var confirmed = game.snapshot()
         val stamp = Instant.ofEpochMilli(game.createdAtMs).atZone(zone)
         val name = "chessvision-${stamp.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))}-${game.id.take(8)}.${format.extension}"
         if (format == ExportFormat.FEN) return ExportPayload(name, confirmed.fen + "\n")
-        val result = if (game.uncertainties.isEmpty()) game.result else "*"
-        if (game.uncertainties.isNotEmpty()) confirmed = GameHistory.replay(game.startFen,
+        val result = if (pending.isEmpty()) game.result else "*"
+        if (pending.isNotEmpty()) confirmed = GameHistory.replay(game.startFen,
             game.moves.take(verifiedPrefixCount(game)).joinToString(" ") { it.san })
         require(game.result in setOf("*", "1-0", "0-1", "1/2-1/2"))
         val tags = linkedMapOf("Event" to "ChessVision", "Site" to "?",
@@ -53,8 +54,8 @@ object GameExport {
         val header = tags.entries.joinToString("\n") { (key,value) ->
             "[$key \"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"]"
         }
-        val note = if (game.uncertainties.isEmpty()) "" else
-            "{ChessVision: ${game.uncertainties.size} unresolved observation interval(s). Only the verified prefix is exported.}\n"
+        val note = if (pending.isEmpty()) "" else
+            "{ChessVision: ${pending.size} unresolved observation interval(s). Only the verified prefix is exported.}\n"
         return ExportPayload(name, "$header\n\n$note$body\n")
     }
 }

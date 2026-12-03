@@ -23,6 +23,8 @@ android {
     }
 
     sourceSets.getByName("androidTest").assets.srcDir("schemas")
+    sourceSets.getByName("androidTest").assets.srcDir("src/test/fixtures")
+    sourceSets.getByName("test").resources.srcDir("src/test/fixtures")
     buildFeatures { compose = true }
     androidResources { noCompress += listOf("tflite", "onnx") }
 }

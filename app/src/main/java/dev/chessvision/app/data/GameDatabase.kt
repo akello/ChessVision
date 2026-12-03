@@ -63,7 +63,7 @@ class RoomGameRepository(private val database: GameDatabase) : GameRepository {
             val after = game.moves.joinToString(" ") { it.san }
             dao.game(GameRow(game.id, game.createdAtMs, game.updatedAtMs, game.status.name,
                 game.startFen, game.provisionalSan, game.provisionalAtMs, game.result))
-            if (before != after || origin in setOf("MANUAL_REPLACE", "MANUAL_EDIT", "FINISH")) {
+            if (before != after || origin.startsWith("RECOVERY_V1") || origin in setOf("MANUAL_REPLACE", "MANUAL_EDIT", "FINISH")) {
                 database.journal().revision(HistoryRevisionRow(java.util.UUID.randomUUID().toString(), game.id, runId,
                     game.updatedAtMs, origin, before, after, previous?.game?.provisionalSan, game.provisionalSan, game.result))
             }
@@ -78,6 +78,6 @@ class RoomGameRepository(private val database: GameDatabase) : GameRepository {
         return SavedGame(g.id,g.createdAtMs,g.updatedAtMs,SessionStatus.valueOf(g.status),g.startFen,
             rows.moves.sortedBy { it.ply }.map { SavedMove(it.san,it.observedAtMs) },g.provisionalSan,g.provisionalAtMs,g.result,
             rows.videos.sortedBy { it.startedAtMs }.map { SavedVideo(it.fileName,it.startedAtMs,VideoStatus.valueOf(it.status),it.error) },
-            database.journal().issues(g.id).map { it.toDomain() })
+            database.journal().issues(g.id).filter { it.state != "RESOLVED" }.map { it.toDomain() })
     }
 }
