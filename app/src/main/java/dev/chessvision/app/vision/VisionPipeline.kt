@@ -29,9 +29,10 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
     private var searchCursor = 0
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long,
+        onMeasured: ((String, ChessQObservation) -> Unit)? = null,
         recoveryKey: ((FloatArray) -> String?)? = null,
         acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
-        val primary = analyzePrimary(bitmap, rotationDegrees, nowMs)
+        val primary = analyzePrimary(bitmap, rotationDegrees, nowMs, onMeasured)
         val p = primary.probabilities ?: return primary
         val observation = primary.observation ?: return primary
         if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) return primary
@@ -58,6 +59,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         for (input in inputs) {
             searchCursor = (available.indexOf(input) + 1) % available.size
             val candidate = classifier.classifyAlternative(bitmap, rotationDegrees, observation, input) ?: continue
+            onMeasured?.invoke("alternative:${input.name}", candidate)
             attempts++
             if (BoardGeometry.goodFit(candidate.effectiveFit) && acceptsObservation(candidate.classes)) {
                 val key = recoveryKey?.invoke(candidate.classes)
@@ -90,8 +92,9 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         )
     }
 
-    private fun analyzePrimary(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long): VisionFrameResult {
+    private fun analyzePrimary(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long, onMeasured: ((String, ChessQObservation) -> Unit)?): VisionFrameResult {
         var observation = classifier.classify(bitmap, rotationDegrees, if (preferFullFrame) null else autoCrop.readRoi)
+        onMeasured?.invoke("primary", observation)
         var inferenceCount = 1
         var elapsedMs = observation.inferenceMs
         var fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
@@ -103,6 +106,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         // Keep the tested wide crop as fallback when full-frame localization is uncertain.
         if (preferFullFrame && autoCrop.readRoi != null) {
             observation = classifier.classify(bitmap, rotationDegrees, autoCrop.readRoi)
+            onMeasured?.invoke("fallback-roi", observation)
             inferenceCount++
             elapsedMs += observation.inferenceMs
             fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)
@@ -115,6 +119,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         }
         for (proposed in proposals) {
             observation = classifier.classify(bitmap, rotationDegrees, proposed)
+            onMeasured?.invoke("proposal", observation)
             inferenceCount++
             elapsedMs += observation.inferenceMs
             fit = observation.effectiveFit ?: BoardGeometry.fitBoard(observation.positions, observation.readRect)

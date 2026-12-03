@@ -93,7 +93,8 @@ fun ExportDialog(game: SavedGame, onDismiss: () -> Unit, onExport: (SavedGame, E
         Column {
             Text("Подтверждено полуходов: ${game.moves.size}. Результат: ${game.result}.")
             if (game.provisionalSan != null) Text("Предварительный ${game.provisionalSan} в экспорт не входит.")
-            Text("PGN — вся подтверждённая история. FEN — текущая подтверждённая позиция.")
+            Text(if (game.uncertainties.isEmpty()) "PGN — вся подтверждённая история. FEN — текущая подтверждённая позиция." else
+                "Спорных участков: ${game.uncertainties.size}. PGN содержит только ${GameExport.verifiedPrefixCount(game)} полуходов до первого спора и отметку о пропуске. FEN — последняя сохранённая позиция, а не доказательство непрерывной партии.")
             for (format in ExportFormat.entries) {
                 TextButton(onClick = { onExport(game, format, false) }) { Text("Сохранить ${format.name}") }
                 TextButton(onClick = { onExport(game, format, true) }) { Text("Поделиться ${format.name}") }

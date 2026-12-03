@@ -37,8 +37,15 @@ class QueenCaptureDeviceTest {
                 primaryFalse=primary
                 val pipeline=VisionPipeline(classifier)
                 repeat(12) { n ->
-                    val result=pipeline.analyze(image,0,n*1000L,recoveryKey={matcher.recoveryKey(fen,it)}){matcher.matches(fen,it)}
+                    val measured=mutableListOf<Pair<String,FloatArray>>()
+                    val result=pipeline.analyze(image,0,n*1000L,
+                        onMeasured={ source, observation -> measured += source to observation.classes },
+                        recoveryKey={matcher.recoveryKey(fen,it)}){matcher.matches(fen,it)}
                     assertTrue(result.inferenceCount<=5)
+                    assertEquals(result.inferenceCount,measured.size)
+                    assertEquals("primary",measured.first().first)
+                    assertSame(if(primary) falseInput else unknown,measured.first().second)
+                    assertTrue(measured.drop(1).all { it.first.startsWith("alternative:") })
                     if(primary) assertNull(result.probabilities) else assertSame(unknown,result.probabilities)
                 }
             }

@@ -34,9 +34,11 @@ interface GameDao {
     @Query("UPDATE videos SET status='INTERRUPTED', error='Запись прервана завершением процесса' WHERE status='RECORDING'") fun interruptVideos()
 }
 
-@Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class], version = 1, exportSchema = true)
+@Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class, JournalRunRow::class, JournalFrameRow::class, ProtocolIssueRow::class, HistoryRevisionRow::class],
+    version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)])
 abstract class GameDatabase : RoomDatabase() {
     abstract fun games(): GameDao
+    abstract fun journal(): JournalDao
     companion object {
         fun open(context: Context) = Room.databaseBuilder(context.applicationContext, GameDatabase::class.java, "chessvision.db").build()
     }
@@ -49,14 +51,22 @@ class RoomGameRepository(private val database: GameDatabase) : GameRepository {
     override fun selectedId() = dao.selectedId()
     override fun select(id: String) { requireNotNull(get(id)); dao.select(SelectionRow(gameId = id)) }
     override fun recoverInterrupted() = database.runInTransaction { dao.pauseInterrupted(); dao.interruptVideos() }
-    override fun save(game: SavedGame) {
+    override fun save(game: SavedGame) = saveHistory(game, "STATE", null)
+    override fun saveHistory(game: SavedGame, origin: String, runId: String?) {
         val snapshot = game.snapshot()
         game.provisionalSan?.let { GameHistory.replay(snapshot.fen, it) }
         require(game.result in setOf("*", "1-0", "0-1", "1/2-1/2"))
         require(game.videos.map { it.fileName }.distinct().size == game.videos.size)
         database.runInTransaction {
+            val previous = dao.get(game.id)
+            val before = previous?.moves?.sortedBy { it.ply }?.joinToString(" ") { it.san } ?: ""
+            val after = game.moves.joinToString(" ") { it.san }
             dao.game(GameRow(game.id, game.createdAtMs, game.updatedAtMs, game.status.name,
                 game.startFen, game.provisionalSan, game.provisionalAtMs, game.result))
+            if (before != after || origin in setOf("MANUAL_REPLACE", "MANUAL_EDIT", "FINISH")) {
+                database.journal().revision(HistoryRevisionRow(java.util.UUID.randomUUID().toString(), game.id, runId,
+                    game.updatedAtMs, origin, before, after, previous?.game?.provisionalSan, game.provisionalSan, game.result))
+            }
             dao.clearMoves(game.id)
             dao.moves(game.moves.mapIndexed { index, move -> MoveRow(game.id,index,move.san,move.observedAtMs) })
             dao.clearVideos(game.id)
@@ -67,6 +77,7 @@ class RoomGameRepository(private val database: GameDatabase) : GameRepository {
         val g = rows.game
         return SavedGame(g.id,g.createdAtMs,g.updatedAtMs,SessionStatus.valueOf(g.status),g.startFen,
             rows.moves.sortedBy { it.ply }.map { SavedMove(it.san,it.observedAtMs) },g.provisionalSan,g.provisionalAtMs,g.result,
-            rows.videos.sortedBy { it.startedAtMs }.map { SavedVideo(it.fileName,it.startedAtMs,VideoStatus.valueOf(it.status),it.error) })
+            rows.videos.sortedBy { it.startedAtMs }.map { SavedVideo(it.fileName,it.startedAtMs,VideoStatus.valueOf(it.status),it.error) },
+            database.journal().issues(g.id).map { it.toDomain() })
     }
 }

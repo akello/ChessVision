@@ -1,5 +1,7 @@
 package dev.chessvision.app.camera
 
+import dev.chessvision.app.journal.*
+import dev.chessvision.app.vision.BoardGeometry
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -39,7 +41,7 @@ class CameraSession(
     private val onReady: () -> Unit,
     private val onInference: (Int, Double) -> Unit,
     private val onPosition: (PositionCandidate?) -> Unit,
-    private val onGame: (BayesianMoveTracker.Snapshot) -> Unit,
+    private val onEvidence: (FrameEvidence) -> Unit,
     private val onRecording: (Boolean, String?) -> Unit,
     private val diagnosticOutput: File? = null,
     private val roiComparisonOutput: File? = null,
@@ -67,6 +69,9 @@ class CameraSession(
     private var analysis: ImageAnalysis? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
+    private data class VideoClock(val file: String, val elapsed: Long)
+    @Volatile private var videoClock: VideoClock? = null
+    private var frameSequence = 0L
     @Volatile private var closed = false
     private var lastAnalyzedAt = 0L
     private var inferenceCount = 0
@@ -100,20 +105,30 @@ class CameraSession(
                 provider = cameraProvider
                 analysis = imageAnalysis
                 videoCapture = capture
-                onStatus("Сверяем доску с сохранённой позицией. Фигуры пока не перемещайте")
+                onStatus("Сверяем позицию · наблюдения сохраняются")
                 Log.i(tag, "CAMERA_READY")
                 onReady()
             } catch (error: Exception) {
                 Log.e(tag, "CAMERA_FAILED", error)
                 onStatus("Не удалось запустить камеру: ${error.message}")
+                executor.execute {
+                    if (!closed) onEvidence(FrameEvidence(++frameSequence, SystemClock.elapsedRealtime(),
+                        System.currentTimeMillis(), 0, "CAMERA_ERROR", tracker.snapshot(), null, emptyList(), -1))
+                }
             }
         }, ContextCompat.getMainExecutor(activity))
     }
 
     private fun analyze(image: ImageProxy) {
+        val now = SystemClock.elapsedRealtime()
+        val wall = System.currentTimeMillis()
+        if (now - lastAnalyzedAt < 250) { image.close(); return }
+        val sequence = ++frameSequence
+        val before = tracker.snapshot()
+        val measured = mutableListOf<MeasuredInput>()
+        val identities = mutableListOf<FloatArray>()
+        val clip = videoClock
         try {
-            val now = SystemClock.elapsedRealtime()
-            if (now - lastAnalyzedAt < 250) return
             val frameInterval = now - lastAnalyzedAt
             lastAnalyzedAt = now
             if (diagnosticTrigger?.delete() == true) {
@@ -124,6 +139,16 @@ class CameraSession(
             try {
                 val fen = tracker.snapshot().fen
                 val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now,
+                    onMeasured = { source, observation ->
+                        val fit = observation.effectiveFit
+                        val rect = observation.readRect
+                        identities += observation.classes
+                        measured += MeasuredInput(source, observation.pieceInput, observation.geometrySource,
+                            fit?.sigma ?: Double.NaN, fit?.inliers ?: 0, observation.frameWidth, observation.frameHeight,
+                            observation.localizationRotation,
+                            (listOf(rect.x, rect.y, rect.width, rect.height) + (fit?.corners?.flatMap { listOf(it.x, it.y) } ?: emptyList())).toDoubleArray(),
+                            observation.classes.takeIf { p -> p.size == 832 && p.all { it.isFinite() } }?.copyOf())
+                    },
                     recoveryKey = if (roiProbe == null) { p -> legalObservations.recoveryKey(fen, p) } else null,
                     acceptsObservation = if (roiProbe == null) { p ->
                         if (!resumeGate.matched) resumeGate.accepts(p) else legalObservations.matches(fen, p)
@@ -133,7 +158,7 @@ class CameraSession(
                 val aligned = resumeGate.observe(result.probabilities, now)
                 if (aligned && !wasAligned) {
                     Log.i(tag,"SESSION_BOARD_MATCHED")
-                    onGame(tracker.snapshot()) // Retire the saved hint; re-derive it from fresh frames.
+                    lastGame = tracker.snapshot() // Saved hints are re-derived only after fresh alignment.
                     main.post { if (!closed) { onAligned(); onStatus("Камера активна · ходы сохраняются") } }
                 }
                 if (aligned) result.probabilities?.let { probabilities ->
@@ -149,6 +174,18 @@ class CameraSession(
                     }
                     publishGame(game)
                 } ?: publishGame(provisionalFilter.missing(tracker.snapshot(), now))
+                val kind = when {
+                    !BoardGeometry.goodFit(result.fit) -> "NO_GEOMETRY"
+                    result.probabilities == null -> "NO_OBSERVATION"
+                    !aligned && resumeGate.accepts(result.probabilities) -> "ALIGNING"
+                    !aligned -> "UNALIGNED"
+                    !legalObservations.matches(before.fen, result.probabilities) -> "CONFLICT"
+                    else -> "CONSISTENT"
+                }
+                onEvidence(FrameEvidence(sequence, now, wall, image.imageInfo.timestamp, kind, before,
+                    if (aligned) lastGame else null, measured,
+                    identities.indexOfLast { it === result.probabilities }, clip?.file,
+                    clip?.let { (now - it.elapsed).takeIf { offset -> offset >= 0 } }))
                 inferenceCount += result.inferenceCount
                 analyzedFrames++
                 if (analyzedFrames == 1 || inferenceCount - lastReportedInferenceCount >= 40) {
@@ -165,6 +202,8 @@ class CameraSession(
             }
         } catch (error: Throwable) {
             Log.e(tag, "ANALYSIS_FAILED", error)
+            onEvidence(FrameEvidence(sequence, now, wall, image.imageInfo.timestamp, "ANALYSIS_ERROR", before,
+                null, measured, -1, clip?.file, clip?.let { (now - it.elapsed).coerceAtLeast(0) }))
             main.post { if (!closed) onStatus("Ошибка анализа кадра: ${error.message}") }
         } finally {
             image.close()
@@ -175,13 +214,12 @@ class CameraSession(
         if (game != lastGame) {
             Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
             lastGame = game
-            // The session writer persists this before publishing it to the UI.
-            onGame(game)
+            // The enclosing frame is handed to the serial persistence worker.
         }
     }
 
     fun startRecording() {
-        if (closed || recording != null || !resumeGate.matched) return
+        if (closed || recording != null) return
         val capture = videoCapture ?: return
         val directory = File(activity.filesDir, "recordings").apply { mkdirs() }
         val started = System.currentTimeMillis()
@@ -193,11 +231,13 @@ class CameraSession(
         ).start(ContextCompat.getMainExecutor(activity)) { event ->
             when (event) {
                 is VideoRecordEvent.Start -> {
+                    videoClock = VideoClock(file.name, SystemClock.elapsedRealtime())
                     Log.i(tag, "VIDEO_STARTED")
                     onRecording(true, null)
                 }
                 is VideoRecordEvent.Finalize -> {
                     recording = null
+                    if (videoClock?.file == file.name) videoClock = null
                     Log.i(tag, "VIDEO_FINALIZED error=${event.error} bytes=${file.length()}")
                     val hasFrames = file.length() > 0 && event.recordingStats.numBytesRecorded > 0
                     val status = when {

@@ -20,6 +20,7 @@ data class SavedGame(
     val provisionalAtMs: Long? = null,
     val result: String = "*",
     val videos: List<SavedVideo> = emptyList(),
+    val uncertainties: List<dev.chessvision.app.journal.ProtocolIssue> = emptyList(),
 ) {
     fun snapshot(): BayesianMoveTracker.Snapshot = GameHistory.replay(startFen, moves.joinToString(" ") { it.san })
         .copy(provisionalSan = provisionalSan)
@@ -61,6 +62,7 @@ interface GameRepository {
     fun all(): List<SavedGame>
     fun get(id: String): SavedGame?
     fun save(game: SavedGame)
+    fun saveHistory(game: SavedGame, origin: String, runId: String? = null) = save(game)
     fun selectedId(): String?
     fun select(id: String)
     /** Atomic cold-start repair; never promote a candidate or invent a completed video. */

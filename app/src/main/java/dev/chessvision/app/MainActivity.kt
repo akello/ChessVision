@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         cameraToken=token
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiState=uiState.copy(ready=false,aligned=false,recording=false,inferences=0,inferenceMs=0.0,
-            status="Сверяем доску. Оставьте сохранённую позицию или сохранённый предварительный ход")
+            status="Сверяем позицию · наблюдения сохраняются")
         var engine: NanoChessQEngine?=null
         try {
             val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -157,13 +157,16 @@ class MainActivity : ComponentActivity() {
                 onAligned={update { uiState=uiState.copy(aligned=true) }},
                 onInference={count,ms -> update { uiState=uiState.copy(inferences=count,inferenceMs=ms) }},
                 onPosition={value -> update { uiState=uiState.copy(position=value) }},
-                onGame={value -> controller.observe(token,value)},
+                onEvidence={frame -> controller.evidence(token,frame)},
                 onRecording={active,file -> update { uiState=uiState.copy(recording=active,savedFile=file ?: uiState.savedFile) }},
                 onVideo={clip -> controller.video(game.id,clip)},
             ).also { it.start() }
         } catch(error: Exception) {
             engine?.close()
             camera=null
+            controller.evidence(token, dev.chessvision.app.journal.FrameEvidence(1,
+                android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis(), 0,
+                "CAMERA_ERROR", game.snapshot(), null, emptyList(), -1))
             controller.pause(token)
             uiState=uiState.copy(status="Не удалось открыть камеру: ${error.message}")
         }

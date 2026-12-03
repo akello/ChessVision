@@ -25,6 +25,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,9 +73,16 @@ fun ChessVisionScreen(
     var finishing by remember(sessions.current?.id) { mutableStateOf<SavedGame?>(null) }
     var editing by remember(sessions.current?.id) { mutableStateOf<SavedGame?>(null) }
     var exporting by remember(sessions.current?.id) { mutableStateOf<SavedGame?>(null) }
+    var exportRequested by remember(sessions.current?.id) { mutableStateOf(false) }
+    var showJournal by remember(sessions.current?.id) { mutableStateOf(false) }
     val current=sessions.current
     val active=sessions.runToken!=null
     val editable=current!=null && current.status!=SessionStatus.FINISHED
+    // Pause publication follows the journal flush, including a terminal visibility gap.
+    // Never capture an export snapshot while the final evidence batch is still pending.
+    LaunchedEffect(exportRequested, active, current) {
+        if (exportRequested && !active) { exporting = current; exportRequested = false }
+    }
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -83,6 +91,31 @@ fun ChessVisionScreen(
             ) {
                 Text("ChessVision", style = MaterialTheme.typography.headlineMedium)
                 Text(state.status)
+                sessions.journalWarning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (current != null && (active || sessions.journal.frames > 0 || sessions.journal.issues.isNotEmpty())) {
+                    Text("Журнал: ${sessions.journal.frames} записей · изменений истории: ${sessions.journal.revisions}")
+                    if (sessions.journal.limited) Text("Достигнут лимит журнала. Часть наблюдений отсутствует; запись партии продолжается.")
+                    if (sessions.journal.issues.isNotEmpty()) {
+                        TextButton(onClick = { showJournal = !showJournal }) { Text("Спорные участки: ${sessions.journal.issues.size}") }
+                        if (showJournal) sessions.journal.issues.takeLast(20).forEach { issue ->
+                            val time = java.time.Instant.ofEpochMilli(issue.startedAtMs).atZone(java.time.ZoneId.systemDefault())
+                                .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss"))
+                            val reason = when (issue.reason) {
+                                "NO_GEOMETRY" -> "доска потеряна"
+                                "NO_OBSERVATION" -> "недостаточно наблюдений"
+                                "UNALIGNED", "CONFLICT" -> "позиция не согласуется с историей"
+                                "FRAME_GAP", "QUEUE_OVERFLOW" -> "пропуск кадров"
+                                "CAMERA_ERROR" -> "камера недоступна"
+                                "ANALYSIS_ERROR" -> "ошибка анализа кадра"
+                                "PROCESS_INTERRUPTED" -> "процесс приложения прерван"
+                                "EVIDENCE_LIMIT" -> "ограничение хранения наблюдений"
+                                "JOURNAL_WRITE_FAILED" -> "ошибка записи наблюдений"
+                                else -> "ошибка анализа"
+                            }
+                            Text("$time · $reason · ${if (issue.state == "OPEN") "наблюдения продолжаются" else "ходы участка ещё не восстановлены"}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 Button(onClick=onNew,enabled=sessions.loaded) { Text("Новая партия") }
                 if(current!=null) {
                     Text("Партия ${java.time.Instant.ofEpochMilli(current.createdAtMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))} · ${current.moves.size} полуходов")
@@ -105,7 +138,7 @@ fun ChessVisionScreen(
                 if(current!=null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { onPause(); editing = current }, enabled = current.moves.isNotEmpty()) { Text("Исправить ход") }
-                    Button(onClick = { onPause(); exporting = current }) { Text("Экспорт") }
+                    Button(onClick = { exportRequested = true; onPause() }) { Text("Экспорт") }
                 }
                 Text("Сохранённая позиция", style = MaterialTheme.typography.titleMedium)
                 BoardGrid(squaresFromFen(state.game.fen))
@@ -122,7 +155,7 @@ fun ChessVisionScreen(
                     enabled = editable,
                 )
                 Button(onClick = { onCorrect(editedMoves) },enabled=editable) { Text("Сохранить исправление") }
-                if(active && !state.aligned) Text("Расставьте фигуры как на сохранённой доске либо выполните сохранённый кандидат. Если позиция другая, исправьте историю. До совпадения ходы не записываются.")
+                if(active && !state.aligned) Text("Позиция пока не согласована с историей. Наблюдения продолжают сохраняться, спорные участки отмечаются; новые ходы пока не подтверждаются.")
                 if(active) Text(
                     if (state.position == null) "Ищем доску…" else "Доска найдена; проверяем ходы",
                     style = MaterialTheme.typography.bodyMedium,
@@ -132,7 +165,7 @@ fun ChessVisionScreen(
                 }
                 Button(
                     onClick = if (state.recording) onStop else onRecord,
-                    enabled = state.ready && state.aligned && active,
+                    enabled = state.ready && active,
                 ) {
                     Text(if (state.recording) "Остановить видео" else "Начать запись видео")
                 }

@@ -50,14 +50,14 @@ class SessionService(private val repository: GameRepository, private val now: ()
     fun observe(token: String, observation: BayesianMoveTracker.Snapshot) {
         val game = current ?: return
         if (token != runToken || game.status != SessionStatus.ACTIVE || game.snapshot() == observation) return
-        save(GameHistory.withObservation(game, observation, now()))
+        save(GameHistory.withObservation(game, observation, now()), "TRACKER")
     }
     fun correct(san: String) {
         val game = requireNotNull(current)
         require(game.status != SessionStatus.FINISHED) { "Партия завершена" }
         val checked = GameHistory.replay(game.startFen, san) // Invalid edit leaves the original intact.
         val changed = GameHistory.withObservation(game, checked, now()).copy(status = SessionStatus.PAUSED)
-        save(changed)
+        save(changed, "MANUAL_REPLACE")
         runToken = null
     }
     fun applyEdit(edit: HistoryEdit, discardTail: Boolean) {
@@ -66,7 +66,7 @@ class SessionService(private val repository: GameRepository, private val now: ()
         val checked = HistoryEditing.preview(game, edit.ply, edit.replacement)
         require(!checked.requiresDiscard || discardTail) { "Подтвердите удаление продолжения" }
         val observation = GameHistory.replay(game.startFen, checked.sans.joinToString(" "))
-        save(GameHistory.withObservation(game, observation, now()).copy(status = SessionStatus.PAUSED, result = "*"))
+        save(GameHistory.withObservation(game, observation, now()).copy(status = SessionStatus.PAUSED, result = "*"), "MANUAL_EDIT")
         runToken = null
     }
 
@@ -79,7 +79,7 @@ class SessionService(private val repository: GameRepository, private val now: ()
         val sans = game.moves.map { it.san } + if (decision == CandidateDecision.ACCEPT)
             listOfNotNull(game.provisionalSan) else emptyList()
         val observation = GameHistory.replay(game.startFen, sans.joinToString(" "))
-        save(GameHistory.withObservation(game, observation, now()).copy(status = SessionStatus.FINISHED, result = result))
+        save(GameHistory.withObservation(game, observation, now()).copy(status = SessionStatus.FINISHED, result = result), "FINISH")
         runToken = null
     }
     fun video(gameId: String, clip: SavedVideo) {
@@ -91,5 +91,5 @@ class SessionService(private val repository: GameRepository, private val now: ()
         repository.save(updated)
         if (current?.id == gameId) current = updated
     }
-    private fun save(game: SavedGame) { repository.save(game); current = game }
+    private fun save(game: SavedGame, origin: String = "STATE") { repository.saveHistory(game, origin, runToken); current = game }
 }
