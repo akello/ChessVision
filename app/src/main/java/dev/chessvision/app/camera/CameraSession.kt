@@ -24,6 +24,9 @@ import dev.chessvision.app.vision.PositionCandidate
 import dev.chessvision.app.vision.VisionPipeline
 import dev.chessvision.app.game.BayesianMoveTracker
 import dev.chessvision.app.game.BeamMoveTracker
+import dev.chessvision.app.session.ResumePositionGate
+import dev.chessvision.app.session.SavedVideo
+import dev.chessvision.app.session.VideoStatus
 import java.io.File
 import java.util.concurrent.Executors
 
@@ -42,6 +45,10 @@ class CameraSession(
     private val roiComparisonOutput: File? = null,
     private val compareFullFrame: Boolean = false,
     initialMoves: String = "",
+    initialFen: String = BayesianMoveTracker.START_FEN,
+    savedProvisional: String? = null,
+    private val onAligned: () -> Unit = {},
+    private val onVideo: (SavedVideo) -> Unit = {},
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
@@ -51,7 +58,8 @@ class CameraSession(
         roiScale = if (roiComparisonOutput != null && !compareFullFrame) 1.0 else 1.4,
         preferFullFrame = roiComparisonOutput == null)
     private val roiProbe = roiComparisonOutput?.let { dev.chessvision.app.vision.RoiSequenceProbe(classifier, it, compareFullFrame, initialMoves) }
-    private val tracker = BeamMoveTracker(requireOccupancyEvidence = true).apply { replaceMoves(initialMoves) }
+    private val tracker = BeamMoveTracker(requireOccupancyEvidence = true, startFen = initialFen).apply { replaceMoves(initialMoves) }
+    private val resumeGate = ResumePositionGate(tracker.snapshot().copy(provisionalSan = savedProvisional))
     private val provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
     private val legalObservations = dev.chessvision.app.game.LegalObservationMatcher()
     private var lastGame = tracker.snapshot()
@@ -59,7 +67,7 @@ class CameraSession(
     private var analysis: ImageAnalysis? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
-    private var closed = false
+    @Volatile private var closed = false
     private var lastAnalyzedAt = 0L
     private var inferenceCount = 0
     private var analyzedFrames = 0
@@ -92,8 +100,7 @@ class CameraSession(
                 provider = cameraProvider
                 analysis = imageAnalysis
                 videoCapture = capture
-                onStatus("Камера активна · анализ кадров")
-                onGame(tracker.snapshot())
+                onStatus("Сверяем доску с сохранённой позицией. Фигуры пока не перемещайте")
                 Log.i(tag, "CAMERA_READY")
                 onReady()
             } catch (error: Exception) {
@@ -118,9 +125,18 @@ class CameraSession(
                 val fen = tracker.snapshot().fen
                 val result = vision.analyze(bitmap, image.imageInfo.rotationDegrees, now,
                     recoveryKey = if (roiProbe == null) { p -> legalObservations.recoveryKey(fen, p) } else null,
-                    acceptsObservation = if (roiProbe == null) { p -> legalObservations.matches(fen, p) } else null)
+                    acceptsObservation = if (roiProbe == null) { p ->
+                        if (!resumeGate.matched) resumeGate.accepts(p) else legalObservations.matches(fen, p)
+                    } else null)
                 roiProbe?.observe(bitmap, image.imageInfo.rotationDegrees, now, result)
-                result.probabilities?.let { probabilities ->
+                val wasAligned = resumeGate.matched
+                val aligned = resumeGate.observe(result.probabilities, now)
+                if (aligned && !wasAligned) {
+                    Log.i(tag,"SESSION_BOARD_MATCHED")
+                    onGame(tracker.snapshot()) // Retire the saved hint; re-derive it from fresh frames.
+                    main.post { if (!closed) { onAligned(); onStatus("Камера активна · ходы сохраняются") } }
+                }
+                if (aligned) result.probabilities?.let { probabilities ->
                     val raw = tracker.update(probabilities, now)
                     val game = provisionalFilter.apply(raw, probabilities, now)
                     // Explicit debug-only capture: at most 80 probability frames, no camera images.
@@ -159,15 +175,19 @@ class CameraSession(
         if (game != lastGame) {
             Log.i(tag, "GAME moves=${game.moves} provisional=${game.provisionalSan} fen=${game.fen}")
             lastGame = game
-            main.post { if (!closed) onGame(game) }
+            // The session writer persists this before publishing it to the UI.
+            onGame(game)
         }
     }
 
     fun startRecording() {
-        if (closed || recording != null) return
+        if (closed || recording != null || !resumeGate.matched) return
         val capture = videoCapture ?: return
         val directory = File(activity.filesDir, "recordings").apply { mkdirs() }
-        val file = File(directory, "chessvision-${System.currentTimeMillis()}.mp4")
+        val started = System.currentTimeMillis()
+        val file = File(directory, "chessvision-${java.util.UUID.randomUUID()}.mp4")
+        onVideo(SavedVideo(file.name, started, VideoStatus.RECORDING))
+        try {
         recording = capture.output.prepareRecording(
             activity, FileOutputOptions.Builder(file).build()
         ).start(ContextCompat.getMainExecutor(activity)) { event ->
@@ -179,40 +199,33 @@ class CameraSession(
                 is VideoRecordEvent.Finalize -> {
                     recording = null
                     Log.i(tag, "VIDEO_FINALIZED error=${event.error} bytes=${file.length()}")
-                    if (event.error == 0) onRecording(false, file.name)
-                    else {
-                        file.delete()
-                        onStatus("Ошибка записи видео: ${event.error}")
-                        onRecording(false, null)
+                    val hasFrames = file.length() > 0 && event.recordingStats.numBytesRecorded > 0
+                    val status = when {
+                        !hasFrames -> VideoStatus.FAILED
+                        event.error == VideoRecordEvent.Finalize.ERROR_NONE -> VideoStatus.READY
+                        // Lifecycle stop produces a finalized fragment, not a normal completion.
+                        event.error == VideoRecordEvent.Finalize.ERROR_SOURCE_INACTIVE -> VideoStatus.INTERRUPTED
+                        else -> VideoStatus.FAILED
                     }
+                    val reason = when(status) {
+                        VideoStatus.READY -> null
+                        VideoStatus.INTERRUPTED -> "Камера остановлена; записанный фрагмент сохранён"
+                        else -> "CameraX: ${event.error}; записано байт: ${event.recordingStats.numBytesRecorded}"
+                    }
+                    onVideo(SavedVideo(file.name,started,status,reason))
+                    onRecording(false, if(status == VideoStatus.READY) file.name else null)
+                    if(reason != null) onStatus(reason)
                 }
             }
+        }
+        } catch(error: Exception) {
+            onVideo(SavedVideo(file.name,started,VideoStatus.FAILED,error.message))
+            onStatus("Не удалось начать видео: ${error.message}")
         }
     }
 
     fun stopRecording() {
         recording?.stop()
-        recording = null
-    }
-
-    fun correctMoves(sanText: String) {
-        if (closed) return
-        executor.execute {
-            try {
-                val corrected = tracker.replaceMoves(sanText)
-                provisionalFilter.reset()
-                lastGame = corrected
-                Log.i(tag, "GAME_CORRECTED moves=${corrected.moves} fen=${corrected.fen}")
-                main.post {
-                    if (!closed) {
-                        onGame(corrected)
-                        onStatus("Ходы исправлены")
-                    }
-                }
-            } catch (error: Exception) {
-                main.post { if (!closed) onStatus("Не удалось исправить ходы: ${error.message}") }
-            }
-        }
     }
 
     override fun close() {

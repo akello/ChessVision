@@ -4,6 +4,9 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +21,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,15 +32,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.chessvision.app.vision.PositionCandidate
 import dev.chessvision.app.game.BayesianMoveTracker
+import dev.chessvision.app.session.SessionState
+import dev.chessvision.app.session.SessionStatus
 
 data class CameraUiState(
     val status: String = "Подготовка камеры…",
     val ready: Boolean = false,
+    val aligned: Boolean = false,
     val recording: Boolean = false,
     val inferences: Int = 0,
     val inferenceMs: Double = 0.0,
@@ -47,31 +57,54 @@ data class CameraUiState(
 fun ChessVisionScreen(
     previewView: PreviewView,
     state: CameraUiState,
+    sessions: SessionState,
+    onNew: () -> Unit,
+    onOpen: (String) -> Unit,
+    onResume: () -> Unit,
+    onPause: () -> Unit,
+    onFinish: (String) -> Unit,
     onRecord: () -> Unit,
     onStop: () -> Unit,
     onCorrect: (String) -> Unit,
 ) {
-    var editedMoves by remember(state.game.moves) { mutableStateOf(state.game.moves) }
+    var editedMoves by remember(sessions.current?.id,state.game.moves) { mutableStateOf(state.game.moves) }
+    var finishing by remember(sessions.current?.id) { mutableStateOf(false) }
+    val current=sessions.current
+    val active=sessions.runToken!=null
+    val editable=current!=null && current.status!=SessionStatus.FINISHED
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(
-                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text("ChessVision", style = MaterialTheme.typography.headlineMedium)
-                AndroidView(
-                    factory = { previewView },
-                    modifier = Modifier.fillMaxWidth().height(280.dp),
-                )
                 Text(state.status)
+                Button(onClick=onNew,enabled=sessions.loaded) { Text("Новая партия") }
+                if(current!=null) {
+                    Text("Партия ${java.time.Instant.ofEpochMilli(current.createdAtMs).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))} · ${current.moves.size} полуходов")
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        if(editable) Button(onClick=if(active) onPause else onResume) {
+                            Text(if(active) "Пауза" else "Продолжить")
+                        }
+                        if(editable) Button(onClick={finishing=true}) { Text("Завершить") }
+                    }
+                    if(current.status==SessionStatus.FINISHED) Text("Результат: ${current.result}")
+                }
+                if(active) AndroidView(
+                    factory = { previewView },
+                    modifier = Modifier.fillMaxWidth().height(280.dp).clipToBounds(),
+                )
                 if (state.inferences > 0) {
                     Text("Кадров проанализировано: ${state.inferences} · последний инференс: %.0f мс"
                         .format(state.inferenceMs))
                 }
-                Text("Партия", style = MaterialTheme.typography.titleMedium)
+                if(current!=null) {
+                Text("Сохранённая позиция", style = MaterialTheme.typography.titleMedium)
                 BoardGrid(squaresFromFen(state.game.fen))
                 Text("Распознанные ходы (проверьте): ${state.game.moves.ifEmpty { "—" }}")
-                state.game.provisionalSan?.let { Text("Возможный ход (ещё не записан): $it") }
+                state.game.provisionalSan?.let { Text(if(active && state.aligned)
+                    "Предварительный ход (не подтверждён): $it" else "Сохранённый кандидат, требует проверки: $it") }
                 Text("FEN: ${state.game.fen}", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(
                     value = editedMoves,
@@ -79,9 +112,11 @@ fun ChessVisionScreen(
                     label = { Text("Исправить ходы (SAN)") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
+                    enabled = editable,
                 )
-                Button(onClick = { onCorrect(editedMoves) }) { Text("Применить исправление") }
-                Text(
+                Button(onClick = { onCorrect(editedMoves) },enabled=editable) { Text("Сохранить исправление") }
+                if(active && !state.aligned) Text("Расставьте фигуры как на сохранённой доске либо выполните сохранённый кандидат. Если позиция другая, исправьте историю. До совпадения ходы не записываются.")
+                if(active) Text(
                     if (state.position == null) "Ищем доску…" else "Доска найдена; проверяем ходы",
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -90,12 +125,37 @@ fun ChessVisionScreen(
                 }
                 Button(
                     onClick = if (state.recording) onStop else onRecord,
-                    enabled = state.ready,
+                    enabled = state.ready && state.aligned && active,
                 ) {
                     Text(if (state.recording) "Остановить видео" else "Начать запись видео")
                 }
                 state.savedFile?.let { Text("Видео сохранено: $it") }
+                current.videos.forEach { clip ->
+                    Text("${clip.fileName}: ${when(clip.status) {
+                        dev.chessvision.app.session.VideoStatus.RECORDING -> "запись"
+                        dev.chessvision.app.session.VideoStatus.READY -> "сохранено"
+                        dev.chessvision.app.session.VideoStatus.INTERRUPTED -> "прервано"
+                        dev.chessvision.app.session.VideoStatus.FAILED -> "ошибка записи"
+                    }}",style=MaterialTheme.typography.bodySmall)
+                }
+                }
+                HorizontalDivider()
+                Text("Сохранённые партии",style=MaterialTheme.typography.titleMedium)
+                sessions.games.forEach { game ->
+                    val date=java.time.Instant.ofEpochMilli(game.createdAtMs).atZone(java.time.ZoneId.systemDefault())
+                        .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))
+                    TextButton(onClick={onOpen(game.id)},enabled=game.id!=current?.id) {
+                        Text("$date · ${game.moves.size} полуходов · ${if(game.status==SessionStatus.FINISHED) game.result else "пауза / продолжить"}")
+                    }
+                }
             }
+            if(finishing) AlertDialog(onDismissRequest={finishing=false}, title={Text("Завершить партию")},
+                text={Column {
+                    Text("История останется сохранённой. Предварительный ход не будет добавлен автоматически; при необходимости сначала исправьте SAN.")
+                    listOf("1-0" to "Победа белых","0-1" to "Победа чёрных","1/2-1/2" to "Ничья","*" to "Без результата").forEach { (result,label) ->
+                        TextButton(onClick={finishing=false;onFinish(result)}) { Text(label) }
+                    }
+                }}, confirmButton={},dismissButton={TextButton(onClick={finishing=false}){Text("Назад")}})
         }
     }
 }

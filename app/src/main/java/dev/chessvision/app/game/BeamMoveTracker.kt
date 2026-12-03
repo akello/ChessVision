@@ -12,6 +12,7 @@ class BeamMoveTracker(
     private val margin: Double = 37.5,
     private val horizonMs: Long = 10_000,
     private val requireOccupancyEvidence: Boolean = false,
+    private val startFen: String = BayesianMoveTracker.START_FEN,
 ) {
     private data class History(
         val tracker: BayesianMoveTracker,
@@ -20,14 +21,14 @@ class BeamMoveTracker(
         var times: List<Long>,
     )
 
-    private var histories = mutableListOf(History(BayesianMoveTracker(requireOccupancyEvidence = requireOccupancyEvidence), 0.0, emptyList(), emptyList()))
+    private var histories = mutableListOf(History(BayesianMoveTracker(startFen, requireOccupancyEvidence = requireOccupancyEvidence), 0.0, emptyList(), emptyList()))
     private var lastShown = histories[0].tracker.snapshot()
 
     fun snapshot(): BayesianMoveTracker.Snapshot = lastShown
 
     /** Explicit edits are final; the camera starts a new set of alternatives from them. */
     fun replaceMoves(sanText: String): BayesianMoveTracker.Snapshot {
-        val tracker = BayesianMoveTracker(requireOccupancyEvidence = requireOccupancyEvidence)
+        val tracker = BayesianMoveTracker(startFen, requireOccupancyEvidence = requireOccupancyEvidence)
         val corrected = tracker.replaceMoves(sanText)
         histories = mutableListOf(History(tracker, 0.0, emptyList(), emptyList()))
         lastShown = corrected
