@@ -38,8 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.chessvision.app.vision.PositionCandidate
 import dev.chessvision.app.game.BayesianMoveTracker
-import dev.chessvision.app.session.SessionState
-import dev.chessvision.app.session.SessionStatus
+import dev.chessvision.app.session.*
 
 data class CameraUiState(
     val status: String = "Подготовка камеры…",
@@ -62,13 +61,17 @@ fun ChessVisionScreen(
     onOpen: (String) -> Unit,
     onResume: () -> Unit,
     onPause: () -> Unit,
-    onFinish: (String) -> Unit,
+    onFinish: (String, CandidateDecision?, HistoryBasis) -> Unit,
+    onEdit: (HistoryEdit, Boolean) -> Unit,
+    onExport: (SavedGame, ExportFormat, Boolean) -> Unit,
     onRecord: () -> Unit,
     onStop: () -> Unit,
     onCorrect: (String) -> Unit,
 ) {
     var editedMoves by remember(sessions.current?.id,state.game.moves) { mutableStateOf(state.game.moves) }
-    var finishing by remember(sessions.current?.id) { mutableStateOf(false) }
+    var finishing by remember(sessions.current?.id) { mutableStateOf<SavedGame?>(null) }
+    var editing by remember(sessions.current?.id) { mutableStateOf<SavedGame?>(null) }
+    var exporting by remember(sessions.current?.id) { mutableStateOf<SavedGame?>(null) }
     val current=sessions.current
     val active=sessions.runToken!=null
     val editable=current!=null && current.status!=SessionStatus.FINISHED
@@ -87,7 +90,7 @@ fun ChessVisionScreen(
                         if(editable) Button(onClick=if(active) onPause else onResume) {
                             Text(if(active) "Пауза" else "Продолжить")
                         }
-                        if(editable) Button(onClick={finishing=true}) { Text("Завершить") }
+                        if(editable) Button(onClick={onPause();finishing=current}) { Text("Завершить") }
                     }
                     if(current.status==SessionStatus.FINISHED) Text("Результат: ${current.result}")
                 }
@@ -100,6 +103,10 @@ fun ChessVisionScreen(
                         .format(state.inferenceMs))
                 }
                 if(current!=null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { onPause(); editing = current }, enabled = current.moves.isNotEmpty()) { Text("Исправить ход") }
+                    Button(onClick = { onPause(); exporting = current }) { Text("Экспорт") }
+                }
                 Text("Сохранённая позиция", style = MaterialTheme.typography.titleMedium)
                 BoardGrid(squaresFromFen(state.game.fen))
                 Text("Распознанные ходы (проверьте): ${state.game.moves.ifEmpty { "—" }}")
@@ -149,13 +156,12 @@ fun ChessVisionScreen(
                     }
                 }
             }
-            if(finishing) AlertDialog(onDismissRequest={finishing=false}, title={Text("Завершить партию")},
-                text={Column {
-                    Text("История останется сохранённой. Предварительный ход не будет добавлен автоматически; при необходимости сначала исправьте SAN.")
-                    listOf("1-0" to "Победа белых","0-1" to "Победа чёрных","1/2-1/2" to "Ничья","*" to "Без результата").forEach { (result,label) ->
-                        TextButton(onClick={finishing=false;onFinish(result)}) { Text(label) }
-                    }
-                }}, confirmButton={},dismissButton={TextButton(onClick={finishing=false}){Text("Назад")}})
+            editing?.let { game -> MoveHistoryDialog(game, onDismiss = { editing = null },
+                onApply = { edit, discard -> editing = null; onEdit(edit, discard) }) }
+            finishing?.let { game -> FinishGameDialog(game, onDismiss = { finishing = null },
+                onFinish = { result, decision, basis -> finishing = null; onFinish(result, decision, basis) }) }
+            exporting?.let { game -> ExportDialog(game, onDismiss = { exporting = null },
+                onExport = { saved, format, share -> exporting = null; onExport(saved, format, share) }) }
         }
     }
 }

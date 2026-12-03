@@ -60,11 +60,26 @@ class SessionService(private val repository: GameRepository, private val now: ()
         save(changed)
         runToken = null
     }
-    /** Completion is explicit. A saved candidate stays unconfirmed and excluded from history. */
-    fun finish(result: String) {
+    fun applyEdit(edit: HistoryEdit, discardTail: Boolean) {
+        val game = requireNotNull(current)
+        require(HistoryBasis.of(game) == edit.basis) { "История изменилась. Откройте исправление заново" }
+        val checked = HistoryEditing.preview(game, edit.ply, edit.replacement)
+        require(!checked.requiresDiscard || discardTail) { "Подтвердите удаление продолжения" }
+        val observation = GameHistory.replay(game.startFen, checked.sans.joinToString(" "))
+        save(GameHistory.withObservation(game, observation, now()).copy(status = SessionStatus.PAUSED, result = "*"))
+        runToken = null
+    }
+
+    /** The reviewed candidate is accepted/rejected in the same transaction as the result. */
+    fun finish(result: String, decision: CandidateDecision? = null, basis: HistoryBasis? = null) {
         require(result in setOf("*", "1-0", "0-1", "1/2-1/2"))
         val game = requireNotNull(current)
-        save(game.copy(status = SessionStatus.FINISHED, result = result, updatedAtMs = now()))
+        if (basis != null) require(HistoryBasis.of(game) == basis) { "История изменилась. Проверьте последний ход заново" }
+        require(game.provisionalSan == null || decision != null) { "Примите или отклоните предварительный ход" }
+        val sans = game.moves.map { it.san } + if (decision == CandidateDecision.ACCEPT)
+            listOfNotNull(game.provisionalSan) else emptyList()
+        val observation = GameHistory.replay(game.startFen, sans.joinToString(" "))
+        save(GameHistory.withObservation(game, observation, now()).copy(status = SessionStatus.FINISHED, result = result))
         runToken = null
     }
     fun video(gameId: String, clip: SavedVideo) {

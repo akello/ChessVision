@@ -41,6 +41,28 @@ class GameDatabaseDeviceTest {
             assertEquals(2,finished.current!!.videos.size)
         } finally { db.close();context.deleteDatabase(name) }
     }
+    @Test fun editedHistoryAndExportSurviveReopenWithVideoLinks() {
+        val context=InstrumentationRegistry.getInstrumentation().targetContext
+        val name="edit-test-${UUID.randomUUID()}.db"
+        fun open()=Room.databaseBuilder(context,GameDatabase::class.java,name).build()
+        var db=open()
+        try {
+            val service=SessionService(RoomGameRepository(db));service.load();service.create("e4 e5 Nf3 Nc6 Bb5 a6")
+            service.video(service.current!!.id,SavedVideo("retained.mp4",10,VideoStatus.READY))
+            service.finish("1-0")
+            service.applyEdit(HistoryEditing.preview(service.current!!,0,"d4"),true)
+            val before=service.current!!
+            val pgn=GameExport.create(before,ExportFormat.PGN).text
+            db.close();db=open()
+            val restored=SessionService(RoomGameRepository(db));restored.load()
+            assertEquals(listOf("d4","e5","Nf3","Nc6"),restored.current!!.moves.map { it.san })
+            assertEquals("*",restored.current!!.result)
+            assertEquals(SessionStatus.PAUSED,restored.current!!.status)
+            assertEquals(before.videos,restored.current!!.videos)
+            assertEquals(pgn,GameExport.create(restored.current!!,ExportFormat.PGN).text)
+            assertEquals(before.snapshot().fen+"\n",GameExport.create(restored.current!!,ExportFormat.FEN).text)
+        } finally { db.close();context.deleteDatabase(name) }
+    }
     @Test fun transactionRollbackAndInvalidEditPreserveCompleteHistory() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val db=Room.inMemoryDatabaseBuilder(context,GameDatabase::class.java).build()

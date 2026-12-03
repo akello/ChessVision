@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SessionServiceTest {
-    private class Memory : GameRepository {
+    internal class Memory : GameRepository {
         val data=linkedMapOf<String,SavedGame>()
         var selected: String?=null
         var fail=false
@@ -64,11 +64,11 @@ class SessionServiceTest {
         assertEquals(saved,s.current)
         s.correct("e4");assertEquals(observation("e4").fen,s.current!!.snapshot().fen)
     }
-    @Test fun finishedGameRetainsUnconfirmedHintButCannotResume() {
+    @Test fun finishedGameExplicitlyRejectsHintAndCannotResume() {
         val s=service(Memory());s.create();s.resume();s.observe(s.runToken!!,observation("e4","e5"))
-        s.finish("1-0")
+        s.finish("1-0",CandidateDecision.REJECT)
         assertEquals(SessionStatus.FINISHED,s.current!!.status)
-        assertEquals("e5",s.current!!.provisionalSan)
+        assertNull(s.current!!.provisionalSan)
         assertEquals(listOf("e4"),s.current!!.moves.map { it.san })
         assertNull(s.runToken)
         try { s.resume();fail() } catch(_:IllegalArgumentException) { }

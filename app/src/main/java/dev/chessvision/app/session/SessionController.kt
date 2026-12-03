@@ -28,7 +28,8 @@ class SessionController(application: Application) {
     fun resume() = submit { resume() }
     fun pause(token: String? = null) = submit { pause(token) }
     fun correct(san: String) = submit { correct(san) }
-    fun finish(result: String) = submit { finish(result) }
+    fun applyEdit(edit: HistoryEdit, discardTail: Boolean) = submit { applyEdit(edit, discardTail) }
+    fun finish(result: String, decision: CandidateDecision?, basis: HistoryBasis) = submit { finish(result, decision, basis) }
     fun observe(token: String, game: BayesianMoveTracker.Snapshot) = submit { observe(token, game) }
     fun video(id: String, clip: SavedVideo) = submit { video(id,clip) }
     // Debug bootstrap is explicit and creates an ordinary saved session; never auto-resumes it.

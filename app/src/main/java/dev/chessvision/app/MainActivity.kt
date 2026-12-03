@@ -1,5 +1,8 @@
 package dev.chessvision.app
 
+import android.content.Intent
+import android.widget.Toast
+import dev.chessvision.app.export.ExportFiles
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -26,12 +29,30 @@ class MainActivity : ComponentActivity() {
     private var unsubscribe: (() -> Unit)? = null
     private var sessions by mutableStateOf(SessionState())
     private var uiState by mutableStateOf(CameraUiState())
+    private var pendingExport: String? = null
+    private var preparingExport = false
+    private val createDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val source = ExportFiles.pending(this, pendingExport)
+        pendingExport = null
+        val uri = result.data?.data
+        if (result.resultCode == RESULT_OK && uri != null && source != null) {
+            ExportFiles.write(applicationContext, source, uri) { saved ->
+                Toast.makeText(applicationContext, if (saved.isSuccess) "Файл сохранён" else
+                    "Не удалось сохранить файл: ${saved.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+            }
+        } else {
+            source?.delete()
+            if (result.resultCode == RESULT_OK && source == null) Toast.makeText(applicationContext,
+                "Не удалось восстановить экспорт. Повторите сохранение.", Toast.LENGTH_LONG).show()
+        }
+    }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) controller.resume() else uiState=uiState.copy(status="Нужен доступ к камере")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingExport = savedInstanceState?.getString("pendingExport")
         previewView=PreviewView(this).apply {
             // TextureView stays inside the scrolling Compose layout on foldable devices.
             implementationMode=PreviewView.ImplementationMode.COMPATIBLE
@@ -39,7 +60,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             ChessVisionScreen(previewView,uiState,sessions,
                 onNew={controller.create()},onOpen={controller.open(it)},onResume={requestResume()},
-                onPause={controller.pause()},onFinish={controller.finish(it)},
+                onPause={controller.pause()},onFinish={result, decision, basis -> controller.finish(result, decision, basis)},
+                onEdit={edit, discard -> controller.applyEdit(edit, discard)},onExport=::export,
                 onRecord={camera?.startRecording()},onStop={camera?.stopRecording()},
                 onCorrect={controller.correct(it)})
         }
@@ -48,6 +70,40 @@ class MainActivity : ComponentActivity() {
         if (debug && savedInstanceState==null) intent.getStringExtra("importSessionMoves")?.let {
             controller.importDebug(it)
             intent.removeExtra("importSessionMoves")
+        }
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingExport", pendingExport)
+        super.onSaveInstanceState(outState)
+    }
+    private fun export(game: SavedGame, format: ExportFormat, share: Boolean) {
+        if (preparingExport || pendingExport != null) return
+        preparingExport = true
+        ExportFiles.prepare(applicationContext, game, format) { result ->
+            preparingExport = false
+            if (isDestroyed || isFinishing) { result.getOrNull()?.second?.delete(); return@prepare }
+            result.onSuccess { (payload, file) ->
+                try {
+                    if (share) {
+                        file.delete()
+                        startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_SUBJECT, payload.name)
+                            putExtra(Intent.EXTRA_TEXT, payload.text)
+                        }, "Поделиться ${format.name}"))
+                    } else {
+                        pendingExport = file.name
+                        createDocument.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = if (format == ExportFormat.PGN) "application/x-chess-pgn" else "application/octet-stream"
+                            putExtra(Intent.EXTRA_TITLE, payload.name)
+                        })
+                    }
+                } catch (error: Exception) {
+                    pendingExport = null; file.delete()
+                    Toast.makeText(this, "Экспорт недоступен: ${error.message}", Toast.LENGTH_LONG).show()
+                }
+            }.onFailure { Toast.makeText(this, "Ошибка экспорта: ${it.message}", Toast.LENGTH_LONG).show() }
         }
     }
     override fun onStart() {
