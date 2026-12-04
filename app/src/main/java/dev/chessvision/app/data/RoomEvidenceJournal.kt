@@ -65,6 +65,7 @@ class RoomEvidenceJournal(private val db: GameDatabase,
             dao.frames(rows)
             dao.issues(issues)
             dao.update(run.copy(byteCount = run.byteCount + addedBytes, frameCount = run.frameCount + rows.size, limited = limited))
+            reconcileInitialStart(db,run.gameId)
         }
         reducers[id] = reducer
     }

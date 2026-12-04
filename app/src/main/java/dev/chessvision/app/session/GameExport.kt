@@ -12,13 +12,13 @@ data class ExportPayload(val name: String, val text: String)
 object GameExport {
     fun verifiedPrefixCount(game: SavedGame): Int {
         val sans = game.moves.map { it.san }
-        return game.uncertainties.filter { it.state != "RESOLVED" }.minOfOrNull { issue ->
+        return game.uncertainties.filter { dev.chessvision.app.journal.blocksProtocol(it.state) }.minOfOrNull { issue ->
             val anchor = GameHistory.sans(issue.anchorMoves)
             sans.zip(anchor).takeWhile { (a, b) -> a == b }.size
         } ?: sans.size
     }
     fun create(game: SavedGame, format: ExportFormat, zone: ZoneId = ZoneId.systemDefault()): ExportPayload {
-        val pending = game.uncertainties.filter { it.state != "RESOLVED" }
+        val pending = game.uncertainties.filter { dev.chessvision.app.journal.blocksProtocol(it.state) }
         var confirmed = game.snapshot()
         val stamp = Instant.ofEpochMilli(game.createdAtMs).atZone(zone)
         val name = "chessvision-${stamp.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))}-${game.id.take(8)}.${format.extension}"

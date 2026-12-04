@@ -78,6 +78,6 @@ class RoomGameRepository(private val database: GameDatabase) : GameRepository {
         return SavedGame(g.id,g.createdAtMs,g.updatedAtMs,SessionStatus.valueOf(g.status),g.startFen,
             rows.moves.sortedBy { it.ply }.map { SavedMove(it.san,it.observedAtMs) },g.provisionalSan,g.provisionalAtMs,g.result,
             rows.videos.sortedBy { it.startedAtMs }.map { SavedVideo(it.fileName,it.startedAtMs,VideoStatus.valueOf(it.status),it.error) },
-            database.journal().issues(g.id).filter { it.state != "RESOLVED" }.map { it.toDomain() })
+            database.journal().issues(g.id).filter { dev.chessvision.app.journal.blocksProtocol(it.state) }.map { it.toDomain() })
     }
 }

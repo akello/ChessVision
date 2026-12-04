@@ -108,7 +108,7 @@ class CameraSession(
                 provider = cameraProvider
                 analysis = imageAnalysis
                 videoCapture = capture
-                onStatus("Сверяем позицию · наблюдения сохраняются")
+                onStatus("Подготовка · дождитесь подтверждения доски")
                 Log.i(tag, "CAMERA_READY")
                 onReady()
             } catch (error: Exception) {

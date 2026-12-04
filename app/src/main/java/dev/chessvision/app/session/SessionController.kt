@@ -158,6 +158,7 @@ class SessionController(application: Application) {
             try {
                 flushFrames()
                 service.action()
+                service.current?.let { if(journal.reconcileInitialStart(database,it.id)) service.reloadAfterRecovery() }
                 transition(previous)
                 publish()
             } catch (error: Exception) { fail(error, previous) }
@@ -165,7 +166,7 @@ class SessionController(application: Application) {
     }
     private fun publish(error: String? = null) {
         val summary = service.current?.let { journal.summary(it.id) } ?: JournalSummary()
-        val current = service.current?.copy(uncertainties = summary.issues.filter { it.state != "RESOLVED" })
+        val current = service.current?.copy(uncertainties = summary.issues.filter { dev.chessvision.app.journal.blocksProtocol(it.state) })
         val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning, handoff)
         main.post { state = next; listeners.toList().forEach { it(next) } }
     }
