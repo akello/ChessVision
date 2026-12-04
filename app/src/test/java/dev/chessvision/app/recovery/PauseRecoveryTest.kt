@@ -16,6 +16,29 @@ class PauseRecoveryTest {
             RecoveryFrame(seq, elapsed, stamp, if(bytes.isEmpty()) emptyList() else EvidenceCodec.decode(bytes), run)
         }
     }
+    @Test fun delayedLiteWindowMustNotStarveTheSameFreshRawObservations() {
+        val raw=recordedFrames("autonomous-castling")
+        val reviews=DataInputStream(GZIPInputStream(requireNotNull(javaClass.getResourceAsStream(
+            "/recovery/autonomous-castling-reviews.bin.gz")))).use { input ->
+            List(input.readInt()) {
+                val run=input.readUTF();val seq=input.readLong();val elapsed=input.readLong();val stamp=input.readLong()
+                val batch=input.readUTF();val bytes=ByteArray(input.readInt());input.readFully(bytes)
+                RecoveryFrame(seq,elapsed,stamp,EvidenceCodec.decode(bytes),run,batch)
+            }
+        }.associateBy { it.sequence }
+        val fen="r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 5"
+        val oldWindow=raw.filter { it.sequence<=582 }.map { reviews[it.sequence] ?: it }
+        val old=HistoryRecovery(nanoTime={0L}).recover(fen,oldWindow)
+        val fresh=HistoryRecovery(nanoTime={0L}).recover(fen,raw.filter { it.sequence<=582 })
+        println("reviewed=${old.status}/${old.nodes} raw=${fresh.status}/${fresh.nodes}")
+        assertEquals("BUDGET_EXHAUSTED",old.status)
+        assertTrue(old.sans.isEmpty())
+        assertEquals("UNIQUE",fresh.status)
+        assertEquals(listOf("d6","Nc3","O-O"),fresh.sans)
+        assertEquals(6,fresh.horizon)
+        assertTrue(fresh.nodes<10_000)
+        assertTrue(fresh.rejectedReferences.isEmpty())
+    }
     @Test fun actualAutonomousCastlingTailRecoversWithoutManualReview() {
         val frames = recordedFrames("autonomous-castling")
         val fen = "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 5"

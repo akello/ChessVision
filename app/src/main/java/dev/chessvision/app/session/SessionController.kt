@@ -28,6 +28,7 @@ class SessionController(application: Application) {
     private val recoveryWorker = Executors.newSingleThreadExecutor()
     private var recoveryBusy = false
     private var lastRecoveryAttempt = 0L
+    private val recoverySources = LiveRecoverySources()
     private var historyEpoch = 0L
     private var handoff: RecoveryHandoff? = null
     private var journalWarning: String? = null
@@ -168,9 +169,12 @@ class SessionController(application: Application) {
         lastRecoveryAttempt = now
         val basis = HistoryBasis.of(game)
         val revisions = database.journal().revisionCount(game.id)
-        val reviewEnd=database.journal().lastReview(token)?.takeIf { it.historyEpoch==historyEpoch && now-it.completedElapsedMs in 0..30000 }?.sequence
+        val availableReview=database.journal().lastReview(token)?.takeIf { it.historyEpoch==historyEpoch && now-it.completedElapsedMs in 0..30000 }?.sequence
+        val reviewEnd=recoverySources.next(token,issue.id,historyEpoch,availableReview)
+        val source=if(reviewEnd==null) "NANO" else "LITE"
         recoveryBusy = true
         recoveryWorker.execute {
+            val began=SystemClock.elapsedRealtime()
             val result = runCatching {
                 val frames = RecoveryWindows(database).evidence(issue,token,reviewEnd)
                 if (frames == null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery().recover(issue.anchorFen,frames)
@@ -178,7 +182,7 @@ class SessionController(application: Application) {
             worker.execute {
                 recoveryBusy = false
                 result.onSuccess { proof ->
-                    android.util.Log.i("ChessVision", "RECOVERY status=${proof.status} nodes=${proof.nodes} paths=${proof.paths}")
+                    android.util.Log.i("ChessVision", "RECOVERY source=$source endpoint=${proof.references.lastOrNull()?.sequence ?: reviewEnd} status=${proof.status} nodes=${proof.nodes} paths=${proof.paths} ms=${SystemClock.elapsedRealtime()-began}")
                     if (proof.status != "UNIQUE" || proof.lastRunId != token || service.runToken != token ||
                         SystemClock.elapsedRealtime()-proof.lastElapsedMs !in 0..(if(proof.historical) 30000 else 3000)) return@onSuccess
                     try {
