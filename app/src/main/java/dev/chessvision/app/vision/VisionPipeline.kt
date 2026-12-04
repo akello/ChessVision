@@ -27,6 +27,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
     private var preferredAlternative: AlternativePieceInput? = null
     private var corroboratingAlternative: AlternativePieceInput? = null
     private var searchCursor = 0
+    private var retryInputs: List<AlternativePieceInput>? = null
     private var journalAlternative: AlternativePieceInput? = null
     private var journalCursor = 0
 
@@ -36,7 +37,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         journalKey: ((FloatArray) -> String?)? = null,
         acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
         val primary = analyzePrimary(bitmap, rotationDegrees, nowMs, onMeasured)
-        val p = primary.probabilities ?: return primary
+        val p = primary.probabilities ?: run { retryInputs=null;return primary }
         val observation = primary.observation ?: return primary
         if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) return primary
         val started = System.nanoTime()
@@ -70,7 +71,9 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         // Bound CPU work per frame. Continue unsuccessful searches on the NEXT fresh
         // frame; do not carry image evidence across frames. Prefer the last accepted input.
         val available = classifier.alternativeInputs
-        val inputs = buildList {
+        val retry=retryInputs?.takeIf { batch -> batch.all { it in available } }
+        retryInputs=null
+        val inputs = retry ?: buildList {
             preferredAlternative?.takeIf { it in available }?.let(::add)
             corroboratingAlternative?.takeIf { it in available && it !in this }?.let(::add)
             for (offset in available.indices) {
@@ -97,6 +100,11 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
                 break
             }
         }
+        // Try the same bounded input choices once on the NEXT independent image.
+        // Cycling every frame can make the only unambiguous crop recur every third
+        // frame, preventing the two consecutive witnesses required by recovery.
+        // No image, geometry, probability or vote is retained here.
+        if(retry==null && alternative==null && preferredAlternative==null) retryInputs=inputs
         // A lone legal-looking two-ply observation is not enough to recover history.
         // No image evidence or witness is retained across camera frames.
         if (alternative == null && primaryRecovery != null) return primary.copy(

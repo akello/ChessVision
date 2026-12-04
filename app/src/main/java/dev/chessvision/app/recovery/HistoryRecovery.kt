@@ -7,12 +7,13 @@ import com.github.bhlangonijr.chesslib.game.GameContext
 import com.github.bhlangonijr.chesslib.move.Move
 import com.github.bhlangonijr.chesslib.move.MoveList
 import dev.chessvision.app.journal.MeasuredInput
+import dev.chessvision.app.journal.EvidenceCodec
 import dev.chessvision.app.vision.BoardFit
 import dev.chessvision.app.vision.BoardGeometry
 import dev.chessvision.app.vision.Point
 
 /** Historical evidence only. No tensor produced here may enter the live camera tracker. */
-data class RecoveryFrame(val sequence: Long, val elapsedMs: Long, val imageTimestampNs: Long, val inputs: List<MeasuredInput>, val runId: String = "", val reviewBatch: String? = null)
+data class RecoveryFrame(val sequence: Long, val elapsedMs: Long, val imageTimestampNs: Long, val inputs: List<MeasuredInput>, val runId: String = "", val reviewBatch: String? = null, val encodedInputs: ByteArray? = null)
 data class EvidenceRef(val runId: String, val sequence: Long)
 data class RecoveryResult(val status: String, val sans: List<String> = emptyList(), val nodes: Int = 0,
     val frames: List<Long> = emptyList(), val lastElapsedMs: Long = 0, val paths: Int = 0,
@@ -23,9 +24,34 @@ data class RecoveryResult(val status: String, val sans: List<String> = emptyList
 
 /** Exhaustive, bounded Chesslib search. A cutoff is UNKNOWN, never a winning beam branch. */
 class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int = 300_000,
-    private val maxMillis: Long = 1200, private val nanoTime: () -> Long = System::nanoTime) {
+    private val maxMillis: Long = 1200, private val nanoTime: () -> Long = System::nanoTime, private val inputCache: InputCache? = null) {
     init { require(maxPlies in 1..6); require(maxNodes > 0 && maxMillis > 0) }
-    private data class Read(val input: MeasuredInput, val groups: String, val totals: DoubleArray)
+    internal data class Read(val pieceInput: String, val groups: String, val types: String)
+    /** Recovery-worker confined. Memoizes decoding, never freshness, checkpoints or proofs.
+     * Every attempt still reads every SQL row and compares its complete original payload. */
+    class InputCache(private val maxBytes: Int = 16*1024*1024, private val maxEntries: Int = 4096) {
+        private data class Key(val run: String, val sequence: Long, val batch: String?)
+        private data class Entry(val bytes: ByteArray, val reads: List<Read>)
+        private val entries=LinkedHashMap<Key,Entry>(16,.75f,true)
+        internal var byteCount=0; private set
+        internal val size get()=entries.size
+        init { require(maxBytes>=0 && maxEntries>=0) }
+        internal fun reads(frame: RecoveryFrame, decode: (ByteArray)->List<Read>): List<Read> {
+            val bytes=requireNotNull(frame.encodedInputs)
+            val key=Key(frame.runId,frame.sequence,frame.reviewBatch)
+            val existing=entries[key]
+            if(existing!=null && existing.bytes.contentEquals(bytes)) return existing.reads
+            entries.remove(key)?.let { byteCount-=it.bytes.size }
+            val reads=decode(bytes)
+            if(bytes.size<=maxBytes && maxEntries>0) {
+                while(entries.isNotEmpty() && (byteCount+bytes.size>maxBytes || entries.size>=maxEntries)) {
+                    val iterator=entries.entries.iterator();byteCount-=iterator.next().value.bytes.size;iterator.remove()
+                }
+                entries[key]=Entry(bytes.copyOf(),reads);byteCount+=bytes.size
+            }
+            return reads
+        }
+    }
     private data class Witness(val frame: RecoveryFrame, val key: String, val reads: List<Read>)
     private data class Checkpoint(val first: Witness, val last: Witness)
     private data class Path(val moves: List<Move>, val labels: List<String>)
@@ -111,10 +137,7 @@ class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int =
     /** These are exactly the per-square >.5 decisions used by supports, including uncertainty. */
     private fun decisions(checkpoint: Checkpoint): List<List<String>> = listOf(checkpoint.first,checkpoint.last).map { witness ->
         witness.reads.map { read ->
-            read.groups + ":" + (0..63).map { square ->
-                val type=(0..12).singleOrNull { read.input.probabilities!![square*13+it]/read.totals[square]>.5 }
-                type?.let { symbols[it] } ?: '?'
-            }.joinToString("")
+            read.groups + ":" + read.types
         }.sorted()
     }
 
@@ -213,7 +236,7 @@ class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int =
             checkpoints.indices.all { i ->
                 val placement = alignment.path.labels[alignment.depths[i]]
                 listOf(checkpoints[i].first, checkpoints[i].last).all { witness ->
-                    witness.reads.filter { supports(it, placement, possibilities[i]) }.map { it.input.pieceInput }.distinct().size >= 2
+                    witness.reads.filter { supports(it, placement, possibilities[i]) }.map { it.pieceInput }.distinct().size >= 2
                 }
             }
         }.map { it.path }.distinctBy { it.moves.map(Move::toString) }
@@ -232,12 +255,17 @@ class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int =
         val possibilities = alternatives.flatMap { listOf(it, it.reversed()) }.filter { groups(it) == read.groups }
         return oriented.any { candidate -> candidate.indices.all { square ->
             possibilities.all { it[square] == candidate[square] } ||
-                read.input.probabilities!![square * 13 + symbols.indexOf(candidate[square])] / read.totals[square] > .5
+                read.types[square] == candidate[square]
         } }
     }
+    /** Scheduling hint only. A result still requires the complete historical search. */
+    internal fun endpointKey(frame: RecoveryFrame): String? = witness(frame)?.key
+
     private fun witness(frame: RecoveryFrame): Witness? {
         if (frame.imageTimestampNs <= 0) return null
-        val reads = frame.inputs.mapNotNull { read(it) }.distinctBy { it.input.pieceInput }
+        val decode: (ByteArray)->List<Read> = { bytes -> EvidenceCodec.decode(bytes).mapNotNull { read(it) }.distinctBy { it.pieceInput } }
+        val reads = if(frame.encodedInputs!=null) inputCache?.reads(frame,decode) ?: decode(frame.encodedInputs)
+            else frame.inputs.mapNotNull { read(it) }.distinctBy { it.pieceInput }
         val supported = reads.groupBy { canonical(it.groups) }.filterValues { it.size >= 2 }
         val entry = supported.entries.singleOrNull() ?: return null
         return Witness(frame, entry.key, entry.value)
@@ -248,18 +276,29 @@ class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int =
         val fit = BoardFit((0..3).map { Point(g[4+2*it],g[5+2*it]) },input.inliers,input.sigma)
         if (!BoardGeometry.goodFit(fit)) return null
         val p = input.probabilities ?: return null
-        if (p.size != 832 || p.any { !it.isFinite() || it < 0 }) return null
-        val totals = DoubleArray(64)
+        if (p.size != 832) return null
         val group = CharArray(64)
+        val types = CharArray(64)
         for (s in 0..63) {
             val offset = s*13
-            val values = doubleArrayOf(p[offset].toDouble(), (1..6).sumOf { p[offset+it].toDouble() }, (7..12).sumOf { p[offset+it].toDouble() })
-            val total = values.sum(); totals[s] = total
-            val best = values.indices.maxBy { values[it] }
-            if (total <= 0 || values[best]/total <= .5) return null
-            group[s] = ".Wb"[best]
+            var empty=0.0;var white=0.0;var black=0.0
+            var bestType=0;var bestValue=-1.0
+            for(t in 0..12) {
+                val value=p[offset+t].toDouble()
+                if(!value.isFinite() || value<0) return null
+                when(t) { 0 -> empty=value;in 1..6 -> white+=value;else -> black+=value }
+                if(value>bestValue) { bestValue=value;bestType=t }
+            }
+            val total=empty+white+black
+            val best=if(empty>=white && empty>=black) 0 else if(white>=black) 1 else 2
+            val bestGroup=when(best) { 0 -> empty;1 -> white;else -> black }
+            if(total<=0 || bestGroup/total<=.5) return null
+            group[s]=".Wb"[best]
+            // At most one nonnegative type can exceed half the total. Preserve
+            // exactly that decision; uncertainty is '?', never an expected label.
+            types[s]=if(bestValue/total>.5) symbols[bestType] else '?'
         }
-        return Read(input,String(group),totals)
+        return Read(input.pieceInput,String(group),String(types))
     }
     companion object {
         fun labels(fen: String) = buildString { for (c in fen.substringBefore(' ')) when {

@@ -7,6 +7,80 @@ import java.io.DataInputStream
 import java.util.zip.GZIPInputStream
 
 class PauseRecoveryTest {
+    @Test fun compactCachePreservesWholeWindowResultsAndDoesNotCacheFreshnessOrProofs() {
+        val frames=recordedFrames("live-bishops-followup")
+        val fen="r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 2 7"
+        val encoded=frames.map { it.copy(inputs=emptyList(),encodedInputs=EvidenceCodec.encode(it.inputs)) }
+        val through=encoded.takeWhile { it.runId==encoded.first().runId || it.sequence<=498 }
+        val cache=HistoryRecovery.InputCache()
+        val recovery=HistoryRecovery(nanoTime={0L},inputCache=cache)
+        val expected=HistoryRecovery(nanoTime={0L}).recover(fen,frames.take(through.size))
+        assertEquals(expected,recovery.recover(fen,through))
+        assertEquals(expected,recovery.recover(fen,through))
+        assertEquals("WAITING_FOR_EVIDENCE",recovery.recover(fen,encoded).status)
+        assertEquals("BUDGET_EXHAUSTED",HistoryRecovery(maxNodes=1,nanoTime={0L},inputCache=cache).recover(fen,through).status)
+        assertEquals("WAITING_FOR_EVIDENCE",recovery.recover(fen,through.map { it.copy(imageTimestampNs=0) }).status)
+        assertEquals(expected.copy(lastElapsedMs=expected.lastElapsedMs+10000),
+            recovery.recover(fen,through.map { it.copy(elapsedMs=it.elapsedMs+10000) }))
+        // A changed original byte invalidates the parse, even when the caller mutates
+        // the very same array. No cached valid input may hide corruption or revisions.
+        val damaged=through.last().encodedInputs!!
+        val first=damaged[0];damaged[0]=127
+        try { recovery.recover(fen,through);fail("corrupt codec version accepted") }
+        catch(expectedError:IllegalArgumentException) { }
+        damaged[0]=first
+        assertEquals(expected,recovery.recover(fen,through))
+    }
+    @Test fun compactCacheIsBoundedAndSeparatesRunsAndReviewBatches() {
+        val cache=HistoryRecovery.InputCache(maxBytes=4,maxEntries=2)
+        var decodes=0
+        fun read(frame:RecoveryFrame) = cache.reads(frame) { decodes++;emptyList() }
+        val f=RecoveryFrame(1,0,1,emptyList(),"one",encodedInputs=byteArrayOf(1,2))
+        read(f);read(f);assertEquals(1,decodes)
+        read(f.copy(runId="two"));read(f.copy(reviewBatch="review"))
+        assertEquals(3,decodes);assertEquals(2,cache.size);assertEquals(4,cache.byteCount)
+        read(f);assertEquals(4,decodes) // evicted, not reused across runs/batches
+        read(f.copy(encodedInputs=ByteArray(5)))
+        assertTrue(cache.byteCount<=4);assertTrue(cache.size<=2)
+    }
+    @Test fun rareFreshEndpointSignalsTheUniqueFollowupWithoutReusingTheFollowingConflict() {
+        val frames=recordedFrames("live-bishops-followup")
+        val fen="r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 2 7"
+        assertEquals(503,frames.size)
+        val hint=RecoveryEndpointHint()
+        val ready=frames.map { hint.observe(1,it) }
+        val endpoint=frames.indexOfLast { it.sequence==498L }
+        assertTrue(ready[endpoint]);assertFalse(ready[endpoint+1])
+        val proof=HistoryRecovery(nanoTime={0L}).recover(fen,frames.take(endpoint+1))
+        assertEquals("UNIQUE",proof.status)
+        assertEquals(listOf("Be3","Bxe3","fxe3","Na5","Nxe5"),proof.sans)
+        assertEquals(6,proof.horizon);assertEquals(209,proof.nodes)
+        assertEquals("WAITING_FOR_EVIDENCE",HistoryRecovery(nanoTime={0L}).recover(fen,frames).status)
+        // A signal cannot carry over a changed run, epoch, sequence gap or absence.
+        val a=frames[endpoint-1];val b=frames[endpoint]
+        val isolated=RecoveryEndpointHint()
+        assertFalse(isolated.observe(1,a));assertTrue(isolated.observe(1,b))
+        assertFalse(isolated.observe(2,b))
+        assertFalse(isolated.observe(2,a.copy(runId="other")))
+        assertFalse(isolated.observe(2,b))
+        assertFalse(isolated.observe(2,a.copy(inputs=emptyList())))
+        assertFalse(isolated.observe(2,b))
+        assertFalse(isolated.observe(2,b.copy(sequence=b.sequence+2,elapsedMs=b.elapsedMs+1000,imageTimestampNs=b.imageTimestampNs+1)))
+    }
+    @Test fun hiddenBishopCapturesDoNotChooseTheShortestHistoryAgainstConflictingTypes() {
+        val frames=recordedFrames("live-hidden-bishops")
+        val fen="r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 2 7"
+        assertEquals(224,frames.size)
+        val bounded=HistoryRecovery(nanoTime={0L}).recover(fen,frames)
+        assertEquals("BUDGET_EXHAUSTED",bounded.status)
+        assertTrue(bounded.sans.isEmpty())
+        // Diagnostic larger budget is ONLY in this test. Six color-equivalent paths
+        // disagree in types; the measured bishop on e3 cannot prove the actual fxe3.
+        val complete=HistoryRecovery(maxNodes=1_000_000,nanoTime={0L}).recover(fen,frames)
+        assertEquals("NO_PATH",complete.status)
+        assertEquals(6,complete.colorPaths)
+        assertTrue(complete.sans.isEmpty())
+    }
     private val anchor = "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"
     private fun recordedFrames(file: String = "pause-followup"): List<RecoveryFrame> = DataInputStream(GZIPInputStream(
         requireNotNull(javaClass.getResourceAsStream("/recovery/$file.bin.gz")))).use { input ->

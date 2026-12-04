@@ -9,6 +9,51 @@ import org.junit.Test
 import java.io.DataInputStream
 
 class LiveRecoverySourceDeviceTest {
+    @Test fun largeRealWindowPreservesBytesAndFindsTheFivePlyHistoryWithinReadBudget() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val db=Room.inMemoryDatabaseBuilder(instrumentation.targetContext,GameDatabase::class.java).build()
+        try {
+            val repo=RoomGameRepository(db);val service=SessionService(repo)
+            service.load();service.create("e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6 Nc3 O-O");service.resume()
+            val game=service.current!!
+            val rows=DataInputStream(instrumentation.context.assets.open("recovery/live-bishops-followup.bin")).use { input ->
+                List(input.readInt()) {
+                    val run=input.readUTF();val seq=input.readLong();val elapsed=input.readLong();val stamp=input.readLong()
+                    val bytes=ByteArray(input.readInt());input.readFully(bytes)
+                    assertArrayEquals(bytes,dev.chessvision.app.journal.EvidenceCodec.encode(dev.chessvision.app.journal.EvidenceCodec.decode(bytes)))
+                    JournalFrameRow(run,seq,elapsed,elapsed,stamp,"CONFLICT",game.snapshot().fen,game.snapshot().moves,
+                        null,null,-1,bytes,null,null,0)
+                }
+            }
+            val runs=rows.map { it.runId }.distinct()
+            runs.forEachIndexed { i,id -> db.journal().start(JournalRunRow(id,game.id,0,0,
+                if(i==0) 1 else null,null,game.startFen,game.snapshot().moves,"fixture",revisionAtStart=0)) }
+            // Reproduce the actual instant at sequence 498, before 499..502 existed.
+            val through=rows.filter { it.runId==runs.first() || it.sequence<=498 }
+            db.runInTransaction { through.chunked(64).forEach { db.journal().frames(it) } }
+            val issue=ProtocolIssueRow("pause",game.id,runs.first(),0,null,"CAPTURE_PAUSED",game.snapshot().moves,game.snapshot().fen,"UNRESOLVED",597)
+            db.journal().issues(listOf(issue))
+            val began=System.nanoTime()
+            val cache=HistoryRecovery.InputCache()
+            var proof=HistoryRecovery(inputCache=cache).recover(issue.anchorFen,RecoveryWindows(db).evidence(issue,runs.last())!!)
+            // A cold read may safely hit 750ms on a hot device. Each retry rereads
+            // the complete SQL window; only exact-byte parsing is memoized.
+            repeat(2) {
+                if(proof.status=="BUDGET_EXHAUSTED") proof=HistoryRecovery(inputCache=cache).recover(issue.anchorFen,RecoveryWindows(db).evidence(issue,runs.last())!!)
+            }
+            android.util.Log.i("ChessVision","LARGE_LIVE_RECOVERY_BENCH status=${proof.status} nodes=${proof.nodes} ms=${(System.nanoTime()-began)/1e6}")
+            assertEquals("UNIQUE",proof.status);assertEquals(209,proof.nodes)
+            assertEquals(listOf("Be3","Bxe3","fxe3","Na5","Nxe5"),proof.sans)
+            repeat(2) { pass ->
+                val start=System.nanoTime()
+                val cached=HistoryRecovery(inputCache=cache).recover(issue.anchorFen,RecoveryWindows(db).evidence(issue,runs.last())!!)
+                android.util.Log.i("ChessVision","CACHED_LIVE_RECOVERY_BENCH pass=$pass status=${cached.status} ms=${(System.nanoTime()-start)/1e6}")
+                assertEquals(proof,cached)
+            }
+            db.journal().frames(rows.filter { it.runId==runs.last() && it.sequence>498 })
+            assertEquals("WAITING_FOR_EVIDENCE",HistoryRecovery(inputCache=cache).recover(issue.anchorFen,RecoveryWindows(db).evidence(issue,runs.last())!!).status)
+        } finally { db.close() }
+    }
     @Test fun recordedLiveWindowRecoversDespiteDelayedReviewsWithoutStoppingSessionOrVideo() {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val db=Room.inMemoryDatabaseBuilder(instrumentation.targetContext,GameDatabase::class.java).build()

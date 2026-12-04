@@ -48,7 +48,17 @@ object EvidenceCodec {
             val width = input.readInt(); val height = input.readInt(); val rotation = input.readInt()
             val size = input.readInt(); require(size in 0..16)
             val geometry = DoubleArray(size) { input.readDouble() }
-            val p = if (input.readBoolean()) FloatArray(832) { Float.fromBits(input.readInt()) } else null
+            val p = if (input.readBoolean()) {
+                // ByteArrayInputStream exposes the exact remaining byte count. A bulk
+                // big-endian view avoids 3328 synchronized byte reads per tensor.
+                val length=832*4
+                if(input.available()<length) throw EOFException()
+                FloatArray(832).also { values ->
+                    java.nio.ByteBuffer.wrap(bytes,bytes.size-input.available(),length)
+                        .order(java.nio.ByteOrder.BIG_ENDIAN).asFloatBuffer().get(values)
+                    check(input.skipBytes(length)==length)
+                }
+            } else null
             require(p == null || p.all { it.isFinite() })
             MeasuredInput(source, piece, geometrySource, sigma, inliers, width, height, rotation, geometry, p)
         }

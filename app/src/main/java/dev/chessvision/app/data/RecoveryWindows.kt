@@ -9,7 +9,7 @@ class RecoveryWindows(private val db: GameDatabase, private val paused: Boolean 
         val runs=dao.runs(issue.gameId)
         val first=runs.indexOfFirst { it.id==issue.runId }
         val last=runs.indexOfFirst { it.id==activeRunId }
-        if (first<0 || last<first || last-first>=4 || last!=runs.lastIndex) return null
+        if (first<0 || last<first || last-first>=8 || last!=runs.lastIndex) return null
         val window=runs.subList(first,last+1)
         if ((window.last().endedWallMs!=null) != paused || window.dropLast(1).any { it.endedWallMs==null }) return null
         val revisions=dao.revisions(issue.gameId)
@@ -35,7 +35,7 @@ class RecoveryWindows(private val db: GameDatabase, private val paused: Boolean 
             page.map { row ->
                 val review=reviews[row.runId to row.sequence]
                 dev.chessvision.app.recovery.RecoveryFrame(row.sequence,row.elapsedMs,row.imageTimestampNs,
-                    (review?.evidence ?: row.evidence)?.let(dev.chessvision.app.journal.EvidenceCodec::decode) ?: emptyList(),row.runId,review?.batchId)
+                    emptyList(),row.runId,review?.batchId,review?.evidence ?: row.evidence)
             }
         }
     }

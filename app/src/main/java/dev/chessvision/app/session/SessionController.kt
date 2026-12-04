@@ -26,9 +26,15 @@ class SessionController(application: Application) {
     private val journal by lazy { RoomEvidenceJournal(database, spaceAvailable = { application.filesDir.usableSpace > 64L * 1024 * 1024 }) }
     private val inbox = EvidenceInbox()
     private val recoveryWorker = Executors.newSingleThreadExecutor()
+    private val recoveryInputCache = HistoryRecovery.InputCache() // Accessed only on recoveryWorker.
     private var recoveryBusy = false
     private var lastRecoveryAttempt = 0L
     private val recoverySources = LiveRecoverySources()
+    private val endpointHint = RecoveryEndpointHint()
+    private var rawEndpointReady = false
+    private var lastRawStatus: String? = null
+    private var lastRawAttempt = 0L
+    private val flushQueued = java.util.concurrent.atomic.AtomicBoolean(false)
     private var historyEpoch = 0L
     private var handoff: RecoveryHandoff? = null
     private var journalWarning: String? = null
@@ -43,7 +49,7 @@ class SessionController(application: Application) {
     init {
         submit { journal.recoverInterrupted(System.currentTimeMillis()); load() }
         worker.scheduleWithFixedDelay({
-            try { if (flushFrames()) publish(); maybeReviewPaused() }
+            try { if (flushFrames()) publish(); maybeRecover(); maybeReviewPaused() }
             catch (error: Exception) { fail(error) }
         }, 1, 1, TimeUnit.SECONDS)
     }
@@ -61,7 +67,15 @@ class SessionController(application: Application) {
     fun finish(result: String, decision: CandidateDecision?, basis: HistoryBasis) = submit { finish(result, decision, basis) }
     fun video(id: String, clip: SavedVideo) = submit { video(id, clip) }
     fun importDebug(san: String) = submit { create(san) }
-    fun evidence(token: String, frame: FrameEvidence) { inbox.offer(token, frame) }
+    fun evidence(token: String, frame: FrameEvidence) {
+        inbox.offer(token, frame)
+        // Coalesce writer work, but do not spend up to another second of the 3s
+        // freshness budget waiting for the periodic flush after expensive inference.
+        if(flushQueued.compareAndSet(false,true)) worker.execute {
+            try { if(flushFrames()) publish() } catch(error:Exception) { fail(error) }
+            finally { flushQueued.set(false) }
+        }
+    }
     fun resolveReview(review: ManualReview) = submit {
         check(runToken==null && repository.applyManualReview(database,review,System.currentTimeMillis())) {
             "История изменилась. Откройте спорный участок заново."
@@ -84,7 +98,7 @@ class SessionController(application: Application) {
         recoveryWorker.execute {
             val result=runCatching {
                 val frames=RecoveryWindows(database,paused=true).evidence(issue,run.id)
-                if(frames==null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery().recover(issue.anchorFen,frames)
+                if(frames==null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery(inputCache=recoveryInputCache).recover(issue.anchorFen,frames)
             }
             worker.execute pausedResult@{
                 recoveryBusy=false
@@ -124,6 +138,10 @@ class SessionController(application: Application) {
         val token = service.runToken ?: return false
         // Store observations first. A later history-write failure leaves evidence available.
         append(token, frames)
+        frames.forEach { frame ->
+            rawEndpointReady=endpointHint.observe(historyEpoch,RecoveryFrame(frame.sequence,frame.elapsedMs,
+                frame.imageTimestampNs,if(frame.historyEpoch==historyEpoch) frame.inputs else emptyList(),token))
+        }
         for (frame in frames) frame.after?.let { service.observe(token, it) }
         maybeRecover()
         return true
@@ -139,6 +157,7 @@ class SessionController(application: Application) {
         }
         lost = null
         historyEpoch = 0; handoff = null
+        rawEndpointReady=false;lastRawStatus=null;lastRawAttempt=0
         if (next != null) {
             journal.start(next, requireNotNull(service.current), SystemClock.elapsedRealtime(), System.currentTimeMillis())
         }
@@ -162,26 +181,34 @@ class SessionController(application: Application) {
         val token = service.runToken ?: return
         val game = service.current ?: return
         val now = SystemClock.elapsedRealtime()
-        if (recoveryBusy || lost != null || now-lastRecoveryAttempt < 5000) return
+        val regularDue=now-lastRecoveryAttempt>=5000
+        val retryRaw=!regularDue && rawEndpointReady && lastRawStatus in setOf("WAITING_FOR_EVIDENCE","STALE") && now-lastRawAttempt>=1000
+        if (recoveryBusy || lost != null || (!retryRaw && !regularDue)) return
         val pending = database.journal().pendingIssues(game.id)
         // An earlier unresolved interval may invalidate this anchor. Never jump over it.
         val issue = pending.firstOrNull() ?: return
-        lastRecoveryAttempt = now
+        // Urgent raw attempts do not postpone the ordinary Nano/Lite schedule.
+        if(regularDue) lastRecoveryAttempt = now
         val basis = HistoryBasis.of(game)
         val revisions = database.journal().revisionCount(game.id)
         val availableReview=database.journal().lastReview(token)?.takeIf { it.historyEpoch==historyEpoch && now-it.completedElapsedMs in 0..30000 }?.sequence
-        val reviewEnd=recoverySources.next(token,issue.id,historyEpoch,availableReview)
+        val reviewEnd=if(retryRaw) null else recoverySources.next(token,issue.id,historyEpoch,availableReview)
         val source=if(reviewEnd==null) "NANO" else "LITE"
+        val attemptEpoch=historyEpoch
+        if(reviewEnd==null) { lastRawAttempt=now;lastRawStatus=null }
         recoveryBusy = true
         recoveryWorker.execute {
             val began=SystemClock.elapsedRealtime()
             val result = runCatching {
                 val frames = RecoveryWindows(database).evidence(issue,token,reviewEnd)
-                if (frames == null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery().recover(issue.anchorFen,frames)
+                if (frames == null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery(inputCache=recoveryInputCache).recover(issue.anchorFen,frames)
             }
             worker.execute {
                 recoveryBusy = false
                 result.onSuccess { proof ->
+                    if(reviewEnd==null && service.runToken==token && historyEpoch==attemptEpoch) {
+                        lastRawStatus=if(proof.status=="UNIQUE" && SystemClock.elapsedRealtime()-proof.lastElapsedMs>3000) "STALE" else proof.status
+                    }
                     android.util.Log.i("ChessVision", "RECOVERY source=$source endpoint=${proof.references.lastOrNull()?.sequence ?: reviewEnd} status=${proof.status} nodes=${proof.nodes} paths=${proof.paths} ms=${SystemClock.elapsedRealtime()-began}")
                     if (proof.status != "UNIQUE" || proof.lastRunId != token || service.runToken != token ||
                         SystemClock.elapsedRealtime()-proof.lastElapsedMs !in 0..(if(proof.historical) 30000 else 3000)) return@onSuccess
@@ -193,6 +220,7 @@ class SessionController(application: Application) {
                             service.reloadAfterRecovery()
                             journal.resetAfterRecovery(token)
                             historyEpoch++
+                            rawEndpointReady=false
                             handoff = RecoveryHandoff(token,historyEpoch,requireNotNull(service.current).snapshot().moves,proof.historical)
                             android.util.Log.i("ChessVision", "RECOVERY_APPLIED epoch=$historyEpoch moves=${handoff!!.moves}")
                             publish()

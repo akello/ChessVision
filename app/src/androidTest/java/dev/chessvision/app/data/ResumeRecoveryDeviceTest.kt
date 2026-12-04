@@ -58,6 +58,31 @@ class ResumeRecoveryDeviceTest {
             assertTrue(RoomGameRepository(db).get(game.id)!!.uncertainties.isEmpty())
         } finally { db.close();context.deleteDatabase(name) }
     }
+    @Test fun eightRunsReadEveryEarlierConstraintAndNinthRemainsBounded() {
+        val db=Room.inMemoryDatabaseBuilder(context,GameDatabase::class.java).build()
+        try {
+            val repo=RoomGameRepository(db);val service=SessionService(repo)
+            service.load();service.create();val game=service.current!!
+            val runs=(1..9).map { "run-$it" }
+            runs.take(8).forEachIndexed { i,run ->
+                db.journal().start(JournalRunRow(run,game.id,i.toLong(),0,if(i<7) 1 else null,null,
+                    game.startFen,"","fixture",revisionAtStart=0))
+                if(i==0 || i==7) put(db,run,if(i==0) "d4" else "e4 e5 Nf3")
+                else db.journal().frames(listOf(JournalFrameRow(run,1,1000,1000,1000,"NO_OBSERVATION",
+                    game.startFen,"",null,null,-1,null,null,null,0)))
+            }
+            val issue=ProtocolIssueRow("gap",game.id,runs.first(),0,null,"CONFLICT","",game.startFen,"OPEN",1)
+            db.journal().issues(listOf(issue))
+            assertEquals(runs.take(8),RecoveryWindows(db).load(issue,runs[7])!!.map { it.runId }.distinct().toList())
+            val cache=HistoryRecovery.InputCache()
+            repeat(2) {
+                val proof=HistoryRecovery(inputCache=cache).recover(issue.anchorFen,RecoveryWindows(db).evidence(issue,runs[7])!!)
+                assertEquals("NO_PATH",proof.status) // early d4 cannot be omitted to accept the later e4 line
+            }
+            db.journal().start(JournalRunRow(runs[8],game.id,9,0,null,null,game.startFen,"","fixture",revisionAtStart=0))
+            assertNull(RecoveryWindows(db).eligible(issue,runs[8]))
+        } finally { db.close() }
+    }
     @Test fun normalPauseIsExplicitAndManualDecisionBeforeSearchCannotBeUndone() {
         val db=Room.inMemoryDatabaseBuilder(context,GameDatabase::class.java).build()
         try {

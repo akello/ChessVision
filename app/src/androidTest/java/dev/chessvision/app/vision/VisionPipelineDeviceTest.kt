@@ -5,6 +5,45 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VisionPipelineDeviceTest {
+    @Test fun unsuccessfulSearchRepeatsChoicesOnceWithFreshInferenceThenVisitsAllInputs() {
+        val image=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888)
+        val fit=BoardFit(listOf(Point(20.0,20.0),Point(380.0,20.0),Point(380.0,380.0),Point(20.0,380.0)),64,.2)
+        val batches=mutableListOf<List<AlternativePieceInput>>()
+        var calls=mutableListOf<AlternativePieceInput>()
+        val tensors=mutableListOf<FloatArray>()
+        var valid=true
+        val classifier=object:FrameClassifier {
+            override val alternativeInputs=AlternativePieceInput.entries.toList()
+            override fun classify(bitmap:Bitmap,rotationDegrees:Int,roi:Roi?)=ChessQObservation(
+                FloatArray(832){if(valid) .1f else Float.NaN},FloatArray(128),FloatArray(192){Float.NaN},1.0,
+                Roi(0.0,0.0,400.0,400.0),400,400,effectiveFit=if(valid)fit else null)
+            override fun classifyAlternative(bitmap:Bitmap,rotationDegrees:Int,validated:ChessQObservation,input:AlternativePieceInput):ChessQObservation {
+                assertSame(image,bitmap);calls+=input
+                assertTrue(BoardGeometry.goodFit(validated.effectiveFit))
+                val fresh=FloatArray(832){.2f};tensors+=fresh
+                return validated.copy(classes=fresh,pieceInput=input.label)
+            }
+            override fun close()=Unit
+        }
+        try {
+            val pipeline=VisionPipeline(classifier)
+            repeat(6) { n ->
+                calls=mutableListOf()
+                val result=pipeline.analyze(image,0,n*1000L,acceptsObservation={false})
+                assertEquals(5,result.inferenceCount);batches+=calls.toList()
+            }
+            assertEquals(batches[0],batches[1]);assertEquals(batches[2],batches[3]);assertEquals(batches[4],batches[5])
+            assertEquals(AlternativePieceInput.entries.toSet(),batches.flatten().toSet())
+            assertEquals(24,tensors.size)
+            tensors.forEachIndexed { i,a -> tensors.drop(i+1).forEach { b -> assertNotSame(a,b) } }
+            pipeline.analyze(image,0,6000,acceptsObservation={false}) // arms a repeat
+            valid=false;calls.clear()
+            pipeline.analyze(image,0,7000,acceptsObservation={false});assertTrue(calls.isEmpty())
+            valid=true;calls.clear()
+            pipeline.analyze(image,0,8000,acceptsObservation={false})
+            assertEquals(batches[2],calls) // lost geometry cleared retry, no stale witness
+        } finally { image.recycle() }
+    }
     @Test fun disputeCorroborationIsFreshJournalOnlyAndStopsWhenNotRequested() {
         val fit=BoardFit(listOf(Point(20.0,20.0),Point(380.0,20.0),Point(380.0,380.0),Point(20.0,380.0)),64,.2)
         val primary=FloatArray(832){ if(it%13==0) 1f else 0f }
