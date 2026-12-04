@@ -144,7 +144,7 @@ fun ChessVisionScreen(
                 Text("Сохранённая позиция", style = MaterialTheme.typography.titleMedium)
                 BoardGrid(squaresFromFen(state.game.fen))
                 Text("Распознанные ходы (проверьте): ${state.game.moves.ifEmpty { "—" }}")
-                state.game.provisionalSan?.let { Text(if(active && state.aligned)
+                state.game.provisionalSan?.takeIf { !active || state.aligned }?.let { Text(if(active && state.aligned)
                     "Предварительный ход (не подтверждён): $it" else "Сохранённый кандидат, требует проверки: $it") }
                 Text("FEN: ${state.game.fen}", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(

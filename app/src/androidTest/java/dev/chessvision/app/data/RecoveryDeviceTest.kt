@@ -28,6 +28,15 @@ class RecoveryDeviceTest {
         }
         val result=HistoryRecovery().recover(BayesianMoveTracker.START_FEN,frames)
         assertEquals("NO_PATH",result.status);assertTrue(result.sans.isEmpty())
+        val tracker=dev.chessvision.app.game.BeamMoveTracker(requireOccupancyEvidence=true)
+        val filter=dev.chessvision.app.game.ProvisionalMoveFilter()
+        val matcher=dev.chessvision.app.game.LegalObservationMatcher()
+        repeat(60) { n ->
+            val shown=dev.chessvision.app.game.LiveObservationGate.update(tracker,filter,matcher,
+                frames[n%frames.size].inputs.first().probabilities,n*1500L)
+            assertEquals("",shown.moves);assertNull(shown.provisionalSan)
+            assertNull(tracker.snapshot().provisionalSan)
+        }
     }
     @Test fun actualJournalWindowRecoversOnPhoneWithinProductionBudget() {
         val stream=InstrumentationRegistry.getInstrumentation().context.assets.open("recovery/hidden-capture.bin")

@@ -163,19 +163,20 @@ class CameraSession(
                     val alignedEpoch = historyEpoch
                     main.post { if (!closed && historyEpoch == alignedEpoch) { onAligned(); onStatus("Камера активна · ходы сохраняются") } }
                 }
-                if (aligned) result.probabilities?.let { probabilities ->
-                    val raw = tracker.update(probabilities, now)
-                    val game = provisionalFilter.apply(raw, probabilities, now)
+                if (aligned) {
+                    val probabilities = result.probabilities
+                    val game = dev.chessvision.app.game.LiveObservationGate.update(
+                        tracker, provisionalFilter, legalObservations, probabilities, now)
                     // Explicit debug-only capture: at most 80 probability frames, no camera images.
-                    if (diagnosticOutput != null && diagnosticFrames < 80) {
+                    if (diagnosticOutput != null && diagnosticFrames < 80 && probabilities != null) {
                         if (diagnosticFrames == 0) diagnosticOutput.writeText("")
                         diagnosticOutput.appendText("$now\t${probabilities.joinToString(",")}\n")
-                        Log.i(tag, "DIAGNOSTIC_FRAME now=$now interval=$frameInterval raw=${raw.provisionalSan} shown=${game.provisionalSan}")
+                        Log.i(tag, "DIAGNOSTIC_FRAME now=$now interval=$frameInterval raw=${tracker.snapshot().provisionalSan} shown=${game.provisionalSan}")
                         diagnosticFrames++
                         if (diagnosticFrames == 80) Log.i(tag, "DIAGNOSTIC_COMPLETE frames=80")
                     }
                     publishGame(game)
-                } ?: publishGame(provisionalFilter.missing(tracker.snapshot(), now))
+                }
                 val kind = when {
                     !BoardGeometry.goodFit(result.fit) -> "NO_GEOMETRY"
                     result.probabilities == null -> "NO_OBSERVATION"
