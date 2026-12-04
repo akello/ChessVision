@@ -17,6 +17,18 @@ class RecoveryDeviceTest {
             doubleArrayOf(0.0,0.0,400.0,400.0,20.0,20.0,380.0,20.0,380.0,380.0,20.0,380.0),p)
         return (0..1).map { RecoveryFrame(it+1L,1000L+it*600,1000000L+it*600,listOf(input,input.copy(pieceInput="full-frame"))) }
     }
+    @Test fun realWrongColorG2AfterSixHiddenPliesIsNotReplacedWithExpectedQueen() {
+        val stream=InstrumentationRegistry.getInstrumentation().context.assets.open("recovery/hidden-six-g2-wrong-color.bin")
+        val frames=java.io.DataInputStream(stream).use { input ->
+            List(input.readInt()) {
+                val seq=input.readLong();val elapsed=input.readLong();val stamp=input.readLong()
+                val bytes=ByteArray(input.readInt());input.readFully(bytes)
+                RecoveryFrame(seq,elapsed,stamp,dev.chessvision.app.journal.EvidenceCodec.decode(bytes))
+            }
+        }
+        val result=HistoryRecovery().recover(BayesianMoveTracker.START_FEN,frames)
+        assertEquals("NO_PATH",result.status);assertTrue(result.sans.isEmpty())
+    }
     @Test fun actualJournalWindowRecoversOnPhoneWithinProductionBudget() {
         val stream=InstrumentationRegistry.getInstrumentation().context.assets.open("recovery/hidden-capture.bin")
         // AAPT expands .gz assets and removes the suffix; JVM resource retains gzip.

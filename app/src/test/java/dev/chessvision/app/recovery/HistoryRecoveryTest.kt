@@ -63,6 +63,25 @@ class HistoryRecoveryTest {
         val stopped=HistoryRecovery(6,complete.nodes-1,30000).recover(start,source)
         assertEquals("BUDGET_EXHAUSTED",stopped.status);assertTrue(stopped.sans.isEmpty())
     }
+    @Test fun actualWrongColorQueenAfterSixHiddenPliesCannotProduceAProtocol() {
+        // Physical truth, confirmed by user on 2026-12-04: black queen g2 after
+        // e4 d5 exd5 Qxd5 Nc3 Qxg2. Every recorded variant instead reads white on g2.
+        val stream=requireNotNull(javaClass.getResourceAsStream("/recovery/hidden-six-g2-wrong-color.bin.gz"))
+        val frames=java.io.DataInputStream(java.util.zip.GZIPInputStream(stream)).use { input ->
+            List(input.readInt()) {
+                val seq=input.readLong();val elapsed=input.readLong();val stamp=input.readLong()
+                val bytes=ByteArray(input.readInt());input.readFully(bytes)
+                RecoveryFrame(seq,elapsed,stamp,dev.chessvision.app.journal.EvidenceCodec.decode(bytes))
+            }
+        }
+        assertEquals(6,frames.size)
+        frames.forEach { f -> f.inputs.forEach { measured ->
+            val p=requireNotNull(measured.probabilities);val g2=54*13
+            assertTrue((1..6).sumOf { p[g2+it].toDouble() } > (0..12).sumOf { p[g2+it].toDouble() }*.5)
+        } }
+        val result=solver(6).recover(start,frames)
+        assertEquals("NO_PATH",result.status);assertTrue(result.sans.isEmpty())
+    }
     @Test fun actualJournalWindowRecoversHiddenCaptureWithoutEditingAnyMeasuredVector() {
         val stream=requireNotNull(javaClass.getResourceAsStream("/recovery/hidden-capture.bin.gz"))
         val frames=java.io.DataInputStream(java.util.zip.GZIPInputStream(stream)).use { input ->
