@@ -109,16 +109,38 @@ class RoomEvidenceJournal(private val db: GameDatabase,
 /** Validate the exact saved basis again inside the same transaction as revision + resolution. */
 fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision.app.session.HistoryBasis,
     expectedRevisions: Long, issue: ProtocolIssueRow, result: dev.chessvision.app.recovery.RecoveryResult,
-    nowMs: Long, activeRunId: String = issue.runId, nowElapsedMs: Long = result.lastElapsedMs): Boolean {
+    nowMs: Long, activeRunId: String = issue.runId, nowElapsedMs: Long = result.lastElapsedMs): Boolean =
+    applyRecoveryChecked(db,expected,expectedRevisions,issue,result,nowMs,activeRunId,nowElapsedMs,null)
+
+data class PausedRecoveryBoundary(val runId: String, val sequence: Long, val endedWallMs: Long)
+
+/** Closed historical evidence, never a fresh camera observation or a live handoff. */
+fun RoomGameRepository.applyPausedRecovery(db: GameDatabase, expected: dev.chessvision.app.session.HistoryBasis,
+    expectedRevisions: Long, issue: ProtocolIssueRow, result: dev.chessvision.app.recovery.RecoveryResult,
+    nowMs: Long, boundary: PausedRecoveryBoundary): Boolean =
+    applyRecoveryChecked(db,expected,expectedRevisions,issue,result,nowMs,boundary.runId,0,boundary)
+
+private fun RoomGameRepository.applyRecoveryChecked(db: GameDatabase, expected: dev.chessvision.app.session.HistoryBasis,
+    expectedRevisions: Long, issue: ProtocolIssueRow, result: dev.chessvision.app.recovery.RecoveryResult,
+    nowMs: Long, activeRunId: String, nowElapsedMs: Long, paused: PausedRecoveryBoundary?): Boolean {
     var applied = false
     db.runInTransaction {
         val game = get(expected.id) ?: return@runInTransaction
         if (dev.chessvision.app.session.HistoryBasis.of(game) != expected ||
             db.journal().revisionCount(game.id) != expectedRevisions ||
             db.journal().issues(game.id).find { it.id == issue.id } != issue || result.status != "UNIQUE") return@runInTransaction
-        val window = RecoveryWindows(db).eligible(issue,activeRunId) ?: return@runInTransaction
+        val window = RecoveryWindows(db,paused!=null).eligible(issue,activeRunId) ?: return@runInTransaction
         val run = window.last()
-        if (result.lastRunId != activeRunId || nowElapsedMs-result.lastElapsedMs !in 0..(if(result.historical) 30000 else 3000) || result.references.isEmpty()) return@runInTransaction
+        if (result.lastRunId != activeRunId || result.references.isEmpty()) return@runInTransaction
+        if (paused==null) {
+            if(nowElapsedMs-result.lastElapsedMs !in 0..(if(result.historical) 30000 else 3000)) return@runInTransaction
+        } else {
+            // Only the exact frozen end of the latest closed run. No convenient older tail,
+            // no delayed Lite overlays, and no endpoint clock pretending to be current.
+            if(result.reviewedReferences.isNotEmpty() || result.rejectedReferences.isNotEmpty() ||
+                run.endedWallMs!=paused.endedWallMs || db.journal().lastFrame(run.id)?.sequence!=paused.sequence ||
+                result.references.last()!=dev.chessvision.app.recovery.EvidenceRef(run.id,paused.sequence)) return@runInTransaction
+        }
         if (result.references.any { ref -> ref.runId !in window.map { it.id } || db.journal().frame(ref.runId,ref.sequence)?.evidence == null }) return@runInTransaction
         val endpoint=result.references.last()
         if (endpoint.runId != activeRunId || db.journal().frame(endpoint.runId,endpoint.sequence)?.elapsedMs != result.lastElapsedMs) return@runInTransaction
@@ -137,14 +159,14 @@ fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision
         if(result.rejectedReferences.any { ref ->
                 ref.runId !in window.map { it.id } || db.journal().frame(ref.runId,ref.sequence)?.evidence==null
             }) return@runInTransaction
-        if (game.status != dev.chessvision.app.session.SessionStatus.ACTIVE ||
-            run.gameId != game.id || run.endedWallMs != null ||
+        if (game.status != (if(paused==null) dev.chessvision.app.session.SessionStatus.ACTIVE else dev.chessvision.app.session.SessionStatus.PAUSED) ||
+            run.gameId != game.id ||
             dev.chessvision.app.session.GameHistory.replay(game.startFen,issue.anchorMoves).fen != issue.anchorFen) return@runInTransaction
         val prefix = dev.chessvision.app.session.GameHistory.sans(issue.anchorMoves)
         if (game.moves.take(prefix.size).map { it.san } != prefix || game.moves.size > prefix.size + result.horizon ||
             result.horizon !in 1..6 || result.sans.size > result.horizon) return@runInTransaction
         val observation = dev.chessvision.app.session.GameHistory.replay(game.startFen,(prefix + result.sans).joinToString(" "))
-        val policy=RecoveryWindows(db)
+        val policy=RecoveryWindows(db,paused!=null)
         val covered=db.journal().pendingIssues(game.id).filter { other ->
             val index=window.indexOfFirst { it.id==other.runId }
             policy.supported(other) && index>=0 && other.anchorFen==issue.anchorFen &&
@@ -153,7 +175,7 @@ fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision
                 (other.runId!=activeRunId || policy.startSequence(other)<=endpoint.sequence)
         }
         saveHistory(dev.chessvision.app.session.GameHistory.withObservation(game,observation,nowMs),
-            "${if(result.historical) "RECOVERY_V4_REVIEW" else "RECOVERY_V3"} anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=${result.horizon} nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }} reviewed=${result.reviewedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }} rejected=${result.rejectedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
+            "${if(paused!=null) "RECOVERY_V5_POSTGAME" else if(result.historical) "RECOVERY_V4_REVIEW" else "RECOVERY_V3"} anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=${result.horizon} nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }} reviewed=${result.reviewedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }} rejected=${result.rejectedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
         db.journal().issues(covered.map { it.copy(state="RESOLVED",endedAtMs=nowMs) })
         if(result.historical) {
             // Everything after this capture still needs fresh evidence; never claim a current board.

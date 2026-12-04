@@ -15,7 +15,8 @@ data class RecoveryHandoff(val token: String, val epoch: Long, val moves: String
 data class SessionState(val loaded: Boolean = false, val games: List<SavedGame> = emptyList(),
     val current: SavedGame? = null, val runToken: String? = null, val error: String? = null,
     val journal: JournalSummary = JournalSummary(), val journalWarning: String? = null,
-    val recovery: RecoveryHandoff? = null)
+    val recovery: RecoveryHandoff? = null, val reviewMoments: List<ReviewMoment> = emptyList(),
+    val postGameAnalysis: String? = null)
 class SessionController(application: Application) {
     private val worker = Executors.newSingleThreadScheduledExecutor()
     private val main = Handler(Looper.getMainLooper())
@@ -33,10 +34,15 @@ class SessionController(application: Application) {
     private var lost: FrameEvidence? = null
     private val listeners = mutableSetOf<(SessionState) -> Unit>() // Main thread only.
     private var state = SessionState()
+    private data class PausedAttempt(val basis: HistoryBasis, val revisions: Long, val issue: ProtocolIssueRow,
+        val boundary: PausedRecoveryBoundary)
+    private var pausedAttempt: PausedAttempt? = null
+    private var postGameAnalysis: String? = null
+    private var analysisGameId: String? = null
     init {
         submit { journal.recoverInterrupted(System.currentTimeMillis()); load() }
         worker.scheduleWithFixedDelay({
-            try { if (flushFrames()) publish() }
+            try { if (flushFrames()) publish(); maybeReviewPaused() }
             catch (error: Exception) { fail(error) }
         }, 1, 1, TimeUnit.SECONDS)
     }
@@ -55,6 +61,47 @@ class SessionController(application: Application) {
     fun video(id: String, clip: SavedVideo) = submit { video(id, clip) }
     fun importDebug(san: String) = submit { create(san) }
     fun evidence(token: String, frame: FrameEvidence) { inbox.offer(token, frame) }
+    fun resolveReview(review: ManualReview) = submit {
+        check(runToken==null && repository.applyManualReview(database,review,System.currentTimeMillis())) {
+            "История изменилась. Откройте спорный участок заново."
+        }
+        reloadAfterRecovery()
+    }
+
+    private fun maybeReviewPaused() {
+        if(recoveryBusy || service.runToken!=null) return
+        val game=service.current?.takeIf { it.status==SessionStatus.PAUSED } ?: return
+        val issue=database.journal().pendingIssues(game.id).firstOrNull() ?: return
+        val run=database.journal().runs(game.id).lastOrNull() ?: return
+        val end=run.endedWallMs ?: return
+        val last=database.journal().lastFrame(run.id) ?: return
+        val attempt=PausedAttempt(HistoryBasis.of(game),database.journal().revisionCount(game.id),issue,
+            PausedRecoveryBoundary(run.id,last.sequence,end))
+        if(pausedAttempt==attempt) return
+        pausedAttempt=attempt; analysisGameId=game.id; postGameAnalysis="RUNNING"; recoveryBusy=true
+        publish()
+        recoveryWorker.execute {
+            val result=runCatching {
+                val frames=RecoveryWindows(database,paused=true).evidence(issue,run.id)
+                if(frames==null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery().recover(issue.anchorFen,frames)
+            }
+            worker.execute pausedResult@{
+                recoveryBusy=false
+                if(service.runToken!=null || service.current?.id!=game.id) return@pausedResult
+                postGameAnalysis=result.getOrNull()?.status ?: "ERROR"
+                runCatching { result.onSuccess { proof ->
+                    if(proof.status=="UNIQUE") {
+                        if(repository.applyPausedRecovery(database,attempt.basis,attempt.revisions,issue,proof,
+                                System.currentTimeMillis(),attempt.boundary)) {
+                            service.reloadAfterRecovery()
+                            android.util.Log.i("ChessVision","POSTGAME_RECOVERY_APPLIED nodes=${proof.nodes}")
+                        } else postGameAnalysis="CHANGED"
+                    }
+                } }.onFailure { postGameAnalysis="ERROR";journalWarning="Не удалось сохранить разбор: ${it.message}" }
+                publish()
+            }
+        }
+    }
 
     private fun append(token: String, frames: List<FrameEvidence>) {
         if (frames.isEmpty()) return
@@ -161,13 +208,16 @@ class SessionController(application: Application) {
                 service.current?.let { if(journal.reconcileInitialStart(database,it.id)) service.reloadAfterRecovery() }
                 transition(previous)
                 publish()
+                maybeReviewPaused()
             } catch (error: Exception) { fail(error, previous) }
         }
     }
     private fun publish(error: String? = null) {
         val summary = service.current?.let { journal.summary(it.id) } ?: JournalSummary()
         val current = service.current?.copy(uncertainties = summary.issues.filter { dev.chessvision.app.journal.blocksProtocol(it.state) })
-        val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning, handoff)
+        val moments=if(current!=null && service.runToken==null) reviewMoments(database,current) else emptyList()
+        val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning, handoff,
+            moments,postGameAnalysis.takeIf { analysisGameId==current?.id && service.runToken==null })
         main.post { state = next; listeners.toList().forEach { it(next) } }
     }
     private fun fail(error: Exception, previous: String? = service.runToken) {

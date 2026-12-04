@@ -52,6 +52,7 @@ class CameraSession(
     private val onAligned: () -> Unit = {},
     private val onVideo: (SavedVideo) -> Unit = {},
     private val onReview: (ReviewedBatch) -> Unit = {},
+    private val previewOnly: Boolean = false,
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
@@ -165,7 +166,7 @@ class CameraSession(
                     Log.i(tag,"SESSION_BOARD_MATCHED")
                     lastGame = tracker.snapshot() // Saved hints are re-derived only after fresh alignment.
                     val alignedEpoch = historyEpoch
-                    main.post { if (!closed && historyEpoch == alignedEpoch) { onAligned(); onStatus("Камера активна · ходы сохраняются") } }
+                    main.post { if (!closed && historyEpoch == alignedEpoch) { onAligned(); onStatus(if(previewOnly) "Позиция сверена · можно начинать" else "Камера активна · ходы сохраняются") } }
                 }
                 if (aligned) {
                     val probabilities = result.probabilities
@@ -193,7 +194,7 @@ class CameraSession(
                     if (aligned) lastGame else null, measured,
                     identities.indexOfLast { it === result.probabilities }, clip?.file,
                     clip?.let { (now - it.elapsed).takeIf { offset -> offset >= 0 } }, historyEpoch=historyEpoch))
-                if (roiProbe == null) reviewer.offer(sequence,now,image.imageInfo.timestamp,historyEpoch,
+                if (roiProbe == null && !previewOnly) reviewer.offer(sequence,now,image.imageInfo.timestamp,historyEpoch,
                     kind in setOf("CONFLICT","UNALIGNED"),result.fit,result.observation?.geometrySource ?: "unknown") {
                     val rotation=image.imageInfo.rotationDegrees
                     if(rotation==0) bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888,false)

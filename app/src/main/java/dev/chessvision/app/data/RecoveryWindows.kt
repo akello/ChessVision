@@ -1,7 +1,7 @@
 package dev.chessvision.app.data
 
 /** Order comes from durable insertion order, never wall clocks from different boots. */
-class RecoveryWindows(private val db: GameDatabase) {
+class RecoveryWindows(private val db: GameDatabase, private val paused: Boolean = false) {
     private val dao get()=db.journal()
     fun eligible(issue: ProtocolIssueRow, activeRunId: String): List<JournalRunRow>? {
         if (!supported(issue)) return null
@@ -11,13 +11,13 @@ class RecoveryWindows(private val db: GameDatabase) {
         val last=runs.indexOfFirst { it.id==activeRunId }
         if (first<0 || last<first || last-first>=4 || last!=runs.lastIndex) return null
         val window=runs.subList(first,last+1)
-        if (window.last().endedWallMs!=null || window.dropLast(1).any { it.endedWallMs==null }) return null
+        if ((window.last().endedWallMs!=null) != paused || window.dropLast(1).any { it.endedWallMs==null }) return null
         val revisions=dao.revisions(issue.gameId)
         val boundary=window.first().revisionAtStart
         if (boundary>revisions.size) return null
         // Schema-2 runs have no boundary: conservatively examine every manual decision.
         if (revisions.drop(boundary.coerceAtLeast(0).toInt()).any {
-                it.origin in setOf("MANUAL_REPLACE","MANUAL_EDIT","FINISH") }) return null
+                it.origin.startsWith("MANUAL_") || it.origin=="FINISH" }) return null
         return window
     }
     fun supported(issue: ProtocolIssueRow) = issue.reason in setOf("NO_GEOMETRY","NO_OBSERVATION","CONFLICT","UNALIGNED","FRAME_GAP","PROCESS_INTERRUPTED","CAPTURE_PAUSED","REVIEW_TAIL")

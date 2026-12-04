@@ -21,7 +21,7 @@ import dev.chessvision.app.ui.ChessVisionScreen
 import dev.chessvision.app.vision.NanoChessQEngine
 
 class MainActivity : ComponentActivity() {
-    private lateinit var previewView: PreviewView
+    private var previewView by mutableStateOf<PreviewView?>(null)
     private val controller get() = (application as ChessVisionApplication).sessions
     private var camera: CameraSession? = null
     private var cameraToken: String? = null
@@ -32,6 +32,8 @@ class MainActivity : ComponentActivity() {
     private var uiState by mutableStateOf(CameraUiState())
     private var pendingExport: String? = null
     private var preparingExport = false
+    private var preparingGameId by mutableStateOf<String?>(null)
+    private var autoVideo = false
     private val createDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val source = ExportFiles.pending(this, pendingExport)
         pendingExport = null
@@ -48,23 +50,21 @@ class MainActivity : ComponentActivity() {
         }
     }
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) controller.resume() else uiState=uiState.copy(status="Нужен доступ к камере")
+        if (granted) prepareCamera() else uiState=uiState.copy(status="Для подготовки нужен доступ к камере")
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingExport = savedInstanceState?.getString("pendingExport")
-        previewView=PreviewView(this).apply {
-            // TextureView stays inside the scrolling Compose layout on foldable devices.
-            implementationMode=PreviewView.ImplementationMode.COMPATIBLE
-        }
+        previewView=newPreview()
         setContent {
-            ChessVisionScreen(previewView,uiState,sessions,
-                onNew={controller.create()},onOpen={controller.open(it)},onResume={requestResume()},
-                onPause={controller.pause()},onFinish={result, decision, basis -> controller.finish(result, decision, basis)},
+            ChessVisionScreen(requireNotNull(previewView),uiState,sessions,
+                preparing=preparingGameId!=null,
+                onNew={cancelPreparation();controller.create()},onOpen={cancelPreparation();controller.open(it)},onPrepare={requestPrepare()},
+                onCancelPreparation=::cancelPreparation,onStart=::beginRecording,onPause=::stopAutonomous,
+                onFinish={result, decision, basis -> controller.finish(result, decision, basis)},
                 onEdit={edit, discard -> controller.applyEdit(edit, discard)},onExport=::export,
-                onRecord={camera?.startRecording()},onStop={camera?.stopRecording()},
-                onCorrect={controller.correct(it)})
+                onReview={controller.resolveReview(it)})
         }
         // Deliberate debug-only fixture import, distinct from normal launch/restore.
         val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -117,6 +117,9 @@ class MainActivity : ComponentActivity() {
         sessions=state
         val game=state.current
         if(game!=null) uiState=uiState.copy(game=game.snapshot())
+        if(state.error!=null) preparingGameId=null
+        if(preparingGameId!=null && state.runToken==null && state.error==null && preparingGameId==game?.id) return
+        if(state.runToken!=null) preparingGameId=null
         if(state.runToken==null || state.error!=null) {
             stopCamera()
             uiState=uiState.copy(ready=false,aligned=false,recording=false,position=null,
@@ -136,26 +139,62 @@ class MainActivity : ComponentActivity() {
             camera?.acceptRecovery(it.epoch,it.moves,it.historical)
         }
     }
-    private fun requestResume() {
-        if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) controller.resume()
+    private fun requestPrepare() {
+        if(checkSelfPermission(Manifest.permission.CAMERA)==PackageManager.PERMISSION_GRANTED) prepareCamera()
         else permission.launch(Manifest.permission.CAMERA)
     }
-    private fun startCamera(state: SessionState) {
-        val game=state.current ?: return
-        val token=state.runToken ?: return
+    private fun prepareCamera() {
+        val game=sessions.current ?: return
+        if(sessions.runToken!=null || game.status==SessionStatus.FINISHED) return
+        preparingGameId=game.id
+        startCamera(sessions,previewOnly=true)
+    }
+    private fun cancelPreparation() {
+        if(preparingGameId!=null) {
+            preparingGameId=null;stopCamera();controller.pause()
+            uiState=uiState.copy(ready=false,position=null,status="Партия сохранена")
+        }
+    }
+    private fun beginRecording(withVideo: Boolean) {
+        if(preparingGameId!=sessions.current?.id || !uiState.ready || uiState.position==null ||
+            android.os.SystemClock.elapsedRealtime()-uiState.lastFrameAtMs !in 0..3000) return
+        if(filesDir.usableSpace < (if(withVideo) 256L else 64L)*1024*1024) {
+            uiState=uiState.copy(status="Недостаточно свободного места. Освободите память перед записью.");return
+        }
+        autoVideo=withVideo
+        uiState=uiState.copy(videoExpected=withVideo)
+        controller.resume()
+    }
+    private fun stopAutonomous() {
+        val token=sessions.runToken
+        autoVideo=false
         stopCamera()
+        controller.pause(token)
+    }
+    private fun newPreview() = PreviewView(this).apply {
+        implementationMode=PreviewView.ImplementationMode.COMPATIBLE
+        scaleType=PreviewView.ScaleType.FIT_CENTER
+    }
+    private fun startCamera(state: SessionState, previewOnly: Boolean = false) {
+        val game=state.current ?: return
+        val token=if(previewOnly) "preview:${java.util.UUID.randomUUID()}" else state.runToken ?: return
+        stopCamera()
+        // A CameraX session owns a distinct view. Compose may still be disposing the
+        // preparation branch when the recording branch is inserted.
+        previewView=newPreview()
         cameraToken=token
         appliedRecoveryEpoch=0
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiState=uiState.copy(ready=false,aligned=false,recording=false,inferences=0,inferenceMs=0.0,
-            status="Сверяем позицию · наблюдения сохраняются")
+            position=null,lastFrameAtMs=0,startedAtMs=android.os.SystemClock.elapsedRealtime(),
+            status=if(previewOnly) "Расположите всю доску в кадре" else "Запускаем автономную запись…")
         var engine: NanoChessQEngine?=null
         try {
             val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
             engine=NanoChessQEngine(this,if(debug && intent.getBooleanExtra("captureInput",false))
                 java.io.File(filesDir,"nano-diagnostic") else null)
             fun update(action: () -> Unit) { if(foreground && cameraToken==token) action() }
-            camera=CameraSession(this,previewView,engine,
+            camera=CameraSession(this,requireNotNull(previewView),engine,
                 roiComparisonOutput=if(debug && (intent.getBooleanExtra("compareRoi",false) || intent.getBooleanExtra("compareFullFrame",false)))
                     java.io.File(filesDir,"roi-sequence.jsonl") else null,
                 compareFullFrame=debug && intent.getBooleanExtra("compareFullFrame",false),
@@ -163,22 +202,25 @@ class MainActivity : ComponentActivity() {
                 diagnosticOutput=if(debug && intent.getBooleanExtra("captureProbabilities",false))
                     java.io.File(filesDir,"tracker-probabilities.tsv") else null,
                 onStatus={value -> update { uiState=uiState.copy(status=value) }},
-                onReady={update { uiState=uiState.copy(ready=true) }},
+                onReady={update {
+                    uiState=uiState.copy(ready=true)
+                    if(!previewOnly && autoVideo) { autoVideo=false;window.decorView.post { if(cameraToken==token) camera?.startRecording() } }
+                }},
                 onAligned={update { uiState=uiState.copy(aligned=true) }},
                 onInference={count,ms -> update { uiState=uiState.copy(inferences=count,inferenceMs=ms) }},
-                onPosition={value -> update { uiState=uiState.copy(position=value) }},
-                onEvidence={frame -> controller.evidence(token,frame)},
-                onReview={batch -> controller.review(token,batch)},
+                onPosition={value -> update { uiState=uiState.copy(position=value,lastFrameAtMs=android.os.SystemClock.elapsedRealtime()) }},
+                onEvidence={frame -> if(!previewOnly) controller.evidence(token,frame)},
+                onReview={batch -> if(!previewOnly) controller.review(token,batch)},
                 onRecording={active,file -> update { uiState=uiState.copy(recording=active,savedFile=file ?: uiState.savedFile) }},
-                onVideo={clip -> controller.video(game.id,clip)},
+                onVideo={clip -> if(!previewOnly) controller.video(game.id,clip)},previewOnly=previewOnly,
             ).also { it.start() }
         } catch(error: Exception) {
             engine?.close()
             camera=null
-            controller.evidence(token, dev.chessvision.app.journal.FrameEvidence(1,
+            if(!previewOnly) controller.evidence(token, dev.chessvision.app.journal.FrameEvidence(1,
                 android.os.SystemClock.elapsedRealtime(), System.currentTimeMillis(), 0,
                 "CAMERA_ERROR", game.snapshot(), null, emptyList(), -1))
-            controller.pause(token)
+            if(!previewOnly) controller.pause(token)
             uiState=uiState.copy(status="Не удалось открыть камеру: ${error.message}")
         }
     }
@@ -190,9 +232,13 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         foreground=false
         val token=cameraToken ?: sessions.runToken
+        val wasPreparing=preparingGameId!=null
+        preparingGameId=null;autoVideo=false
         unsubscribe?.invoke();unsubscribe=null
         stopCamera()
-        if(token!=null) controller.pause(token)
+        // Also cancel a resume command queued just before leaving preparation.
+        // On an idle preview this is a no-op; it creates neither a run nor an issue.
+        if(wasPreparing || token!=null) controller.pause(if(wasPreparing) null else token)
         super.onStop()
     }
 }
