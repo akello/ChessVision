@@ -191,6 +191,25 @@ class HistoryRecoveryTest {
         val result=solver().recover(start,frames(start))
         assertEquals("AMBIGUOUS",result.status) // Includes Nf3 Nf6 Ng1 Ng8, among others.
     }
+    @Test fun orderedCheckpointsStillPermitHiddenCyclesWithinSixPlies() {
+        val sparse="7k/7p/8/8/8/8/P7/7K w - - 0 1"
+        val observations=frames(GameHistory.replay(sparse,"a3").fen)+
+            frames(GameHistory.replay(sparse,"a3 h6").fen,3,2400)
+        val result=solver(6).recover(sparse,observations)
+        assertEquals("AMBIGUOUS",result.status)
+        assertTrue(result.paths>1); assertTrue(result.sans.isEmpty())
+    }
+    @Test fun laterPauseRequiresMoreEvidenceThanCastleAndBishopDevelopment() {
+        val anchor=GameHistory.replay(start,"e4 e5 Nf3 Nc6 Bb5 a6 Bxc6").fen
+        val moves=listOf("dxc6","O-O","Bg4","h3")
+        val observations=moves.indices.map { i ->
+            frames(GameHistory.replay(anchor,moves.take(i+1).joinToString(" ")).fen,i*2+1L,1000+i*2000L)
+        }
+        val ambiguous=solver(6).recover(anchor,observations.take(3).flatten())
+        assertEquals("AMBIGUOUS",ambiguous.status); assertTrue(ambiguous.sans.isEmpty())
+        val proof=solver(6).recover(anchor,observations.flatten())
+        assertEquals("UNIQUE",proof.status); assertEquals(moves,proof.sans)
+    }
     @Test fun differentRunsNeverSupplyHalfOfEachOthersWitnessPair() {
         val f=frames(GameHistory.replay(start,"e4 d5 exd5").fen)
         assertEquals("WAITING_FOR_EVIDENCE",solver().recover(start,listOf(f[0].copy(runId="old"),f[1].copy(runId="new"))).status)

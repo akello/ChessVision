@@ -133,6 +133,9 @@ class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int =
         }
         val targets=listOf(target,target.reversed()).map { mask(it,'W') to mask(it,'b') }
         val checkpointTargets=checkpoints.map { c -> listOf(c.last.key,c.last.key.reversed()).map { mask(it,'W') to mask(it,'b') } }
+        val orderedBound = if (checkpoints.size > 1) CheckpointBound(checkpointTargets,
+            board.getCastleRight(Side.WHITE) != CastleRight.NONE,
+            board.getCastleRight(Side.BLACK) != CastleRight.NONE) else null
         fun pathLabels(): List<String> {
             val replay=Board().apply { loadFromFen(anchorFen) }
             return listOf(labels(anchorFen)) + moves.map { check(replay.doMove(it));labels(replay.fen) }
@@ -171,6 +174,10 @@ class HistoryRecovery(private val maxPlies: Int = 6, private val maxNodes: Int =
                     java.lang.Long.bitCount(black and b.inv()) <= blackTurns + blackCastle + blackLost
             }
             if (!reachable(targets) || (next < checkpointTargets.size && !reachable(checkpointTargets[next]))) return
+            if (next < checkpointTargets.size && orderedBound?.reachable(white, black,
+                    if (board.sideToMove == Side.WHITE) 0 else 1, next, remaining,
+                    board.getCastleRight(Side.WHITE) != CastleRight.NONE,
+                    board.getCastleRight(Side.BLACK) != CastleRight.NONE) == false) return
             for (move in board.legalMoves()) {
                 check(board.doMove(move))
                 moves += move

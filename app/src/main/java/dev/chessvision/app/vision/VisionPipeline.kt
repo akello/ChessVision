@@ -27,10 +27,13 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
     private var preferredAlternative: AlternativePieceInput? = null
     private var corroboratingAlternative: AlternativePieceInput? = null
     private var searchCursor = 0
+    private var journalAlternative: AlternativePieceInput? = null
+    private var journalCursor = 0
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long,
         onMeasured: ((String, ChessQObservation) -> Unit)? = null,
         recoveryKey: ((FloatArray) -> String?)? = null,
+        journalKey: ((FloatArray) -> String?)? = null,
         acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
         val primary = analyzePrimary(bitmap, rotationDegrees, nowMs, onMeasured)
         val p = primary.probabilities ?: return primary
@@ -41,8 +44,27 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         val primaryRecovery = if (primaryAccepted) recoveryKey?.invoke(p) else null
         val witnesses = mutableMapOf<String, AlternativePieceInput?>()
         primaryRecovery?.let { witnesses[it] = null }
-        if (preferredAlternative == null && primaryAccepted && primaryRecovery == null)
-            return primary.copy(inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6)
+        if (preferredAlternative == null && primaryAccepted && primaryRecovery == null) {
+            // A consistent live frame normally needs no alternative. An open historical
+            // dispute does: retain one extra SAME-frame measurement in the journal only.
+            // This does not choose the live reading or preserve any tensor across frames.
+            var attempts = 0
+            val key = journalKey?.invoke(p)
+            val available = classifier.alternativeInputs.filter { it.label != observation.pieceInput }
+            if (key != null && available.isNotEmpty()) {
+                val input = journalAlternative?.takeIf { it in available } ?: available[journalCursor % available.size]
+                journalCursor = (available.indexOf(input) + 1) % available.size
+                journalAlternative = null
+                attempts++
+                classifier.classifyAlternative(bitmap, rotationDegrees, observation, input)?.let { candidate ->
+                    onMeasured?.invoke("journal:${input.name}", candidate)
+                    if (BoardGeometry.goodFit(candidate.effectiveFit) && journalKey.invoke(candidate.classes) == key)
+                        journalAlternative = input
+                }
+            }
+            return primary.copy(inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6,
+                inferenceCount = primary.inferenceCount + attempts, alternativeAttempted = attempts > 0)
+        }
         var alternative: ChessQObservation? = null
         var attempts = 0
         // Bound CPU work per frame. Continue unsuccessful searches on the NEXT fresh

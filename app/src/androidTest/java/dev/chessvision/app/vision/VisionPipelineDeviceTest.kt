@@ -5,6 +5,47 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class VisionPipelineDeviceTest {
+    @Test fun disputeCorroborationIsFreshJournalOnlyAndStopsWhenNotRequested() {
+        val fit=BoardFit(listOf(Point(20.0,20.0),Point(380.0,20.0),Point(380.0,380.0),Point(20.0,380.0)),64,.2)
+        val primary=FloatArray(832){ if(it%13==0) 1f else 0f }
+        var alternatives=0
+        var goodGeometry=true
+        var seenBitmap: Bitmap?=null
+        val classifier=object: FrameClassifier {
+            override fun classify(bitmap: Bitmap,rotationDegrees: Int,roi: Roi?): ChessQObservation {
+                seenBitmap=bitmap
+                return ChessQObservation(primary,FloatArray(128),FloatArray(192){Float.NaN},1.0,
+                    Roi(0.0,0.0,400.0,400.0),400,400,effectiveFit=if(goodGeometry) fit else null,pieceInput="board-crop")
+            }
+            override fun classifyAlternative(bitmap: Bitmap, rotationDegrees: Int, validated: ChessQObservation): ChessQObservation {
+                assertSame(seenBitmap,bitmap); alternatives++
+                return validated.copy(classes=primary.copyOf().apply { this[0]=.75f },pieceInput="full-frame")
+            }
+            override fun close()=Unit
+        }
+        val image=Bitmap.createBitmap(400,400,Bitmap.Config.ARGB_8888)
+        try {
+            val pipeline=VisionPipeline(classifier)
+            val measured=mutableListOf<ChessQObservation>()
+            repeat(2) { n ->
+                val result=pipeline.analyze(image,0,n*600L,onMeasured={_,o->measured+=o},
+                    journalKey={if(it===primary) "original" else "different"},acceptsObservation={true})
+                assertSame(primary,result.probabilities) // Even contradictory extra evidence never replaces live data.
+                assertEquals("board-crop",result.observation!!.pieceInput)
+            }
+            assertEquals(2,alternatives); assertEquals(4,measured.size)
+            assertNotSame(measured[1].classes,measured[3].classes)
+            pipeline.analyze(image,0,1200,acceptsObservation={true})
+            assertEquals(2,alternatives) // Dispute cleared; no extra CPU work.
+            goodGeometry=false
+            pipeline.analyze(image,0,2000,journalKey={"same"},acceptsObservation={true})
+            assertEquals(2,alternatives) // Bad geometry cannot authorize corroboration.
+            goodGeometry=true
+            VisionPipeline(classifier,preferFullFrame=false).analyze(image,0,2600,
+                journalKey={"same"},acceptsObservation={true})
+            assertEquals(2,alternatives) // Upstream/raw mode unchanged.
+        } finally { image.recycle() }
+    }
     @Test fun usesValidatedGeometryAndExpiresRoiWhenObservationsAreMissing() {
         val fit = BoardFit(listOf(Point(50.0, 50.0), Point(350.0, 50.0),
             Point(350.0, 350.0), Point(50.0, 350.0)), 64, 0.3)

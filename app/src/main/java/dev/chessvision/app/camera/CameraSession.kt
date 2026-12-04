@@ -76,6 +76,7 @@ class CameraSession(
     private var frameSequence = 0L
     @Volatile private var historyEpoch = 0L
     @Volatile private var closed = false
+    @Volatile var needsRecoveryEvidence = false
     private var lastAnalyzedAt = 0L
     private var inferenceCount = 0
     private var analyzedFrames = 0
@@ -153,6 +154,7 @@ class CameraSession(
                             observation.classes.takeIf { p -> p.size == 832 && p.all { it.isFinite() } }?.copyOf())
                     },
                     recoveryKey = if (roiProbe == null) { p -> legalObservations.recoveryKey(fen, p) } else null,
+                    journalKey = if (roiProbe == null && needsRecoveryEvidence) { p -> legalObservations.uniquePlacement(fen, p) } else null,
                     acceptsObservation = if (roiProbe == null) { p ->
                         if (!resumeGate.matched) resumeGate.accepts(p) else legalObservations.matches(fen, p)
                     } else null)

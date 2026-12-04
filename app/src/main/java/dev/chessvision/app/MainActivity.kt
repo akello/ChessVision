@@ -127,6 +127,9 @@ class MainActivity : ComponentActivity() {
                     else -> "Партия сохранена · пауза"
                 })
         } else if(foreground && cameraToken!=state.runToken) startCamera(state)
+        camera?.needsRecoveryEvidence = game?.uncertainties?.any {
+            dev.chessvision.app.journal.blocksProtocol(it.state)
+        } == true
         state.recovery?.takeIf { it.token == cameraToken && it.epoch > appliedRecoveryEpoch }?.let {
             appliedRecoveryEpoch = it.epoch
             uiState = uiState.copy(aligned=false,status="История восстановлена · сверяем свежие кадры")
