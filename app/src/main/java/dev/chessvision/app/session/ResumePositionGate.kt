@@ -7,7 +7,7 @@ import dev.chessvision.app.game.ObservationTiming
 /** Three fresh full-board observations before any tracker update after resume.
  * The saved candidate may explain the physical board, but is never injected into history.
  */
-class ResumePositionGate(private val saved: BayesianMoveTracker.Snapshot) {
+class ResumePositionGate(private val saved: BayesianMoveTracker.Snapshot, private val allowLegalContinuation: Boolean = false) {
     private val matcher = LegalObservationMatcher()
     private val permitted = buildSet {
         add(labels(saved.fen))
@@ -21,7 +21,7 @@ class ResumePositionGate(private val saved: BayesianMoveTracker.Snapshot) {
         private set
     fun observe(probabilities: FloatArray?, nowMs: Long): Boolean {
         if (matched) return true
-        val value = probabilities?.let { matcher.uniquePlacement(saved.fen,it) }?.takeIf { it in permitted }
+        val value = probabilities?.let { matcher.uniquePlacement(saved.fen,it) }?.takeIf { allowLegalContinuation || it in permitted }
         if (value == null) { count=0; target=null; last=null; return false }
         if (value != target || last == null || nowMs < last!! || nowMs-last!! > ObservationTiming.MAX_FRAME_INTERVAL_MS) {
             count=0; since=nowMs; target=value
@@ -31,7 +31,7 @@ class ResumePositionGate(private val saved: BayesianMoveTracker.Snapshot) {
         matched=count>=3 && nowMs-since>=500
         return matched
     }
-    fun accepts(p: FloatArray) = matcher.uniquePlacement(saved.fen,p) in permitted
+    fun accepts(p: FloatArray) = matcher.uniquePlacement(saved.fen,p)?.let { allowLegalContinuation || it in permitted } == true
     private fun labels(fen: String) = buildString {
         for(c in fen.substringBefore(' ')) when { c=='/' -> Unit; c.isDigit() -> repeat(c.digitToInt()){append('.')}; else -> append(c) }
     }

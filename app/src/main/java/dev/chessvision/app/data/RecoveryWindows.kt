@@ -20,15 +20,29 @@ class RecoveryWindows(private val db: GameDatabase) {
                 it.origin in setOf("MANUAL_REPLACE","MANUAL_EDIT","FINISH") }) return null
         return window
     }
-    fun supported(issue: ProtocolIssueRow) = issue.reason in setOf("NO_GEOMETRY","NO_OBSERVATION","CONFLICT","UNALIGNED","FRAME_GAP","PROCESS_INTERRUPTED","CAPTURE_PAUSED")
+    fun supported(issue: ProtocolIssueRow) = issue.reason in setOf("NO_GEOMETRY","NO_OBSERVATION","CONFLICT","UNALIGNED","FRAME_GAP","PROCESS_INTERRUPTED","CAPTURE_PAUSED","REVIEW_TAIL")
     fun startSequence(issue: ProtocolIssueRow): Long = issue.startSequence ?: when {
         issue.reason in setOf("PROCESS_INTERRUPTED","CAPTURE_PAUSED") -> dao.lastFrame(issue.runId)?.sequence ?: 1
         else -> issue.id.substringAfterLast(':').toLongOrNull()?.let { if(issue.reason=="FRAME_GAP") (it-1).coerceAtLeast(1) else it } ?: 1
     }
+    /** Reviewed tensors replace only the interpretation of their exact source sample in this view. */
+    fun evidence(issue: ProtocolIssueRow, activeRunId: String, reviewEndpoint: Long? = null): Sequence<dev.chessvision.app.recovery.RecoveryFrame>? {
+        val rows=load(issue,activeRunId,reviewEndpoint) ?: return null
+        return rows.chunked(64).flatMap { page ->
+            val reviews=if(reviewEndpoint==null) emptyMap() else page.groupBy { it.runId }.flatMap { (run,group) ->
+                dao.reviews(run,group.first().sequence,group.last().sequence).map { (it.runId to it.sequence) to it }
+            }.toMap()
+            page.map { row ->
+                val review=reviews[row.runId to row.sequence]
+                dev.chessvision.app.recovery.RecoveryFrame(row.sequence,row.elapsedMs,row.imageTimestampNs,
+                    (review?.evidence ?: row.evidence)?.let(dev.chessvision.app.journal.EvidenceCodec::decode) ?: emptyList(),row.runId,review?.batchId)
+            }
+        }
+    }
     /** Read on the recovery worker, with fixed endpoints and bounded pages, never a tail sample. */
-    fun load(issue: ProtocolIssueRow, activeRunId: String): Sequence<JournalFrameRow>? {
+    fun load(issue: ProtocolIssueRow, activeRunId: String, reviewEndpoint: Long? = null): Sequence<JournalFrameRow>? {
         val runs=eligible(issue,activeRunId) ?: return null
-        val endpoints=runs.map { dao.lastFrame(it.id)?.sequence }
+        val endpoints=runs.map { if(it.id==activeRunId && reviewEndpoint!=null) reviewEndpoint else dao.lastFrame(it.id)?.sequence }
         if (endpoints.last()==null) return null
         val start=startSequence(issue)
         return sequence {

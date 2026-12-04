@@ -11,7 +11,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** One process-owned writer serializes game commands and bounded evidence batches. */
-data class RecoveryHandoff(val token: String, val epoch: Long, val moves: String)
+data class RecoveryHandoff(val token: String, val epoch: Long, val moves: String, val historical: Boolean = false)
 data class SessionState(val loaded: Boolean = false, val games: List<SavedGame> = emptyList(),
     val current: SavedGame? = null, val runToken: String? = null, val error: String? = null,
     val journal: JournalSummary = JournalSummary(), val journalWarning: String? = null,
@@ -95,6 +95,21 @@ class SessionController(application: Application) {
             journal.start(next, requireNotNull(service.current), SystemClock.elapsedRealtime(), System.currentTimeMillis())
         }
     }
+    fun review(token: String, batch: ReviewedBatch) {
+        worker.execute {
+            if(service.runToken!=token || batch.historyEpoch!=historyEpoch || lost!=null) return@execute
+            flushFrames()
+            if(service.runToken!=token || batch.historyEpoch!=historyEpoch || lost!=null) return@execute
+            if(runCatching { journal.storeReview(database,token,batch) }.onFailure {
+                journalWarning="Не удалось сохранить фоновую проверку: ${it.message}"
+                publish()
+            }.getOrDefault(false)) {
+                android.util.Log.i("ChessVision","LITE_REVIEW_SAVED batch=${batch.id}")
+                lastRecoveryAttempt=0
+                maybeRecover()
+            }
+        }
+    }
     private fun maybeRecover() {
         val token = service.runToken ?: return
         val game = service.current ?: return
@@ -106,12 +121,11 @@ class SessionController(application: Application) {
         lastRecoveryAttempt = now
         val basis = HistoryBasis.of(game)
         val revisions = database.journal().revisionCount(game.id)
+        val reviewEnd=database.journal().lastReview(token)?.takeIf { it.historyEpoch==historyEpoch && now-it.completedElapsedMs in 0..30000 }?.sequence
         recoveryBusy = true
         recoveryWorker.execute {
             val result = runCatching {
-                val rows = RecoveryWindows(database).load(issue,token)
-                val frames = rows?.map { RecoveryFrame(it.sequence,it.elapsedMs,it.imageTimestampNs,
-                    it.evidence?.let(EvidenceCodec::decode) ?: emptyList(),it.runId) }
+                val frames = RecoveryWindows(database).evidence(issue,token,reviewEnd)
                 if (frames == null) RecoveryResult("WINDOW_LIMIT") else HistoryRecovery().recover(issue.anchorFen,frames)
             }
             worker.execute {
@@ -119,7 +133,7 @@ class SessionController(application: Application) {
                 result.onSuccess { proof ->
                     android.util.Log.i("ChessVision", "RECOVERY status=${proof.status} nodes=${proof.nodes} paths=${proof.paths}")
                     if (proof.status != "UNIQUE" || proof.lastRunId != token || service.runToken != token ||
-                        SystemClock.elapsedRealtime()-proof.lastElapsedMs !in 0..3000) return@onSuccess
+                        SystemClock.elapsedRealtime()-proof.lastElapsedMs !in 0..(if(proof.historical) 30000 else 3000)) return@onSuccess
                     try {
                         // Flush any history changes made while search ran, then recheck the basis.
                         recoveryBusy = true
@@ -128,7 +142,7 @@ class SessionController(application: Application) {
                             service.reloadAfterRecovery()
                             journal.resetAfterRecovery(token)
                             historyEpoch++
-                            handoff = RecoveryHandoff(token,historyEpoch,requireNotNull(service.current).snapshot().moves)
+                            handoff = RecoveryHandoff(token,historyEpoch,requireNotNull(service.current).snapshot().moves,proof.historical)
                             android.util.Log.i("ChessVision", "RECOVERY_APPLIED epoch=$historyEpoch moves=${handoff!!.moves}")
                             publish()
                         }

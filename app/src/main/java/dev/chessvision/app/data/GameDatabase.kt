@@ -34,8 +34,8 @@ interface GameDao {
     @Query("UPDATE videos SET status='INTERRUPTED', error='Запись прервана завершением процесса' WHERE status='RECORDING'") fun interruptVideos()
 }
 
-@Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class, JournalRunRow::class, JournalFrameRow::class, ProtocolIssueRow::class, HistoryRevisionRow::class],
-    version = 3, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)])
+@Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class, JournalRunRow::class, JournalFrameRow::class, ProtocolIssueRow::class, HistoryRevisionRow::class, ReviewFrameRow::class],
+    version = 4, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
 abstract class GameDatabase : RoomDatabase() {
     abstract fun games(): GameDao
     abstract fun journal(): JournalDao

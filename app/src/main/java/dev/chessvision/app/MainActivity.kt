@@ -130,7 +130,7 @@ class MainActivity : ComponentActivity() {
         state.recovery?.takeIf { it.token == cameraToken && it.epoch > appliedRecoveryEpoch }?.let {
             appliedRecoveryEpoch = it.epoch
             uiState = uiState.copy(aligned=false,status="История восстановлена · сверяем свежие кадры")
-            camera?.acceptRecovery(it.epoch,it.moves)
+            camera?.acceptRecovery(it.epoch,it.moves,it.historical)
         }
     }
     private fun requestResume() {
@@ -165,6 +165,7 @@ class MainActivity : ComponentActivity() {
                 onInference={count,ms -> update { uiState=uiState.copy(inferences=count,inferenceMs=ms) }},
                 onPosition={value -> update { uiState=uiState.copy(position=value) }},
                 onEvidence={frame -> controller.evidence(token,frame)},
+                onReview={batch -> controller.review(token,batch)},
                 onRecording={active,file -> update { uiState=uiState.copy(recording=active,savedFile=file ?: uiState.savedFile) }},
                 onVideo={clip -> controller.video(game.id,clip)},
             ).also { it.start() }

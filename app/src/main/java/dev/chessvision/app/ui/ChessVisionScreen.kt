@@ -108,6 +108,7 @@ fun ChessVisionScreen(
                                 "CAMERA_ERROR" -> "камера недоступна"
                                 "ANALYSIS_ERROR" -> "ошибка анализа кадра"
                                 "PROCESS_INTERRUPTED" -> "процесс приложения прерван"
+                                "REVIEW_TAIL" -> "ожидается проверка продолжения после восстановления"
                                 "CAPTURE_PAUSED" -> "перерыв в работе камеры"
                                 "EVIDENCE_LIMIT" -> "ограничение хранения наблюдений"
                                 "JOURNAL_WRITE_FAILED" -> "ошибка записи наблюдений"

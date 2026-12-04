@@ -51,6 +51,7 @@ class CameraSession(
     savedProvisional: String? = null,
     private val onAligned: () -> Unit = {},
     private val onVideo: (SavedVideo) -> Unit = {},
+    private val onReview: (ReviewedBatch) -> Unit = {},
 ) : AutoCloseable {
     private val tag = "ChessVision"
     private val main = Handler(Looper.getMainLooper())
@@ -64,6 +65,7 @@ class CameraSession(
     private var resumeGate = ResumePositionGate(tracker.snapshot().copy(provisionalSan = savedProvisional))
     private var provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
     private val legalObservations = dev.chessvision.app.game.LegalObservationMatcher()
+    private val reviewer = dev.chessvision.app.vision.AsyncLiteReviewer(activity.applicationContext,onReview)
     private var lastGame = tracker.snapshot()
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
@@ -189,6 +191,13 @@ class CameraSession(
                     if (aligned) lastGame else null, measured,
                     identities.indexOfLast { it === result.probabilities }, clip?.file,
                     clip?.let { (now - it.elapsed).takeIf { offset -> offset >= 0 } }, historyEpoch=historyEpoch))
+                if (roiProbe == null) reviewer.offer(sequence,now,image.imageInfo.timestamp,historyEpoch,
+                    kind in setOf("CONFLICT","UNALIGNED"),result.fit,result.observation?.geometrySource ?: "unknown") {
+                    val rotation=image.imageInfo.rotationDegrees
+                    if(rotation==0) bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888,false)
+                    else android.graphics.Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
+                        android.graphics.Matrix().apply { postRotate(rotation.toFloat()) },true)
+                }
                 inferenceCount += result.inferenceCount
                 analyzedFrames++
                 if (analyzedFrames == 1 || inferenceCount - lastReportedInferenceCount >= 40) {
@@ -222,12 +231,13 @@ class CameraSession(
     }
 
     /** Rebase the tracker on its analysis executor; keep CameraX/video and measured geometry alive. */
-    fun acceptRecovery(epoch: Long, moves: String) {
+    fun acceptRecovery(epoch: Long, moves: String, historical: Boolean = false) {
         if (closed) return
         executor.execute {
             if (closed || epoch <= historyEpoch) return@execute
+            reviewer.invalidate()
             lastGame = tracker.replaceMoves(moves)
-            resumeGate = ResumePositionGate(lastGame)
+            resumeGate = ResumePositionGate(lastGame,allowLegalContinuation=historical)
             provisionalFilter = dev.chessvision.app.game.ProvisionalMoveFilter()
             historyEpoch = epoch
             Log.i(tag,"RECOVERY_CAMERA_REBASED epoch=$epoch")
@@ -286,6 +296,7 @@ class CameraSession(
 
     override fun close() {
         closed = true
+        reviewer.close()
         stopRecording()
         analysis?.clearAnalyzer()
         provider?.unbindAll()

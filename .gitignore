@@ -12,3 +12,5 @@ hs_err_pid*.log
 __pycache__/
 
 .kotlin/
+
+app/src/main/assets/chessq-lite-v6.onnx

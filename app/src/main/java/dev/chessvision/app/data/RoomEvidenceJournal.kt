@@ -99,6 +99,8 @@ class RoomEvidenceJournal(private val db: GameDatabase,
         reducers.clear()
     }
     fun resetAfterRecovery(runId: String) { reducers[runId] = DisputeTracker(runId) }
+    internal fun canRetainReview(gameId: String, bytes: Long) = dao.bytes(gameId)+bytes<=gameByteLimit &&
+        dao.totalBytes()+bytes<=globalByteLimit && spaceAvailable()
     fun summary(gameId: String) = JournalSummary(dao.count(gameId), dao.bytes(gameId), dao.revisionCount(gameId),
         dao.limited(gameId), dao.issues(gameId).map { it.toDomain() })
 }
@@ -115,10 +117,25 @@ fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision
             db.journal().issues(game.id).find { it.id == issue.id } != issue || result.status != "UNIQUE") return@runInTransaction
         val window = RecoveryWindows(db).eligible(issue,activeRunId) ?: return@runInTransaction
         val run = window.last()
-        if (result.lastRunId != activeRunId || nowElapsedMs-result.lastElapsedMs !in 0..3000 || result.references.isEmpty()) return@runInTransaction
+        if (result.lastRunId != activeRunId || nowElapsedMs-result.lastElapsedMs !in 0..(if(result.historical) 30000 else 3000) || result.references.isEmpty()) return@runInTransaction
         if (result.references.any { ref -> ref.runId !in window.map { it.id } || db.journal().frame(ref.runId,ref.sequence)?.evidence == null }) return@runInTransaction
         val endpoint=result.references.last()
         if (endpoint.runId != activeRunId || db.journal().frame(endpoint.runId,endpoint.sequence)?.elapsedMs != result.lastElapsedMs) return@runInTransaction
+        // Delayed evidence is valid only for its original capture, with a persisted two-frame batch.
+        if (result.reviewedReferences.any { ref ->
+                ref !in result.references || db.journal().review(ref.runId,ref.sequence)?.modelHash != ReviewedBatch.MODEL_HASH
+            }) return@runInTransaction
+        if (result.historical) {
+            val endReview=db.journal().review(endpoint.runId,endpoint.sequence) ?: return@runInTransaction
+            val pair=result.reviewedReferences.filter { ref ->
+                ref.runId==activeRunId && db.journal().review(ref.runId,ref.sequence)?.batchId==endReview.batchId
+            }
+            if(pair.size!=2 || nowElapsedMs<endReview.completedElapsedMs) return@runInTransaction
+        }
+        if(result.rejectedReferences.isNotEmpty() && !result.historical) return@runInTransaction
+        if(result.rejectedReferences.any { ref ->
+                ref.runId !in window.map { it.id } || db.journal().frame(ref.runId,ref.sequence)?.evidence==null
+            }) return@runInTransaction
         if (game.status != dev.chessvision.app.session.SessionStatus.ACTIVE ||
             run.gameId != game.id || run.endedWallMs != null ||
             dev.chessvision.app.session.GameHistory.replay(game.startFen,issue.anchorMoves).fen != issue.anchorFen) return@runInTransaction
@@ -135,9 +152,41 @@ fun RoomGameRepository.applyRecovery(db: GameDatabase, expected: dev.chessvision
                 (other.runId!=activeRunId || policy.startSequence(other)<=endpoint.sequence)
         }
         saveHistory(dev.chessvision.app.session.GameHistory.withObservation(game,observation,nowMs),
-            "RECOVERY_V3 anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=${result.horizon} nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
+            "${if(result.historical) "RECOVERY_V4_REVIEW" else "RECOVERY_V3"} anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=${result.horizon} nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }} reviewed=${result.reviewedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }} rejected=${result.rejectedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
         db.journal().issues(covered.map { it.copy(state="RESOLVED",endedAtMs=nowMs) })
+        if(result.historical) {
+            // Everything after this capture still needs fresh evidence; never claim a current board.
+            val source=requireNotNull(db.journal().frame(activeRunId,endpoint.sequence))
+            db.journal().issues(listOf(ProtocolIssueRow("$activeRunId:review-tail:${endpoint.sequence}",game.id,activeRunId,
+                source.wallMs,null,"REVIEW_TAIL",observation.moves,observation.fen,"UNRESOLVED",endpoint.sequence+1)))
+        }
         applied = true
     }
     return applied
+}
+
+/** Store a delayed interpretation alongside original samples, never as new camera frames. */
+fun RoomEvidenceJournal.storeReview(db: GameDatabase, runId: String, batch: ReviewedBatch): Boolean {
+    var saved=false
+    db.runInTransaction {
+        val dao=db.journal();val run=dao.run(runId) ?: return@runInTransaction
+        if(run.endedWallMs!=null || run.limited || batch.frames.size!=2 || batch.id.isBlank() || batch.historyEpoch<0) return@runInTransaction
+        val a=batch.frames.first();val b=batch.frames.last()
+        if(b.sequence<=a.sequence || b.elapsedMs-a.elapsedMs !in 500..3000 || b.imageTimestampNs<=a.imageTimestampNs ||
+            batch.completedElapsedMs-b.elapsedMs !in 0..30000 || batch.completedElapsedMs<batch.startedElapsedMs || batch.startedElapsedMs<b.elapsedMs) return@runInTransaction
+        val sources=dao.recoveryPage(runId,a.sequence,b.sequence,32)
+        if(sources.size.toLong()!=b.sequence-a.sequence+1 || sources.any { it.evidence==null || it.imageTimestampNs<=0 ||
+            it.kind in setOf("NO_GEOMETRY","CAMERA_ERROR","ANALYSIS_ERROR","FRAME_GAP","QUEUE_OVERFLOW","STALE_HISTORY") }) return@runInTransaction
+        for(f in batch.frames) {
+            val source=sources.find { it.sequence==f.sequence } ?: return@runInTransaction
+            if(source.elapsedMs!=f.elapsedMs || source.imageTimestampNs!=f.imageTimestampNs || dao.review(runId,f.sequence)!=null ||
+                f.inputs.size!=2 || f.inputs.map { it.pieceInput }.toSet()!=setOf("lite-full","lite-crop")) return@runInTransaction
+        }
+        val rows=batch.frames.map { ReviewFrameRow(runId,it.sequence,batch.id,batch.historyEpoch,ReviewedBatch.MODEL_HASH,
+            batch.startedElapsedMs,batch.completedElapsedMs,EvidenceCodec.encode(it.inputs)) }
+        val bytes=rows.sumOf { it.evidence.size.toLong() }
+        if(!canRetainReview(run.gameId,bytes)) return@runInTransaction
+        dao.reviews(rows);dao.update(run.copy(byteCount=run.byteCount+bytes));saved=true
+    }
+    return saved
 }

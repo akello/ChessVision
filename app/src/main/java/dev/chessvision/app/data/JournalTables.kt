@@ -28,8 +28,20 @@ data class HistoryRevisionRow(@PrimaryKey val id: String, val gameId: String, va
     val createdAtMs: Long, val origin: String, val beforeMoves: String, val afterMoves: String,
     val beforeCandidate: String?, val afterCandidate: String?, val result: String)
 
+/** Additional interpretation of an existing captured frame. Original payload is immutable. */
+@Entity(tableName = "review_frames", primaryKeys = ["runId", "sequence"], foreignKeys = [ForeignKey(
+    entity = JournalFrameRow::class, parentColumns = ["runId", "sequence"], childColumns = ["runId", "sequence"], onDelete = ForeignKey.CASCADE)], indices = [Index("batchId")])
+data class ReviewFrameRow(val runId: String, val sequence: Long, val batchId: String, val historyEpoch: Long,
+    val modelHash: String, val startedElapsedMs: Long, val completedElapsedMs: Long, val evidence: ByteArray)
+
 @Dao
 interface JournalDao {
+    @Insert fun reviews(rows: List<ReviewFrameRow>)
+    @Query("SELECT * FROM review_frames WHERE runId=:run AND sequence>=:since AND sequence<=:through ORDER BY sequence")
+    fun reviews(run: String, since: Long, through: Long): List<ReviewFrameRow>
+    @Query("SELECT * FROM review_frames WHERE runId=:run AND sequence=:sequence") fun review(run: String, sequence: Long): ReviewFrameRow?
+    @Query("SELECT * FROM review_frames WHERE runId=:run ORDER BY sequence DESC LIMIT 1") fun lastReview(run: String): ReviewFrameRow?
+
     @Insert fun start(run: JournalRunRow)
     @Update fun update(run: JournalRunRow)
     @Query("SELECT * FROM journal_runs WHERE id=:id") fun run(id: String): JournalRunRow?

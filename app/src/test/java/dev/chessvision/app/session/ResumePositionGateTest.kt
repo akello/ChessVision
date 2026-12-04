@@ -16,6 +16,19 @@ class ResumePositionGateTest {
         }
         return result
     }
+    @Test fun historicalRebaseNeedsFreshStableLegalContinuation() {
+        val saved=snapshot("e4 d5 exd5 Qxd5 Nc3 Qxg2")
+        val current=p(snapshot("e4 d5 exd5 Qxd5 Nc3 Qxg2 Bxg2").fen)
+        val gate=ResumePositionGate(saved,allowLegalContinuation=true)
+        assertTrue(gate.accepts(current))
+        assertFalse(ResumePositionGate(saved).accepts(current))
+        assertFalse(gate.observe(current,0));assertFalse(gate.observe(current,250))
+        assertFalse(gate.observe(null,400));assertFalse(gate.observe(current,500))
+        assertFalse(gate.observe(current,750));assertTrue(gate.observe(current,1000))
+        val illegal=current.copyOf().apply { this[0]=0f;this[1]=1f }
+        assertFalse(ResumePositionGate(saved,true).accepts(illegal))
+        assertEquals(listOf("e4","d5","exd5","Qxd5","Nc3","Qxg2"),GameHistory.sans(saved.moves))
+    }
     @Test fun savedCandidateMayMatchPhysicalBoardButNeverBecomesConfirmedByRestore() {
         val saved=snapshot("e4").copy(provisionalSan="e5")
         val gate=ResumePositionGate(saved);val board=p(snapshot("e4 e5").fen)

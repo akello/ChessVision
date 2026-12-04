@@ -44,6 +44,11 @@ val verifyChessqAsset = tasks.register("verifyChessqAsset") {
         val nanoHash = MessageDigest.getInstance("SHA-256").digest(nano.readBytes()).joinToString("") { "%02x".format(it) }
         if (nanoHash != "e6633a41da9b4b8ba90abc21a43d860f05b7c232471d164a932cb92d383e86b0")
             throw GradleException("Unexpected Nano V6 model SHA-256: $nanoHash")
+        val lite = file("src/main/assets/chessq-lite-v6.onnx")
+        if (!lite.isFile) throw GradleException("Missing local ChessQ Lite V6. See README.md.")
+        val liteHash = MessageDigest.getInstance("SHA-256").digest(lite.readBytes()).joinToString("") { "%02x".format(it) }
+        if (liteHash != "b5469a816bbc0c0574c4c02da6aff95286b1e3c90cb233e4e3d8750e1eed6e51")
+            throw GradleException("Unexpected Lite V6 model SHA-256: $liteHash")
     }
 }
 tasks.named("preBuild") { dependsOn(verifyChessqAsset) }

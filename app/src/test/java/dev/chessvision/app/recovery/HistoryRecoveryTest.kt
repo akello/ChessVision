@@ -18,6 +18,74 @@ class HistoryRecoveryTest {
         RecoveryFrame(sequence+i,time+i*600,1000000+time+i*600,listOf(input(vector(fen)),input(vector(fen),"full-frame")))
     }
     private fun solver(depth: Int = 4) = HistoryRecovery(depth,1_000_000,30_000)
+    @Test fun repeatedReviewBatchesDoNotExhaustCheckpointSlotsOnAStaticBoard() {
+        val target=GameHistory.replay(start,"e4 d5 exd5 Qxd5 Nc3 Qxg2").fen
+        val observations=(0..7).flatMap { n ->
+            frames(target.replace("PPPP1PqP","PPPP1PPP"),n*4+1L,n*3000+1000L)+
+                frames(target,n*4+3L,n*3000+2400L).map { it.copy(reviewBatch="b$n") }
+        }
+        val result=solver(6).recover(start,observations)
+        assertEquals("UNIQUE",result.status);assertEquals(183377,result.nodes)
+        assertEquals(listOf(31L,32L),result.frames)
+        assertEquals(16,result.rejectedReferences.size)
+    }
+    @Test fun actualTwoLiteFramesRepairTheRecordedNanoColorError() {
+        fun load(name: String, run: String, batch: String?=null): List<RecoveryFrame> =
+            java.io.DataInputStream(java.util.zip.GZIPInputStream(requireNotNull(javaClass.getResourceAsStream("/recovery/$name.bin.gz")))).use { input ->
+                List(input.readInt()) {
+                    val seq=input.readLong();val elapsed=input.readLong();val stamp=input.readLong()
+                    val bytes=ByteArray(input.readInt());input.readFully(bytes)
+                    RecoveryFrame(seq,elapsed,stamp,dev.chessvision.app.journal.EvidenceCodec.decode(bytes),run,batch)
+                }
+            }
+        val raw=load("hidden-six-g2-wrong-color","nano-run")
+        val reviewed=load("hidden-six-g2-lite-review","review-run","measured-batch")
+        assertEquals(2,reviewed.size)
+        assertTrue(reviewed[1].imageTimestampNs>reviewed[0].imageTimestampNs)
+        val result=solver(6).recover(start,raw+reviewed)
+        assertEquals("UNIQUE",result.status)
+        assertEquals(listOf("e4","d5","exd5","Qxd5","Nc3","Qxg2"),result.sans)
+        assertEquals(183377,result.nodes)
+        assertEquals(listOf(EvidenceRef("review-run",3),EvidenceRef("review-run",4)),result.reviewedReferences)
+        assertEquals(listOf(EvidenceRef("nano-run",371),EvidenceRef("nano-run",372)),result.rejectedReferences)
+    }
+    @Test fun reviewedEndpointQuarantinesOnlyProvenUnreachableColors() {
+        val moves="e4 d5 exd5 Qxd5 Nc3 Qxg2"
+        val target=GameHistory.replay(start,moves).fen
+        val wrong=target.replace("PPPP1PqP","PPPP1PPP")
+        val original=frames(wrong)
+        val review=frames(target,3,2400).map { it.copy(reviewBatch="batch") }
+        val raw=original.first().inputs.first().probabilities!!.copyOf()
+        val result=solver(6).recover(start,original+review)
+        assertEquals("UNIQUE",result.status);assertEquals(moves.split(" "),result.sans)
+        assertTrue(result.historical)
+        assertEquals(listOf(EvidenceRef("",1),EvidenceRef("",2)),result.rejectedReferences)
+        assertEquals(listOf(EvidenceRef("",3),EvidenceRef("",4)),result.reviewedReferences)
+        assertArrayEquals(raw,original.first().inputs.first().probabilities,0f)
+        assertNotEquals("UNIQUE",solver(6).recover(start,original+review.map { it.copy(reviewBatch=null) }).status)
+        val cutoff=HistoryRecovery(6,result.nodes-1,30000).recover(start,original+review)
+        assertEquals("BUDGET_EXHAUSTED",cutoff.status);assertTrue(cutoff.sans.isEmpty())
+    }
+    @Test fun liteCannotEraseReachableEarlierPositionOrUseMixedBatches() {
+        val target=GameHistory.replay(start,"e4 d5 exd5 Qxd5 Nc3 Qxg2").fen
+        val review=frames(target,3,2400).map { it.copy(reviewBatch="batch") }
+        val conflict=frames(GameHistory.replay(start,"a4 a5").fen)
+        val result=solver(6).recover(start,conflict+review)
+        assertNotEquals("UNIQUE",result.status);assertTrue(result.rejectedReferences.isEmpty())
+        assertEquals("WAITING_FOR_EVIDENCE",solver(6).recover(start,review.mapIndexed { i,f -> f.copy(reviewBatch="b$i") }).status)
+        assertEquals("WAITING_FOR_EVIDENCE",solver(6).recover(start,review.map { it.copy(inputs=it.inputs.take(1)) }).status)
+        assertEquals("WAITING_FOR_EVIDENCE",solver(6).recover(start,review.mapIndexed { i,f -> f.copy(runId="r$i") }).status)
+    }
+    @Test fun aWrongObservedTypeIsNotProofThatColorsAreUnreachable() {
+        val fen="7k/P7/8/8/8/8/8/7K w - - 0 1"
+        val target=GameHistory.replay(fen,"a8=N").fen
+        val bad=frames(target).map { f -> f.copy(inputs=f.inputs.map { x -> x.copy(probabilities=x.probabilities!!.copyOf().apply {
+            for(t in 1..6) this[t]=1f/6
+        }) }) }
+        val review=frames(target,3,2400).map { it.copy(reviewBatch="batch") }
+        val result=solver(1).recover(fen,bad+review)
+        assertEquals("NO_PATH",result.status);assertTrue(result.rejectedReferences.isEmpty())
+    }
     @Test fun sixHiddenPliesWithForcedCaptureOrder() {
         val moves="e4 d5 exd5 Qxd5 Nc3 Qxg2"
         val result=solver(6).recover(start,frames(GameHistory.replay(start,moves).fen))
