@@ -1,0 +1,2 @@
+# A final tab is meaningful when the last TSV field is empty.
+*.tsv whitespace=-blank-at-eol

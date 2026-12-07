@@ -6,10 +6,17 @@ import com.github.bhlangonijr.chesslib.Board
  * This selects a fresh camera observation only; it never creates probabilities or plays moves.
  * Like BayesianMoveTracker, the horizon is a move and its legal reply.
  */
-class LegalObservationMatcher {
+class LegalObservationMatcher(private val maxPlies: Int = 2) {
+    init { require(maxPlies in 1..2) }
     private var cachedFen: String? = null
     private var singlePlyPlacements = emptySet<String>()
     private var groupedPlacements = emptyMap<String, Set<String>>()
+    private data class Placements(val singles: Set<String>, val groups: Map<String, Set<String>>)
+    // Only deterministic Chesslib positions, never probabilities or visual evidence.
+    // Observed branches alternate FENs many times per image; a one-entry cache thrashed.
+    private val placements = object : LinkedHashMap<String, Placements>(16,.75f,true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Placements>?) = size > 16
+    }
 
     fun matches(fen: String, probabilities: FloatArray): Boolean = uniquePlacement(fen, probabilities) != null
 
@@ -37,21 +44,29 @@ class LegalObservationMatcher {
             observedGroups[square] = ".Wb"[group]
         }
         if (cachedFen != fen) {
-            val board = Board().apply { loadFromFen(fen) }
-            val singles = mutableSetOf(labels(board.fen))
-            val reachable = singles.toMutableSet()
-            for (move in board.legalMoves()) {
-                val first = board.clone().apply { check(doMove(move)) }
-                singles += labels(first.fen)
-                reachable += labels(first.fen)
-                for (reply in first.legalMoves()) {
-                    val second = first.clone().apply { check(doMove(reply)) }
-                    reachable += labels(second.fen)
+            val saved = placements[fen]
+            if (saved != null) {
+                singlePlyPlacements = saved.singles
+                groupedPlacements = saved.groups
+                cachedFen = fen
+            } else {
+                val board = Board().apply { loadFromFen(fen) }
+                val singles = mutableSetOf(labels(board.fen))
+                val reachable = singles.toMutableSet()
+                for (move in board.legalMoves()) {
+                    val first = board.clone().apply { check(doMove(move)) }
+                    singles += labels(first.fen)
+                    reachable += labels(first.fen)
+                    for (reply in if (maxPlies == 2) first.legalMoves() else emptyList()) {
+                        val second = first.clone().apply { check(doMove(reply)) }
+                        reachable += labels(second.fen)
+                    }
                 }
+                singlePlyPlacements = singles
+                groupedPlacements = reachable.groupBy(::groups).mapValues { it.value.toSet() }
+                cachedFen = fen
+                placements[fen] = Placements(singlePlyPlacements,groupedPlacements)
             }
-            singlePlyPlacements = singles
-            groupedPlacements = reachable.groupBy(::groups).mapValues { it.value.toSet() }
-            cachedFen = fen
         }
         val grouped = String(observedGroups)
         // Pair the legal placement with its orientation in the measured tensor.
@@ -74,11 +89,13 @@ class LegalObservationMatcher {
         when { it == '.' -> '.'; it.isUpperCase() -> 'W'; else -> 'b' }
     }.joinToString("")
 
-    private fun labels(fen: String): String = buildString {
-        for (c in fen.substringBefore(' ')) when {
-            c == '/' -> Unit
-            c in '1'..'8' -> repeat(c.digitToInt()) { append('.') }
-            else -> append(c)
+    companion object {
+        internal fun labels(fen: String): String = buildString {
+            for (c in fen.substringBefore(' ')) when {
+                c == '/' -> Unit
+                c in '1'..'8' -> repeat(c.digitToInt()) { append('.') }
+                else -> append(c)
+            }
         }
     }
 }

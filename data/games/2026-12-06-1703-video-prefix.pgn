@@ -1,0 +1,13 @@
+[Event "ChessVision"]
+[Site "?"]
+[Date "2026.12.06"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "*"]
+
+{ChessVision: ходов по видео 42; исходный журнал содержит спор. Это рабочий протокол, требующий проверки.}
+1. d4 d5 2. e4 dxe4 3. d5 Nf6 4. Bc4 e6 5. dxe6 Bxe6 6. Qxd8+ Kxd8 7. Bxe6 fxe6
+8. Be3 Nc6 9. Nc3 Bb4 10. O-O-O+ Kc8 11. Nb5 a6 12. Nd4 Nxd4 13. Bxd4 Rd8 14. a3
+Ba5 15. b4 Bb6 16. Bxb6 cxb6 17. Rxd8+ Kxd8 18. Ne2 b5 19. Nd4 Ke7 20. f3 exf3
+21. Nxf3 h5 *

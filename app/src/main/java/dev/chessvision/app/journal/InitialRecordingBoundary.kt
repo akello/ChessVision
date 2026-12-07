@@ -53,4 +53,4 @@ object InitialRecordingBoundary {
 }
 
 /** Unknown future states remain blocking by default. */
-fun blocksProtocol(state: String) = state !in setOf("RESOLVED","RESOLVED_MANUAL","PRE_START")
+fun blocksProtocol(state: String) = state !in setOf("RESOLVED","RESOLVED_MANUAL","RESOLVED_VIDEO_INFERRED","PRE_START")

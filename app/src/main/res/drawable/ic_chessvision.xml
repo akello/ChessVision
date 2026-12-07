@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Original artwork: white chess knight inside camera focus brackets. -->
+    <path android:fillColor="#F4F3E9" android:pathData="M38,73 L40,65 C41,60 45,56 50,52 L43,55 L35,50 L40,39 L48,32 L50,25 L57,30 C69,32 74,43 72,56 L69,73 Z M35,77 L73,77 L76,83 L32,83 Z"/>
+    <path android:fillColor="#153A3B" android:pathData="M51,38 A2.4,2.4 0,1 0,55.8 38 A2.4,2.4 0,1 0,51 38"/>
+    <path android:fillColor="@android:color/transparent" android:strokeColor="#69DCC3" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M27,42 L27,28 L40,28 M68,28 L81,28 L81,42 M27,66 L27,80 L27,80 M81,66 L81,80 L81,80"/>
+</vector>

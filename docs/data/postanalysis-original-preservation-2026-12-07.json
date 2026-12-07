@@ -1,0 +1,21 @@
+{
+  "clips": 25,
+  "games": 18,
+  "changes": [],
+  "compared_fields": [
+    "id",
+    "createdMs",
+    "clip",
+    "durationMs",
+    "bytes",
+    "clips",
+    "confirmed",
+    "working",
+    "jpegCount",
+    "jpegThroughMs",
+    "jpegBytes",
+    "limited",
+    "journalFrames",
+    "videoPasses"
+  ]
+}

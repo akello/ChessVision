@@ -23,11 +23,38 @@ class BeamMoveTracker(
 
     private var histories = mutableListOf(History(BayesianMoveTracker(startFen, requireOccupancyEvidence = requireOccupancyEvidence), 0.0, emptyList(), emptyList()))
     private var lastShown = histories[0].tracker.snapshot()
+    private val observedSequence = ObservedMoveSequence()
+
+    fun acceptsObservedContinuation(p: FloatArray, now: Long): Boolean = requireOccupancyEvidence &&
+        observedSequence.accepts(snapshot(), p, now)
+
+    fun observedContinuationRecoveryKey(p: FloatArray, now: Long): String? =
+        if (requireOccupancyEvidence) observedSequence.recoveryKey(snapshot(),p,now) else null
+
+    fun sequenceConsistent(now: Long): Boolean = requireOccupancyEvidence && observedSequence.consistentAt == now
+
+    fun observedContextStart(): Long? = if(requireOccupancyEvidence) observedSequence.contextStart(snapshot()) else null
+
+    internal fun observeSequence(p: FloatArray?, now: Long, corroborated: Boolean,
+        temporalCorroborated: Boolean = false) {
+        if (!requireOccupancyEvidence) return
+        val before = snapshot()
+        val prefix = observedSequence.observe(before, p, now, corroborated, temporalCorroborated)
+        if (prefix.isEmpty()) return
+        val text = (dev.chessvision.app.session.GameHistory.sans(before.moves) + prefix).joinToString(" ")
+        val after = replaceMovesInternal(text)
+        observedSequence.committed(before, after, prefix.size)
+    }
 
     fun snapshot(): BayesianMoveTracker.Snapshot = lastShown
 
     /** Explicit edits are final; the camera starts a new set of alternatives from them. */
     fun replaceMoves(sanText: String): BayesianMoveTracker.Snapshot {
+        observedSequence.reset()
+        return replaceMovesInternal(sanText)
+    }
+
+    private fun replaceMovesInternal(sanText: String): BayesianMoveTracker.Snapshot {
         val tracker = BayesianMoveTracker(startFen, requireOccupancyEvidence = requireOccupancyEvidence)
         val corrected = tracker.replaceMoves(sanText)
         histories = mutableListOf(History(tracker, 0.0, emptyList(), emptyList()))

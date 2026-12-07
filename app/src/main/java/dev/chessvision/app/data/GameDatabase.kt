@@ -34,11 +34,14 @@ interface GameDao {
     @Query("UPDATE videos SET status='INTERRUPTED', error='Запись прервана завершением процесса' WHERE status='RECORDING'") fun interruptVideos()
 }
 
-@Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class, JournalRunRow::class, JournalFrameRow::class, ProtocolIssueRow::class, HistoryRevisionRow::class, ReviewFrameRow::class],
-    version = 4, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)])
+@Database(entities = [GameRow::class, MoveRow::class, VideoRow::class, SelectionRow::class, JournalRunRow::class, JournalFrameRow::class, ProtocolIssueRow::class, HistoryRevisionRow::class, ReviewFrameRow::class, VideoAnalysisRow::class, VideoFrameRow::class, VideoProofRow::class, WorkingTranscriptRow::class, SavedWorkingVariantsRow::class, StorageDeletionRow::class],
+    version = 7, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7)])
 abstract class GameDatabase : RoomDatabase() {
+    abstract fun storage(): StorageDao
     abstract fun games(): GameDao
     abstract fun journal(): JournalDao
+    abstract fun videoAnalysis(): VideoAnalysisDao
+    abstract fun working(): WorkingTranscriptDao
     companion object {
         fun open(context: Context) = Room.databaseBuilder(context.applicationContext, GameDatabase::class.java, "chessvision.db").build()
     }

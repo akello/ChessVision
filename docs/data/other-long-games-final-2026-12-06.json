@@ -1,0 +1,29 @@
+[
+  {
+    "id": "a010cab3-3680-4a6c-935f-f4885afb65c2",
+    "durationMs": 528733,
+    "phase": "replay",
+    "status": "WORKING",
+    "sans": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nd4 d6 Qxd6 Nxf7 Qc5 Nxh8 Qxc4 d3 Qc6 Nc3 Bg4 f3 Bxf3 gxf3 Nxf3+ Kf1 Ng1 Rxg1 Ng4 Be3 Nxe3+ Kf2 Nxd1+ Raxd1 Qh6 Rg2 Qc1 Ke1 Bc5 Rxc1 Be3 Kd1",
+    "plies": 41,
+    "fen": "r3k2N/ppp3pp/8/4p3/8/2NPb3/PPP3RP/2RK4 b q - 2 21",
+    "rollbacks": 0,
+    "elapsedMs": 43107,
+    "matchesReviewedPrefix": 25,
+    "terminalColorMismatches": [
+      "d1",
+      "g2",
+      "h2"
+    ]
+  },
+  {
+    "method": "multi-clip journal diagnostic; no DB mutation",
+    "id": "4a121e48-ff08-48e3-b14e-2a05ae06460a",
+    "frames": 1632,
+    "clips": 6,
+    "plies": 17,
+    "sans": "e4 e5 Nf3 Nc6 Bc4 Bc5 O-O Nf6 d3 d6 Nc3 O-O Be3 Bxe3 fxe3 Na5 Nxe5",
+    "elapsedMs": 46370,
+    "rollbacks": 0
+  }
+]

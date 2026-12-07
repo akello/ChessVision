@@ -1,0 +1,20 @@
+[Event "ChessVision"]
+[Site "?"]
+[Date "2026.12.06"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "1/2-1/2"]
+[ChessVisionWorking "1/1"]
+[ChessVisionSource "replay"]
+[ChessVisionVerifiedPlies "10"]
+[ChessVisionVideoCheckpointPlies "0"]
+[ChessVisionAlternatives "256"]
+
+{ChessVision: working hypothesis, not a verified game. Moves after ply 10 may be wrong; revised historical working hypothesis; source replay.}
+1. e4 c5 2. Nf3 Nc6 3. Bc4 Nf6 4. d3 d5 5. Bb3 dxe4 6. dxe4 Qxd1+ 7. Kxd1 Nxe4
+8. Ke1 b5 9. a3 e5 10. Ng5 Nxg5 11. Bxg5 Be7 12. Be3 O-O 13. Nc3 a6 14. Nd5 Bd6
+15. Nb6 Rb8 16. Nxc8 Rbxc8 17. Rd1 Rfd8 18. Ke2 c4 19. Ba2 Ne7 20. Rd2 Nf5 21.
+Bb6 Bc7 22. Bxc7 Rxd2+ 23. Kxd2 Rxc7 24. b3 c3+ 25. Ke2 a5 26. Rd1 f6 27. b4+
+Kf8 28. bxa5 Ra7 29. Rd8+ Ke7 30. Rc8 Rxa5 31. Rxc3 b4 32. Rc7+ Kd6 33. Rb7 Rxa3
+34. Bc4 Kc5 35. Rc7+ Kb6 36. Rc8 Nd6 37. Rb8+ Kc5 38. Bb3 1/2-1/2

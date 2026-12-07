@@ -8,12 +8,15 @@
     <application
         android:name=".session.ChessVisionApplication"
         android:allowBackup="false"
-        android:label="ChessVision"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <provider android:name="ai.onnxruntime.TelemetryInitializer" tools:node="remove" />
         <activity
             android:name=".MainActivity"
+            android:label="@string/app_name"
             android:exported="true"
             android:screenOrientation="portrait">
             <intent-filter>

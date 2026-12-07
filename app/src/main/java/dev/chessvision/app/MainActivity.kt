@@ -24,16 +24,18 @@ class MainActivity : ComponentActivity() {
     private var previewView by mutableStateOf<PreviewView?>(null)
     private val controller get() = (application as ChessVisionApplication).sessions
     private var camera: CameraSession? = null
-    private var cameraToken: String? = null
+    @Volatile private var cameraToken: String? = null
+    @Volatile private var cameraIdentity: String? = null
     private var appliedRecoveryEpoch = 0L
     private var foreground = false
     private var unsubscribe: (() -> Unit)? = null
     private var sessions by mutableStateOf(SessionState())
     private var uiState by mutableStateOf(CameraUiState())
     private var pendingExport: String? = null
-    private var preparingExport = false
+    private var preparingExport by mutableStateOf(false)
     private var preparingGameId by mutableStateOf<String?>(null)
     private var autoVideo = false
+    private var showStorage by mutableStateOf(false)
     private val createDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val source = ExportFiles.pending(this, pendingExport)
         pendingExport = null
@@ -60,11 +62,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             ChessVisionScreen(requireNotNull(previewView),uiState,sessions,
                 preparing=preparingGameId!=null,
+                onStorage={showStorage=true},
+                exportingFile=preparingExport,
                 onNew={cancelPreparation();controller.create()},onOpen={cancelPreparation();controller.open(it)},onPrepare={requestPrepare()},
                 onCancelPreparation=::cancelPreparation,onStart=::beginRecording,onPause=::stopAutonomous,
+                onCheckOcclusion={camera?.checkPreparedOcclusion()},
+                onStopAnalysis=controller::stopPostGameAnalysis,onResumeAnalysis=controller::resumePostGameAnalysis,
+                onLoadWorking={game,callback->ExportFiles.workingCandidates(applicationContext,game,callback)},
                 onFinish={result, decision, basis -> controller.finish(result, decision, basis)},
                 onEdit={edit, discard -> controller.applyEdit(edit, discard)},onExport=::export,
                 onReview={controller.resolveReview(it)})
+            if(showStorage) dev.chessvision.app.ui.StorageDialog(
+                onClose={showStorage=false},onLoad=controller::storageSnapshot,
+                onLimits=controller::storageLimits,onDelete=controller::deleteStoredGame)
         }
         // Deliberate debug-only fixture import, distinct from normal launch/restore.
         val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
@@ -96,7 +106,7 @@ class MainActivity : ComponentActivity() {
                         pendingExport = file.name
                         createDocument.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE)
-                            type = if (format == ExportFormat.PGN) "application/x-chess-pgn" else "application/octet-stream"
+                            type = if (format != ExportFormat.FEN) "application/x-chess-pgn" else "application/octet-stream"
                             putExtra(Intent.EXTRA_TITLE, payload.name)
                         })
                     }
@@ -119,6 +129,8 @@ class MainActivity : ComponentActivity() {
         if(game!=null) uiState=uiState.copy(game=game.snapshot())
         if(state.error!=null) preparingGameId=null
         if(preparingGameId!=null && state.runToken==null && state.error==null && preparingGameId==game?.id) return
+        val handoff = state.runToken != null && preparingGameId == game?.id &&
+            cameraToken?.startsWith("preview:") == true && camera != null
         if(state.runToken!=null) preparingGameId=null
         if(state.runToken==null || state.error!=null) {
             stopCamera()
@@ -129,6 +141,20 @@ class MainActivity : ComponentActivity() {
                     game.status==SessionStatus.FINISHED -> "Партия завершена и сохранена"
                     else -> "Партия сохранена · пауза"
                 })
+        } else if (foreground && handoff) {
+            val token = requireNotNull(state.runToken)
+            cameraToken = token
+            uiState = uiState.copy(aligned=false,startedAtMs=android.os.SystemClock.elapsedRealtime(),status="Начинаем запись в проверенном ракурсе")
+            camera?.activatePrepared { allowed ->
+                if (cameraToken == token) {
+                    if (allowed) {
+                        if (autoVideo) { autoVideo=false;camera?.startRecording() }
+                    } else {
+                        autoVideo=false;stopCamera();controller.pause(token)
+                        uiState=uiState.copy(status="Доска изменилась перед стартом. Повторите подготовку.",ready=false)
+                    }
+                }
+            }
         } else if(foreground && cameraToken!=state.runToken) startCamera(state)
         camera?.needsRecoveryEvidence = game?.uncertainties?.any {
             dev.chessvision.app.journal.blocksProtocol(it.state)
@@ -157,8 +183,8 @@ class MainActivity : ComponentActivity() {
     }
     private fun beginRecording(withVideo: Boolean) {
         if(preparingGameId!=sessions.current?.id || !uiState.ready || uiState.position==null ||
-            android.os.SystemClock.elapsedRealtime()-uiState.lastFrameAtMs !in 0..3000) return
-        if(filesDir.usableSpace < (if(withVideo) 256L else 64L)*1024*1024) {
+            !uiState.setup.canStart(android.os.SystemClock.elapsedRealtime())) return
+        if(filesDir.usableSpace < (if(withVideo) dev.chessvision.app.storage.StoragePolicy.RESERVE else 64L*1024*1024)) {
             uiState=uiState.copy(status="Недостаточно свободного места. Освободите память перед записью.");return
         }
         autoVideo=withVideo
@@ -183,17 +209,20 @@ class MainActivity : ComponentActivity() {
         // preparation branch when the recording branch is inserted.
         previewView=newPreview()
         cameraToken=token
+        val identity=java.util.UUID.randomUUID().toString()
+        cameraIdentity=identity
         appliedRecoveryEpoch=0
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         uiState=uiState.copy(ready=false,aligned=false,recording=false,inferences=0,inferenceMs=0.0,
-            position=null,lastFrameAtMs=0,startedAtMs=android.os.SystemClock.elapsedRealtime(),
+            position=null,lastFrameAtMs=0,setup=dev.chessvision.app.camera.BoardSetupCheck.State(),startedAtMs=android.os.SystemClock.elapsedRealtime(),
             status=if(previewOnly) "Расположите всю доску в кадре" else "Запускаем автономную запись…")
         var engine: NanoChessQEngine?=null
         try {
             val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
             engine=NanoChessQEngine(this,if(debug && intent.getBooleanExtra("captureInput",false))
                 java.io.File(filesDir,"nano-diagnostic") else null)
-            fun update(action: () -> Unit) { if(foreground && cameraToken==token) action() }
+            fun update(action: () -> Unit) { if(foreground && cameraIdentity==identity) action() }
+            fun activeToken() = cameraToken?.takeIf { cameraIdentity==identity && !it.startsWith("preview:") }
             camera=CameraSession(this,requireNotNull(previewView),engine,
                 roiComparisonOutput=if(debug && (intent.getBooleanExtra("compareRoi",false) || intent.getBooleanExtra("compareFullFrame",false)))
                     java.io.File(filesDir,"roi-sequence.jsonl") else null,
@@ -204,15 +233,16 @@ class MainActivity : ComponentActivity() {
                 onStatus={value -> update { uiState=uiState.copy(status=value) }},
                 onReady={update {
                     uiState=uiState.copy(ready=true)
-                    if(!previewOnly && autoVideo) { autoVideo=false;window.decorView.post { if(cameraToken==token) camera?.startRecording() } }
+                    if(activeToken()!=null && autoVideo) { autoVideo=false;window.decorView.post { if(cameraIdentity==identity) camera?.startRecording() } }
                 }},
                 onAligned={update { uiState=uiState.copy(aligned=true) }},
                 onInference={count,ms -> update { uiState=uiState.copy(inferences=count,inferenceMs=ms) }},
                 onPosition={value -> update { uiState=uiState.copy(position=value,lastFrameAtMs=android.os.SystemClock.elapsedRealtime()) }},
-                onEvidence={frame -> if(!previewOnly) controller.evidence(token,frame)},
-                onReview={batch -> if(!previewOnly) controller.review(token,batch)},
+                onSetup={value -> update { uiState=uiState.copy(setup=value) }},
+                onEvidence={frame -> activeToken()?.let { controller.evidence(it,frame) }},
+                onReview={batch -> activeToken()?.let { controller.review(it,batch) }},
                 onRecording={active,file -> update { uiState=uiState.copy(recording=active,savedFile=file ?: uiState.savedFile) }},
-                onVideo={clip -> if(!previewOnly) controller.video(game.id,clip)},previewOnly=previewOnly,
+                onVideo={clip -> controller.video(game.id,clip)},previewOnly=previewOnly,gameId=game.id,
             ).also { it.start() }
         } catch(error: Exception) {
             engine?.close()
@@ -226,6 +256,7 @@ class MainActivity : ComponentActivity() {
     }
     private fun stopCamera() {
         cameraToken=null
+        cameraIdentity=null
         camera?.close();camera=null
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }

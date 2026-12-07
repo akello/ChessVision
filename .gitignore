@@ -6,6 +6,8 @@ app/src/main/assets/chessq-v2.tflite
 app/src/main/assets/chessq-nano-v6.onnx
 *.iml
 .idea/
+.DS_Store
+/:memory:.ses
 java_pid*.hprof
 hs_err_pid*.log
 /diagnostics/

@@ -25,6 +25,12 @@ class RecoveryWindows(private val db: GameDatabase, private val paused: Boolean 
         issue.reason in setOf("PROCESS_INTERRUPTED","CAPTURE_PAUSED") -> dao.lastFrame(issue.runId)?.sequence ?: 1
         else -> issue.id.substringAfterLast(':').toLongOrNull()?.let { if(issue.reason=="FRAME_GAP") (it-1).coerceAtLeast(1) else it } ?: 1
     }
+    /** startSequence may include pre-dispute chain context. The error itself must
+     * also precede the proof endpoint; an older Lite pair cannot resolve a new error. */
+    fun onsetSequence(issue: ProtocolIssueRow): Long {
+        val suffix=issue.id.takeIf { it.startsWith("${issue.runId}:") }?.removePrefix("${issue.runId}:")
+        return suffix?.removePrefix("gap:")?.toLongOrNull() ?: startSequence(issue)
+    }
     /** Reviewed tensors replace only the interpretation of their exact source sample in this view. */
     fun evidence(issue: ProtocolIssueRow, activeRunId: String, reviewEndpoint: Long? = null): Sequence<dev.chessvision.app.recovery.RecoveryFrame>? {
         val rows=load(issue,activeRunId,reviewEndpoint) ?: return null
@@ -44,6 +50,7 @@ class RecoveryWindows(private val db: GameDatabase, private val paused: Boolean 
         val runs=eligible(issue,activeRunId) ?: return null
         val endpoints=runs.map { if(it.id==activeRunId && reviewEndpoint!=null) reviewEndpoint else dao.lastFrame(it.id)?.sequence }
         if (endpoints.last()==null) return null
+        if(issue.runId==activeRunId && requireNotNull(endpoints.last())<onsetSequence(issue)) return null
         val start=startSequence(issue)
         return sequence {
             for ((index,run) in runs.withIndex()) {

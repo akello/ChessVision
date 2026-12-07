@@ -5,11 +5,65 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-enum class ExportFormat(val extension: String) { PGN("pgn"), FEN("fen") }
+enum class ExportFormat(val extension: String) { PGN("pgn"), FEN("fen"), WORKING_PGN("pgn") }
 data class ExportPayload(val name: String, val text: String)
 
 /** Formatting only: move legality, canonical SAN and FEN come from Chesslib through GameHistory. */
 object GameExport {
+    fun inferredFromPly(game:SavedGame,revisions:List<dev.chessvision.app.data.HistoryRevisionRow>):Int? {
+        val current=game.moves.map { it.san }
+        return revisions.filter { it.origin.startsWith("RECOVERY_V6_VIDEO_INFERRED") }.mapNotNull { revision ->
+            val after=GameHistory.sans(revision.afterMoves)
+            if(after.size<=current.size && current.take(after.size)==after)
+                GameHistory.sans(revision.beforeMoves).size else null
+        }.minOrNull()
+    }
+    /** Separate multi-game PGN: one game for each distinct working history.
+     * Each line is legal, but only the verified prefix is a confirmed record. */
+    fun workingBundle(game:SavedGame,candidates:List<WorkingPgnCandidate>,
+        zone:ZoneId=ZoneId.systemDefault(),inferredFromPly:Int?=null):ExportPayload {
+        val verified=minOf(verifiedPrefixCount(game),inferredFromPly ?: Int.MAX_VALUE)
+        val confirmed=game.moves.map { it.san }
+        val distinct=candidates.filter { it.sans.take(confirmed.size)==confirmed && it.sans.size>confirmed.size }
+            .sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" }
+                .thenByDescending { it.sans.size }
+                .thenByDescending { it.checkpointPlies }.thenByDescending { it.analyzedThroughMs })
+            .distinctBy { it.sans }
+        val fallback=WorkingPgnCandidate(if(inferredFromPly!=null) confirmed else confirmed.take(verified),
+            if(inferredFromPly!=null) "video-inferred" else "no-working-continuation",0,0,0)
+        val pages=(distinct.ifEmpty { listOf(fallback) }).mapIndexed { index,candidate ->
+            val observation=GameHistory.replay(game.startFen,candidate.sans.joinToString(" "))
+            val snapshot=GameHistory.withObservation(game.copy(uncertainties=emptyList(),result=if(candidate.source=="replay") game.result else "*",
+                provisionalSan=null),observation,game.updatedAtMs)
+            val plain=create(snapshot,ExportFormat.PGN,zone).text
+            val tags="[ChessVisionWorking \"${index+1}/${distinct.size.coerceAtLeast(1)}\"]\n"+
+                "[ChessVisionSource \"${candidate.source}\"]\n"+
+                "[ChessVisionVerifiedPlies \"$verified\"]\n"+
+                "[ChessVisionVideoCheckpointPlies \"${candidate.checkpointPlies}\"]\n"+
+                "[ChessVisionAlternatives \"${candidate.alternatives}\"]\n"
+            val note=if(distinct.isEmpty() && inferredFromPly==null)
+                "{ChessVision: no longer working continuation was saved; only the verified prefix is shown.}\n"
+            else if(distinct.isEmpty())
+                "{ChessVision: video-inferred working history. Moves after ply $verified may be wrong.}\n"
+            else "{ChessVision: working hypothesis, not a verified game. Moves after ply $verified may be wrong; " +
+                (if(candidate.source.startsWith("video:")) "video checkpoint through ply ${candidate.checkpointPlies}"
+                    else if(candidate.source=="replay") "revised historical working hypothesis" else "live camera hypothesis") + "; source ${candidate.source}.}\n"
+            plain.replaceFirst("\n\n","\n$tags\n$note")
+        }
+        val standard=create(game,ExportFormat.PGN,zone)
+        return ExportPayload(standard.name.removeSuffix(".pgn")+"-working.pgn",pages.joinToString("\n"))
+    }
+
+    fun videoDraft(game:SavedGame,sans:List<String>,zone:ZoneId=ZoneId.systemDefault()):ExportPayload {
+        require(sans.size>game.moves.size && sans.take(game.moves.size)==game.moves.map { it.san })
+        val observation=GameHistory.replay(game.startFen,sans.joinToString(" "))
+        val draft=GameHistory.withObservation(game.copy(uncertainties=emptyList(),result="*",provisionalSan=null),
+            observation,game.updatedAtMs)
+        val payload=create(draft,ExportFormat.PGN,zone)
+        val note="{ChessVision: ходов по видео ${sans.size}; исходный журнал содержит спор. Это рабочий протокол, требующий проверки.}"
+        return payload.copy(name=payload.name.removeSuffix(".pgn")+"-video-draft.pgn",
+            text=payload.text.replaceFirst("\n\n","\n\n$note\n"))
+    }
     fun verifiedPrefixCount(game: SavedGame): Int {
         val sans = game.moves.map { it.san }
         return game.uncertainties.filter { dev.chessvision.app.journal.blocksProtocol(it.state) }.minOfOrNull { issue ->
@@ -17,7 +71,8 @@ object GameExport {
             sans.zip(anchor).takeWhile { (a, b) -> a == b }.size
         } ?: sans.size
     }
-    fun create(game: SavedGame, format: ExportFormat, zone: ZoneId = ZoneId.systemDefault()): ExportPayload {
+    fun create(game: SavedGame, format: ExportFormat, zone: ZoneId = ZoneId.systemDefault(),
+        inferredFromPly:Int?=null): ExportPayload {
         val pending = game.uncertainties.filter { dev.chessvision.app.journal.blocksProtocol(it.state) }
         var confirmed = game.snapshot()
         val stamp = Instant.ofEpochMilli(game.createdAtMs).atZone(zone)
@@ -30,6 +85,7 @@ object GameExport {
         val tags = linkedMapOf("Event" to "ChessVision", "Site" to "?",
             "Date" to stamp.format(DateTimeFormatter.ofPattern("yyyy.MM.dd")), "Round" to "?",
             "White" to "?", "Black" to "?", "Result" to result)
+        if(inferredFromPly!=null) tags["ChessVisionVideoInferredFromPly"]=(inferredFromPly+1).toString()
         if (game.startFen != BayesianMoveTracker.START_FEN) {
             tags["SetUp"] = "1"
             tags["FEN"] = game.startFen
@@ -54,8 +110,10 @@ object GameExport {
         val header = tags.entries.joinToString("\n") { (key,value) ->
             "[$key \"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"]"
         }
-        val note = if (pending.isEmpty()) "" else
-            "{ChessVision: ${pending.size} unresolved observation interval(s). Only the verified prefix is exported.}\n"
+        val note = buildString {
+            if(inferredFromPly!=null) append("{ChessVision: moves after ply $inferredFromPly were inferred from video and may be wrong.}\n")
+            if(pending.isNotEmpty()) append("{ChessVision: ${pending.size} unresolved observation interval(s). Only the verified prefix is exported.}\n")
+        }
         return ExportPayload(name, "$header\n\n$note$body\n")
     }
 }

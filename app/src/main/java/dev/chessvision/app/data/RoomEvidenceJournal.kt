@@ -58,7 +58,7 @@ class RoomEvidenceJournal(private val db: GameDatabase,
                 rows += JournalFrameRow(id, frame.sequence, frame.elapsedMs, frame.wallMs, frame.imageTimestampNs,
                     frame.kind, frame.before.fen, frame.before.moves, frame.after?.moves, frame.after?.provisionalSan,
                     if (retain) frame.selectedInput else -1, payload, frame.videoFile, frame.videoOffsetMs, frame.droppedCount)
-                issues += reducer.observe(frame).map { it.row(run) }
+                issues += reducer.observe(frame).map { it.row(run,rows) }
                 val size = payload?.size?.toLong() ?: 0
                 gameBytes += size; totalBytes += size; addedBytes += size; gameFrames++
             }
@@ -71,8 +71,21 @@ class RoomEvidenceJournal(private val db: GameDatabase,
     }
     private fun limitIssue(run: JournalRunRow, frame: FrameEvidence) = ProtocolIssueRow(
         "${run.id}:limit", run.gameId, run.id, frame.wallMs, null, "EVIDENCE_LIMIT", frame.before.moves, frame.before.fen, "UNRESOLVED")
-    private fun ProtocolIssue.row(run: JournalRunRow) = ProtocolIssueRow(id, run.gameId, run.id,
-        startedAtMs, endedAtMs, reason, anchorMoves, anchorFen, state, startSequence)
+    private fun ProtocolIssue.row(run: JournalRunRow, pending: List<JournalFrameRow> = emptyList()): ProtocolIssueRow {
+        val base = ProtocolIssueRow(id, run.gameId, run.id,
+            startedAtMs, endedAtMs, reason, anchorMoves, anchorFen, state, startSequence)
+        val elapsed = chainContextElapsedMs ?: return base
+        val sources = pending.filter { it.elapsedMs == elapsed } + dao.contextFrames(run.id,elapsed)
+        val source = sources.singleOrNull() ?: return base.copy(reason="CHAIN_CONTEXT_MISSING")
+        val prefix = dev.chessvision.app.session.GameHistory.sans(anchorMoves)
+        fun compatible(text: String) = dev.chessvision.app.session.GameHistory.sans(text).let { it == prefix.take(it.size) }
+        if(source.runId!=run.id || source.sequence>requireNotNull(startSequence) || source.evidence==null ||
+            source.kind!="CONSISTENT" || source.selectedInput<0 || source.imageTimestampNs<=0 ||
+            !compatible(source.anchorMoves) || source.afterMoves?.let { !compatible(it) } == true)
+            return base.copy(reason="CHAIN_CONTEXT_MISSING")
+        // Only widen the read boundary. No SAN candidate or old tensor enters live state.
+        return base.copy(startSequence=source.sequence)
+    }
     fun end(id: String, reason: String, wallMs: Long, loss: FrameEvidence? = null) {
         val run = dao.run(id) ?: return
         if (run.endedWallMs != null) return
@@ -144,6 +157,7 @@ private fun RoomGameRepository.applyRecoveryChecked(db: GameDatabase, expected: 
         if (result.references.any { ref -> ref.runId !in window.map { it.id } || db.journal().frame(ref.runId,ref.sequence)?.evidence == null }) return@runInTransaction
         val endpoint=result.references.last()
         if (endpoint.runId != activeRunId || db.journal().frame(endpoint.runId,endpoint.sequence)?.elapsedMs != result.lastElapsedMs) return@runInTransaction
+        if(issue.runId==activeRunId && RecoveryWindows(db,paused!=null).onsetSequence(issue)>endpoint.sequence) return@runInTransaction
         // Delayed evidence is valid only for its original capture, with a persisted two-frame batch.
         if (result.reviewedReferences.any { ref ->
                 ref !in result.references || db.journal().review(ref.runId,ref.sequence)?.modelHash != ReviewedBatch.MODEL_HASH
@@ -165,15 +179,19 @@ private fun RoomGameRepository.applyRecoveryChecked(db: GameDatabase, expected: 
         val prefix = dev.chessvision.app.session.GameHistory.sans(issue.anchorMoves)
         if (game.moves.take(prefix.size).map { it.san } != prefix || game.moves.size > prefix.size + result.horizon ||
             result.horizon !in 1..6 || result.sans.size > result.horizon) return@runInTransaction
-        val observation = dev.chessvision.app.session.GameHistory.replay(game.startFen,(prefix + result.sans).joinToString(" "))
+        val proved = prefix + result.sans
+        val observation = dev.chessvision.app.session.GameHistory.replay(game.startFen,proved.joinToString(" "))
         val policy=RecoveryWindows(db,paused!=null)
         val covered=db.journal().pendingIssues(game.id).filter { other ->
             val index=window.indexOfFirst { it.id==other.runId }
-            policy.supported(other) && index>=0 && other.anchorFen==issue.anchorFen &&
-                dev.chessvision.app.session.GameHistory.sans(other.anchorMoves)==prefix &&
+            val otherPrefix=dev.chessvision.app.session.GameHistory.sans(other.anchorMoves)
+            policy.supported(other) && index>=0 && otherPrefix.size>=prefix.size &&
+                otherPrefix==proved.take(otherPrefix.size) &&
+                runCatching { dev.chessvision.app.session.GameHistory.replay(game.startFen,other.anchorMoves).fen }.getOrNull()==other.anchorFen &&
                 (index>0 || policy.startSequence(other)>=policy.startSequence(issue)) &&
-                (other.runId!=activeRunId || policy.startSequence(other)<=endpoint.sequence)
+                (other.runId!=activeRunId || maxOf(policy.startSequence(other),policy.onsetSequence(other))<=endpoint.sequence)
         }
+        if(covered.none { it.id==issue.id }) return@runInTransaction
         saveHistory(dev.chessvision.app.session.GameHistory.withObservation(game,observation,nowMs),
             "${if(paused!=null) "RECOVERY_V5_POSTGAME" else if(result.historical) "RECOVERY_V4_REVIEW" else "RECOVERY_V3"} anchor=${issue.id} resolved=${covered.joinToString(",") { it.id }} horizon=${result.horizon} nodes=${result.nodes} frames=${result.references.joinToString(",") { "${it.runId}:${it.sequence}" }} reviewed=${result.reviewedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }} rejected=${result.rejectedReferences.joinToString(",") { "${it.runId}:${it.sequence}" }}",activeRunId)
         db.journal().issues(covered.map { it.copy(state="RESOLVED",endedAtMs=nowMs) })

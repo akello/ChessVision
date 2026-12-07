@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ChessVision</string>
+    <color name="launcher_background">#153A3B</color>
+</resources>

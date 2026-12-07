@@ -21,3 +21,13 @@ No runtime download or network permission is needed.
 
 Instrumented tests use AndroidX runner 1.7.0 (test APK only):
 https://developer.android.com/jetpack/androidx/releases/test#runner-1.7.0
+
+Checked again 2026-12-04 for ADR-030. The fixed reference now also provides ORB
+(1500 features, Hamming) descriptors. Mutual ratio matches and RANSAC may recover
+fresh geometry after LK failure, with independent indexed checker-grid validation
+using cornerSubPix. Bounds are checked before seeding. Reference transforms are
+not accumulated and no descriptor match is treated as a cached observation.
+
+Additional official references consulted (library algorithms, no sample code copied):
+- https://docs.opencv.org/4.12.0/dc/dc3/tutorial_py_matcher.html
+- https://docs.opencv.org/4.12.0/d1/de0/tutorial_py_feature_homography.html

@@ -11,7 +11,7 @@ import org.opencv.video.Video
 import kotlin.math.hypot
 
 /** Standard OpenCV LK forward/backward matching + RANSAC homography.
- * See third_party/opencv/README.md. Always matches a fixed reference, never integrates drift.
+ * See third_party/opencv/README.md. Matches a fixed reference with LK, then ORB + fresh checker-grid verification.
  * Does not retain piece probabilities or move candidates.
  */
 class VisualBoardTracker : AutoCloseable {
@@ -20,10 +20,17 @@ class VisualBoardTracker : AutoCloseable {
     private var features: MatOfPoint2f? = null
     private var anchor: BoardFit? = null
     private var lastSupported = 0L
+    private val orbMatcher = OrbBoardMatcher()
+    // Sparse late positions need more static grid/border features. Do not perturb an
+    // already validated pose by changing the descriptor population on every frame.
+    private val sparseOrbMatcher = OrbBoardMatcher(features = 3000, spatialGate = true)
+    var diagnostic = "uninitialized"
+        private set
     var source = "lost"
         private set
 
     fun resolve(upright: Bitmap, detected: BoardFit?, nowMs: Long = SystemClock.elapsedRealtime()): BoardFit? {
+        diagnostic = "no-reference"
         val rgba = Mat()
         val gray = Mat()
         try {
@@ -35,20 +42,33 @@ class VisualBoardTracker : AutoCloseable {
                 if (tracked != null) {
                     lastSupported = nowMs
                     source = "optical-flow"
+                    diagnostic = "tracked"
                     return tracked
                 }
+                val recovered = orbMatcher.match(gray) ?: sparseOrbMatcher.match(gray)
+                if (recovered != null) {
+                    lastSupported = nowMs
+                    source = "orb-grid"
+                    diagnostic = "orb-grid-verified"
+                    return recovered
+                }
+                diagnostic += "|orb:${orbMatcher.diagnostic}|sparse-orb:${sparseOrbMatcher.diagnostic}"
                 source = "lost"
                 if (nowMs - lastSupported <= AutoCrop.LOST_MS) return null
                 // Keep the reference as a matching target after occlusion. It cannot supply a
                 // crop unless track(gray) validates THIS frame. A good new model detection may
                 // replace it after the grace period; weak detections must not destroy recovery.
             }
-            if (!BoardGeometry.goodFit(detected)) return null
-            // A fresh model detection is necessary to acquire or replace an anchor.
-            if (!seed(gray, detected!!)) return null
+            if (!BoardGeometry.inFrame(detected, gray.cols(), gray.rows())) { diagnostic += "|model-fit-or-bounds"; return null }
+            val verified = BoardGridVerifier.refine(gray, detected!!)
+                ?: run { diagnostic = "model-grid-rejected"; return null }
+            if (!seed(gray, verified)) { diagnostic = "model-features"; return null }
             lastSupported = nowMs
             source = "model-anchor"
-            return detected
+            orbMatcher.seed(gray, verified)
+            sparseOrbMatcher.seed(gray, verified)
+            diagnostic = "model-grid-verified"
+            return verified
         } finally { rgba.release(); gray.release() }
     }
 
@@ -96,19 +116,19 @@ class VisualBoardTracker : AutoCloseable {
                     hypot(p0[i].x - back[i].x, p0[i].y - back[i].y) < 1.0 &&
                     p1[i].x in 0.0..(gray.cols() - 1.0) && p1[i].y in 0.0..(gray.rows() - 1.0)
             }
-            if (indices.size < 24 || indices.size < p0.size * 0.65) return null
+            if (indices.size < 24 || indices.size < p0.size * 0.65) { diagnostic = "lk-support:${indices.size}/${p0.size}"; return null }
             from.fromArray(*indices.map { p0[it] }.toTypedArray())
             to.fromArray(*indices.map { p1[it] }.toTypedArray())
             homography = Calib3d.findHomography(from, to, Calib3d.RANSAC, 2.0, inlierMask)
-            if (homography.empty()) return null
+            if (homography.empty()) { diagnostic = "homography-empty"; return null }
             val inliers = ByteArray(indices.size)
             inlierMask.get(0, 0, inliers)
             val supported = indices.filterIndexed { i, _ -> inliers[i].toInt() != 0 }
             if (supported.size < 24 || supported.size < p0.size * 0.65 ||
-                !distributed(supported.map { Point(p0[it].x, p0[it].y) }, fit.corners)) return null
+                !distributed(supported.map { Point(p0[it].x, p0[it].y) }, fit.corners)) { diagnostic = "ransac-support:${supported.size}/${p0.size}"; return null }
             Core.perspectiveTransform(corners, transformed, homography)
             val current = transformed.toArray().map { Point(it.x, it.y) }
-            if (!safeMotion(fit.corners, current, gray.cols(), gray.rows())) return null
+            if (!safeMotion(fit.corners, current, gray.cols(), gray.rows())) { diagnostic = "motion-or-bounds"; return null }
             // sigma/inliers describe anchor acquisition, NOT optical-flow confidence.
             return fit.copy(corners = current)
         } finally {
@@ -121,8 +141,10 @@ class VisualBoardTracker : AutoCloseable {
     private fun reset() {
         reference?.release(); features?.release()
         reference = null; features = null; anchor = null; source = "lost"
+        orbMatcher.reset()
+        sparseOrbMatcher.reset()
     }
-    override fun close() = reset()
+    override fun close() { reset(); orbMatcher.close(); sparseOrbMatcher.close() }
 
     companion object {
         // All four board quadrants must contribute; a moving hand/one piece cannot define the plane.
@@ -136,7 +158,7 @@ class VisualBoardTracker : AutoCloseable {
 
         internal fun safeMotion(before: List<Point>, after: List<Point>, width: Int, height: Int): Boolean {
             if (after.size != 4 || after.any { !it.x.isFinite() || !it.y.isFinite() ||
-                    it.x !in 0.0..width.toDouble() || it.y !in 0.0..height.toDouble() } ||
+                    it.x !in 0.0..(width-1.0) || it.y !in 0.0..(height-1.0) } ||
                 !BoardGeometry.convex(after)) return false
             val side = before.indices.sumOf { i ->
                 hypot(before[i].x - before[(i + 1) % 4].x, before[i].y - before[(i + 1) % 4].y)

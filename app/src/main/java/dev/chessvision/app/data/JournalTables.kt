@@ -55,14 +55,20 @@ interface JournalDao {
     @Query("SELECT * FROM journal_frames WHERE runId=:run AND sequence>=:since AND sequence<=:through ORDER BY sequence LIMIT :limit")
     fun recoveryPage(run: String, since: Long, through: Long, limit: Int = 64): List<JournalFrameRow>
     @Query("SELECT * FROM journal_frames WHERE runId=:run AND sequence=:sequence") fun frame(run: String, sequence: Long): JournalFrameRow?
+    @Query("SELECT EXISTS(SELECT 1 FROM journal_frames WHERE runId=:run AND sequence=:sequence AND evidence IS NOT NULL)")
+    fun retained(run: String, sequence: Long): Boolean
+    @Query("SELECT * FROM journal_frames WHERE runId=:run AND elapsedMs=:elapsed ORDER BY sequence LIMIT 2")
+    fun contextFrames(run: String, elapsed: Long): List<JournalFrameRow>
     @Query("SELECT * FROM journal_frames WHERE runId=:run AND afterMoves IS NOT NULL ORDER BY sequence LIMIT 1")
     fun firstAcceptedFrame(run: String): JournalFrameRow?
     @Query("SELECT * FROM journal_frames WHERE runId=:run ORDER BY sequence DESC LIMIT 1") fun lastFrame(run: String): JournalFrameRow?
+    @Query("SELECT sequence FROM journal_frames WHERE runId=:run AND imageTimestampNs>:timestampNs ORDER BY sequence LIMIT 1")
+    fun firstAfterTimestamp(run:String,timestampNs:Long):Long?
     @Query("SELECT * FROM journal_frames WHERE runId=:run AND videoFile IS NOT NULL AND videoOffsetMs>=0 ORDER BY ABS(sequence-:sequence), sequence LIMIT 1")
     fun nearestVideo(run: String, sequence: Long): JournalFrameRow?
     @Upsert fun issues(rows: List<ProtocolIssueRow>)
     @Query("SELECT * FROM protocol_issues WHERE gameId=:game ORDER BY startedAtMs, id") fun issues(game: String): List<ProtocolIssueRow>
-    @Query("SELECT * FROM protocol_issues WHERE gameId=:game AND state NOT IN ('RESOLVED','RESOLVED_MANUAL','PRE_START') ORDER BY rowid")
+    @Query("SELECT * FROM protocol_issues WHERE gameId=:game AND state NOT IN ('RESOLVED','RESOLVED_MANUAL','RESOLVED_VIDEO_INFERRED','PRE_START') ORDER BY rowid")
     fun pendingIssues(game: String): List<ProtocolIssueRow>
     @Query("SELECT * FROM protocol_issues WHERE runId=:run AND state='OPEN'") fun openIssues(run: String): List<ProtocolIssueRow>
     @Insert fun revision(row: HistoryRevisionRow)

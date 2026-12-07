@@ -6,7 +6,7 @@ import dev.chessvision.app.game.BayesianMoveTracker
 
 /** Domain records contain no camera/runtime objects. Only confirmed SAN defines the position. */
 enum class SessionStatus { PAUSED, ACTIVE, FINISHED }
-enum class VideoStatus { RECORDING, READY, INTERRUPTED, FAILED }
+enum class VideoStatus { DELETED, RECORDING, READY, INTERRUPTED, FAILED }
 data class SavedMove(val san: String, val observedAtMs: Long)
 data class SavedVideo(val fileName: String, val startedAtMs: Long, val status: VideoStatus, val error: String? = null)
 data class SavedGame(

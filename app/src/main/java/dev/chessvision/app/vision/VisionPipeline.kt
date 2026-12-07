@@ -12,6 +12,9 @@ data class VisionFrameResult(
     val probabilities: FloatArray?,
     val observation: ChessQObservation? = null,
     val alternativeAttempted: Boolean = false,
+    // A legal endpoint has distinct measured input support on one image or two recent images.
+    val twoPlyCorroborated: Boolean = false,
+    val temporalRecoveryCorroborated: Boolean = false,
 )
 
 /**
@@ -30,6 +33,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
     private var retryInputs: List<AlternativePieceInput>? = null
     private var journalAlternative: AlternativePieceInput? = null
     private var journalCursor = 0
+    private val temporalRecovery = TemporalRecoveryWitness()
 
     fun analyze(bitmap: Bitmap, rotationDegrees: Int, nowMs: Long,
         onMeasured: ((String, ChessQObservation) -> Unit)? = null,
@@ -37,15 +41,22 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         journalKey: ((FloatArray) -> String?)? = null,
         acceptsObservation: ((FloatArray) -> Boolean)? = null): VisionFrameResult {
         val primary = analyzePrimary(bitmap, rotationDegrees, nowMs, onMeasured)
-        val p = primary.probabilities ?: run { retryInputs=null;return primary }
+        val p = primary.probabilities ?: run { retryInputs=null;temporalRecovery.clear();return primary }
         val observation = primary.observation ?: return primary
-        if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) return primary
+        if (!preferFullFrame || acceptsObservation == null || !BoardGeometry.goodFit(primary.fit)) {
+            temporalRecovery.clear();return primary
+        }
         val started = System.nanoTime()
         val primaryAccepted = acceptsObservation(p)
         val primaryRecovery = if (primaryAccepted) recoveryKey?.invoke(p) else null
+        val primaryTemporal = primaryRecovery?.let {
+            temporalRecovery.observe(it, observation.pieceInput, nowMs, requireNotNull(primary.fit))
+        } == true
+        if (primaryTemporal) return primary.copy(twoPlyCorroborated = true, temporalRecoveryCorroborated = true)
         val witnesses = mutableMapOf<String, AlternativePieceInput?>()
         primaryRecovery?.let { witnesses[it] = null }
         if (preferredAlternative == null && primaryAccepted && primaryRecovery == null) {
+            temporalRecovery.clear()
             // A consistent live frame normally needs no alternative. An open historical
             // dispute does: retain one extra SAME-frame measurement in the journal only.
             // This does not choose the live reading or preserve any tensor across frames.
@@ -67,6 +78,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
                 inferenceCount = primary.inferenceCount + attempts, alternativeAttempted = attempts > 0)
         }
         var alternative: ChessQObservation? = null
+        var temporalCorroborated = false
         var attempts = 0
         // Bound CPU work per frame. Continue unsuccessful searches on the NEXT fresh
         // frame; do not carry image evidence across frames. Prefer the last accepted input.
@@ -80,7 +92,11 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
                 val input = available[(searchCursor + offset) % available.size]
                 if (input !in this) add(input)
             }
-        }.take(4)
+        // A stabilized camera run should keep sampling new images. Two alternate
+        // piece inputs on one frame still permit same-frame corroboration when
+        // the primary is unusable, while bounding the conflict path to three
+        // Nano calls total. Remaining variants rotate over later fresh frames.
+        }.take(2)
         for (input in inputs) {
             searchCursor = (available.indexOf(input) + 1) % available.size
             val candidate = classifier.classifyAlternative(bitmap, rotationDegrees, observation, input) ?: continue
@@ -89,12 +105,19 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
             if (BoardGeometry.goodFit(candidate.effectiveFit) && acceptsObservation(candidate.classes)) {
                 val key = recoveryKey?.invoke(candidate.classes)
                 if (key != null && !witnesses.containsKey(key)) {
+                    if (temporalRecovery.observe(key,input.label,nowMs,requireNotNull(candidate.effectiveFit))) {
+                        alternative = candidate
+                        temporalCorroborated = true
+                        preferredAlternative = input
+                        break
+                    }
                     witnesses[key] = input
                     // Remember only an input to retry, never its witness on a later frame.
                     if (preferredAlternative == null) preferredAlternative = input
                     continue
                 }
                 alternative = candidate
+                if (key == null) temporalRecovery.clear()
                 corroboratingAlternative = key?.let { witnesses[it] }
                 preferredAlternative = input
                 break
@@ -106,7 +129,7 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
         // No image, geometry, probability or vote is retained here.
         if(retry==null && alternative==null && preferredAlternative==null) retryInputs=inputs
         // A lone legal-looking two-ply observation is not enough to recover history.
-        // No image evidence or witness is retained across camera frames.
+        // Only its endpoint key and input identity can support a second fresh image.
         if (alternative == null && primaryRecovery != null) return primary.copy(
             candidate = null, probabilities = null,
             inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6,
@@ -116,6 +139,9 @@ class VisionPipeline(private val classifier: FrameClassifier, roiScale: Double =
             candidate = alternative?.let { decodeCandidate(it.classes) } ?: primary.candidate,
             probabilities = alternative?.classes ?: p,
             observation = alternative ?: observation,
+            twoPlyCorroborated = temporalCorroborated ||
+                alternative?.let { recoveryKey?.invoke(it.classes) }?.let { it in witnesses } == true,
+            temporalRecoveryCorroborated = temporalCorroborated,
             inferenceMs = primary.inferenceMs + (System.nanoTime() - started) / 1e6,
             inferenceCount = primary.inferenceCount + attempts,
             alternativeAttempted = attempts > 0,

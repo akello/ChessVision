@@ -1,0 +1,46 @@
+{
+  "firstMs": 292090,
+  "lastJpegMs": 298231,
+  "throughMs": 306231,
+  "elapsedMs": 24684,
+  "frames": [
+    {
+      "ptsMs": 292100,
+      "inputs": 2,
+      "source": "VIDEO"
+    },
+    {
+      "ptsMs": 295100,
+      "inputs": 2,
+      "source": "VIDEO"
+    },
+    {
+      "ptsMs": 298100,
+      "inputs": 2,
+      "source": "VIDEO"
+    },
+    {
+      "ptsMs": 301100,
+      "inputs": 2,
+      "source": "VIDEO"
+    },
+    {
+      "ptsMs": 304100,
+      "inputs": 2,
+      "source": "VIDEO"
+    }
+  ],
+  "ranges": [
+    {
+      "source": "VIDEO",
+      "fromMs": 292090,
+      "throughMs": 306231
+    }
+  ],
+  "decoderRequests": [
+    {
+      "fromUs": 292090000,
+      "throughUs": 306231000
+    }
+  ]
+}

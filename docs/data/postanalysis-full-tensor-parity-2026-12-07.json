@@ -1,0 +1,12 @@
+{
+  "beforeFrames": 212,
+  "afterFrames": 212,
+  "commonPts": 212,
+  "identicalEvidence": 212,
+  "comparableInputs": 424,
+  "maxProbabilityDifference": 0.0,
+  "changedArgmaxCells": 0,
+  "fullBinaryIdentical": true,
+  "beforeSha256": "cb8f8f5118b49fd8856a8c0fae4d3fb9d8699571650c3502cb781f934cfbb826",
+  "afterSha256": "cb8f8f5118b49fd8856a8c0fae4d3fb9d8699571650c3502cb781f934cfbb826"
+}

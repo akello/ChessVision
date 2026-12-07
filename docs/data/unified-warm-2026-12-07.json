@@ -1,0 +1,45 @@
+{
+  "mode": "warm",
+  "plies": 75,
+  "sans": "e4 c5 Nf3 Nc6 Bc4 Nf6 d3 d5 Bb3 dxe4 dxe4 Qxd1+ Kxd1 Nxe4 Ke1 b5 a3 e5 Ng5 Nxg5 Bxg5 Be7 Be3 O-O Nc3 a6 Nd5 Bd6 Nb6 Rb8 Nxc8 Rbxc8 Rd1 Rfd8 Ke2 c4 Ba2 Ne7 Rd2 Nf5 Bb6 Bc7 Bxc7 Rxd2+ Kxd2 Rxc7 b3 c3+ Ke2 a5 Rd1 f6 b4+ Kf8 bxa5 Ra7 Rd8+ Ke7 Rc8 Rxa5 Rxc3 b4 Rc7+ Kd6 Rb7 Rxa3 Bc4 Kc5 Rc7+ Kb6 Rc8 Nd6 Rb8+ Kc5 Bb3",
+  "saved": true,
+  "rollbacks": 0,
+  "totalMs": 405873,
+  "initialReplayMs": 49350,
+  "measurementMs": 294855,
+  "finalReplayMs": 57646,
+  "cachedFrames": 163,
+  "jpegFrames": 0,
+  "videoFrames": 52,
+  "repairFromMs": 1455187,
+  "initialFit": 4.519676841031448,
+  "ranges": [
+    {
+      "source": "VIDEO",
+      "fromMs": 1455187,
+      "throughMs": 1580015
+    },
+    {
+      "source": "CACHE",
+      "fromMs": 1580016,
+      "throughMs": 2000075
+    },
+    {
+      "source": "VIDEO",
+      "fromMs": 2000076,
+      "throughMs": 2006074
+    },
+    {
+      "source": "CACHE",
+      "fromMs": 2006075,
+      "throughMs": 2069075
+    },
+    {
+      "source": "VIDEO",
+      "fromMs": 2069076,
+      "throughMs": 2091200
+    }
+  ],
+  "exact75": true,
+  "matchingPrefix": 75
+}

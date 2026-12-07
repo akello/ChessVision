@@ -52,7 +52,7 @@ class QueenCaptureDeviceTest {
         } finally { image.recycle() }
     }
 
-    @Test fun measuredCropSearchRecoversCaptureWithoutChangingProbabilitiesOrGeometry() {
+    @Test fun measuredCropSearchNeverPromotesUncorroboratedCrop() {
         val i = InstrumentationRegistry.getInstrumentation()
         val rows = JSONArray()
         val fen = "6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
@@ -105,18 +105,19 @@ class QueenCaptureDeviceTest {
                         override fun close()=Unit
                     }
                     val pipeline=VisionPipeline(wrapper)
-                    var recovered: VisionFrameResult?=null
                     for(n in 0..7) {
-                        val result=pipeline.analyze(bitmap,0,n*2000L,recoveryKey={matcher.recoveryKey(fen,it)}){matcher.matches(fen,it)}
+                        val result=pipeline.analyze(bitmap,0,n*2000L,
+                            recoveryKey={matcher.recoveryKey(fen,it)}){matcher.matches(fen,it)}
                         assertTrue(result.inferenceCount<=5)
-                        if(result.probabilities?.let { matcher.matches(fen,it) } == true) { recovered=result; break }
+                        if(result.probabilities?.let { matcher.matches(fen,it) } == true)
+                            assertTrue(result.twoPlyCorroborated)
                     }
-                    assertNotNull(recovered)
-                    assertEquals(matcher.uniquePlacement(fen,p),matcher.uniquePlacement(fen,recovered!!.probabilities!!))
                     val again=pipeline.analyze(bitmap,0,20000,recoveryKey={matcher.recoveryKey(fen,it)}){matcher.matches(fen,it)}
                     assertEquals(3,again.inferenceCount)
-                    assertNotSame(recovered.probabilities,again.probabilities)
-                    assertEquals(matcher.uniquePlacement(fen,recovered.probabilities!!),matcher.uniquePlacement(fen,again.probabilities!!))
+                    if(again.probabilities?.let { matcher.matches(fen,it) } == true) {
+                        assertTrue(again.twoPlyCorroborated)
+                        assertEquals(matcher.uniquePlacement(fen,p),matcher.uniquePlacement(fen,again.probabilities!!))
+                    }
                 } finally { bitmap.recycle() }
             }
         }

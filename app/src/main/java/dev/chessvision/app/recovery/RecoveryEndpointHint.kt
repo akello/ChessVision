@@ -18,7 +18,7 @@ class RecoveryEndpointHint {
         while(recent.isNotEmpty() && frame.elapsedMs-recent.first().elapsed>3000) recent.removeFirst()
         val ready=recent.any { frame.elapsedMs-it.elapsed>=500 }
         recent.addLast(Sample(frame.sequence,frame.elapsedMs,frame.imageTimestampNs,key))
-        while(recent.size>16) recent.removeFirst()
+        while(recent.size>512) recent.removeFirst()
         return ready
     }
 }

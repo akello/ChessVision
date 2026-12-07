@@ -8,6 +8,11 @@ import dev.chessvision.app.game.ObservationTiming
  * The saved candidate may explain the physical board, but is never injected into history.
  */
 class ResumePositionGate(private val saved: BayesianMoveTracker.Snapshot, private val allowLegalContinuation: Boolean = false) {
+    companion object {
+        /** An active game can advance while the proof is written. Still requires
+         * three NEW matching full-board frames; this never commits a continuation. */
+        fun afterRecovery(saved: BayesianMoveTracker.Snapshot) = ResumePositionGate(saved,allowLegalContinuation=true)
+    }
     private val matcher = LegalObservationMatcher()
     private val permitted = buildSet {
         add(labels(saved.fen))

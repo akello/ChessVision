@@ -34,6 +34,11 @@ object BoardGeometry {
     fun goodFit(fit: BoardFit?): Boolean = fit != null && fit.inliers >= MIN_INLIERS &&
         fit.sigma <= MAX_SIGMA && convex(fit.corners)
 
+    /** Android acquisition/tracking bounds; raw recorder goodFit remains unchanged. */
+    fun inFrame(fit: BoardFit?, width: Int, height: Int): Boolean = goodFit(fit) &&
+        fit!!.corners.all { it.x.isFinite() && it.y.isFinite() &&
+            it.x in 0.0..(width - 1.0) && it.y in 0.0..(height - 1.0) }
+
     fun boundingBox(corners: List<Point>): Roi {
         val xs = corners.map { it.x }
         val ys = corners.map { it.y }

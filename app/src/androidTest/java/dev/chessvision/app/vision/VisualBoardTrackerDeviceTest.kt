@@ -65,16 +65,36 @@ class VisualBoardTrackerDeviceTest {
 
     @Test fun testLargeDisplacementIsRejectedInsteadOfUsingStaleCrop() {
         val original = board()
-        val moved = board(60f, 0f)
+        // Keep the entire moved board inside the image: x=480 is outside the pixel domain.
+        // 45 px still exceeds the 36 px motion allowance, requiring model reacquisition.
+        val moved = board(45f, 0f)
         try {
             VisualBoardTracker().use { tracker ->
                 assertNotNull(tracker.resolve(original, fit, 0))
                 assertNull(tracker.resolve(moved, null, 1000))
                 assertNull(tracker.resolve(moved, fit.copy(sigma = 0.9), 10_000))
-                val movedFit = fit.copy(corners = fit.corners.map { Point(it.x + 60, it.y) })
+                val movedFit = fit.copy(corners = fit.corners.map { Point(it.x + 45, it.y) })
                 assertNotNull(tracker.resolve(moved, movedFit, 10_500))
                 assertEquals("model-anchor", tracker.source)
             }
         } finally { original.recycle(); moved.recycle() }
     }
+    @Test fun statisticallyGoodOutsideContourAndTexturedNonBoardCannotSeedTracking() {
+        val real = board()
+        val texture = Bitmap.createBitmap(480,480,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(texture);canvas.drawColor(Color.GRAY)
+        val paint=Paint().apply { color=Color.WHITE }
+        for(r in 0..15) for(c in 0..15) canvas.drawCircle(15f+c*29,15f+r*29,4f,paint)
+        try {
+            VisualBoardTracker().use { tracker ->
+                val outside=fit.copy(corners=listOf(Point(-10.58,60.0),Point(420.0,60.0),Point(420.0,420.0),Point(60.0,420.0)))
+                assertTrue(BoardGeometry.goodFit(outside))
+                assertNull(tracker.resolve(real,outside,0))
+                assertNull(tracker.resolve(texture,fit,4000))
+                assertNotNull(tracker.resolve(real,fit,8000))
+                assertNull(tracker.resolve(texture,null,12000))
+            }
+        } finally { real.recycle();texture.recycle() }
+    }
+
 }

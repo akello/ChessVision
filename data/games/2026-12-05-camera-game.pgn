@@ -1,0 +1,11 @@
+[Event "ChessVision camera recording"]
+[Site "?"]
+[Date "2026.12.05"]
+[Round "?"]
+[White "?"]
+[Black "?"]
+[Result "1-0"]
+[Termination "White won by checkmate"]
+[PlyCount "69"]
+
+1. d4 d5 2. Bf4 Bf5 3. e3 Nc6 4. Nf3 e6 5. c3 Nf6 6. Nbd2 Bd6 7. Bxd6 Qxd6 8. Bb5 a6 9. Ba4 O-O 10. O-O e5 11. Bxc6 Qxc6 12. Nxe5 Qe6 13. Re1 Ne4 14. f3 Nxd2 15. Qxd2 f6 16. Nd3 Qd6 17. e4 dxe4 18. fxe4 Be6 19. e5 fxe5 20. Nxe5 Qe7 21. Rf1 Rf5 22. Rxf5 Bxf5 23. Qf4 Rf8 24. Re1 Qf6 25. Nf3 Qg6 26. Qxc7 Bh3 27. Qg3 Bg4 28. Ne5 Qf5 29. Nxg4 Qc2 30. h3 Qxb2 31. Kh2 Qxa2 32. Re7 Kh8 33. Nh6 g6 34. Qe5+ Rf6 35. Qxf6# 1-0

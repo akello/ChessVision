@@ -39,25 +39,69 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
         require(output.type == OnnxJavaType.FLOAT && output.shape.contentEquals(longArrayOf(1, 64, 13)))
     }
 
-    override fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi?): ChessQObservation {
+    /** Revalidate the grid in the archived reference image; this seeds geometry only. */
+    fun seedArchivedAnchor(upright: Bitmap, fit: BoardFit): Boolean {
+        val tracking = trackingImage(upright)
+        try {
+            val scaledFit = fit.scaled(tracking.width.toDouble() / upright.width,
+                tracking.height.toDouble() / upright.height)
+            return visualTracker.resolve(tracking, scaledFit) != null && visualTracker.source == "model-anchor"
+        } finally { if (tracking !== upright) tracking.recycle() }
+    }
+
+    override fun classify(bitmap: Bitmap, rotationDegrees: Int, roi: Roi?): ChessQObservation =
+        classifyFrame(bitmap,rotationDegrees,roi,true)
+
+    /** Checked board geometry for historical Lite. A fresh LK/ORB match avoids
+     * both model calls on ordinary frames; lost matches fall back to v2 capture. */
+    fun locate(bitmap: Bitmap, rotationDegrees: Int): ChessQObservation {
+        val started=System.nanoTime()
+        val upright=if(rotationDegrees==0) bitmap else Bitmap.createBitmap(bitmap,0,0,
+            bitmap.width,bitmap.height,Matrix().apply { postRotate(rotationDegrees.toFloat()) },true)
+        val tracking=trackingImage(upright)
+        try {
+            val tracked=visualTracker.resolve(tracking,null)?.scaled(
+                upright.width.toDouble() / tracking.width, upright.height.toDouble() / tracking.height)
+            if(tracked!=null) return ChessQObservation(FloatArray(832) { Float.NaN },
+                FloatArray(0),FloatArray(0),(System.nanoTime()-started)/1e6,
+                Roi(0.0,0.0,upright.width.toDouble(),upright.height.toDouble()),
+                upright.width,upright.height,effectiveFit=tracked,
+                geometrySource=visualTracker.source)
+        } finally {
+            if(tracking!==upright) tracking.recycle()
+            if(upright!==bitmap) upright.recycle()
+        }
+        return classifyFrame(bitmap,rotationDegrees,null,false)
+    }
+
+    private fun classifyFrame(bitmap: Bitmap, rotationDegrees: Int, roi: Roi?, includePieces:Boolean): ChessQObservation {
         val totalStarted = System.nanoTime()
-        val observation = geometry.classify(bitmap, rotationDegrees, roi)
-        var rawFit = BoardGeometry.fitBoard(observation.positions, observation.readRect)
         val upright = if (rotationDegrees == 0) bitmap else Bitmap.createBitmap(bitmap, 0, 0,
             bitmap.width, bitmap.height, Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true)
+        val tracking = trackingImage(upright)
         try {
-            var fit = visualTracker.resolve(upright, rawFit)
+            val xScale = upright.width.toDouble() / tracking.width
+            val yScale = upright.height.toDouble() / tracking.height
+            val trackingRoi = roi?.let { Roi(it.x / xScale, it.y / yScale,
+                it.width / xScale, it.height / yScale) }
+            val detected = geometry.classify(tracking, 0, trackingRoi)
+            val rect = detected.readRect
+            val observation = detected.copy(readRect = Roi(rect.x * xScale, rect.y * yScale,
+                rect.width * xScale, rect.height * yScale),
+                frameWidth = upright.width, frameHeight = upright.height)
+            var rawFit = BoardGeometry.fitBoard(detected.positions, detected.readRect)
+            var fit = visualTracker.resolve(tracking, rawFit)
             var localizationRotation = 0
             // The v2 localizer is not rotation invariant on sparse positions. Search only
-            // when fresh LK/model geometry is unavailable, on this same full camera frame.
-            // Nano never receives the rotated image or the v2 piece probabilities.
+            // when fresh LK/model geometry is unavailable, on this same camera frame.
+            // The fixed small tracking view is revalidated afresh; Nano still sees the full image.
             if (fit == null && roi == null) {
                 for (turn in listOf(90, 180, 270)) {
-                    val rotated = geometry.classify(upright, turn)
+                    val rotated = geometry.classify(tracking, turn)
                     val detected = BoardGeometry.fitBoard(rotated.positions, rotated.readRect)
                     if (!BoardGeometry.goodFit(detected)) continue
-                    val mapped = GeometryRotation.toUpright(detected!!, turn, upright.width, upright.height)
-                    fit = visualTracker.resolve(upright, mapped)
+                    val mapped = GeometryRotation.toUpright(detected!!, turn, tracking.width, tracking.height)
+                    fit = visualTracker.resolve(tracking, mapped)
                     if (fit != null) {
                         rawFit = mapped
                         localizationRotation = turn
@@ -67,6 +111,7 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
             }
             if (fit == null) return observation.copy(classes = FloatArray(832) { Float.NaN }, geometrySource = "lost",
                 localizerSigma = rawFit?.sigma, inferenceMs = (System.nanoTime() - totalStarted) / 1e6)
+            fit = fit.scaled(xScale, yScale)
             // Debug-only, explicitly requested capture of the same fresh image and validated fit.
             val capture = diagnostics?.let { File(it, "capture-frame") }
             if (capture?.exists() == true) {
@@ -88,6 +133,10 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
                 }.toString(2))
                 savedAnchor = true
             }
+            if(!includePieces) return observation.copy(classes=FloatArray(832) { Float.NaN },
+                inferenceMs=(System.nanoTime()-totalStarted)/1e6,effectiveFit=fit,
+                geometrySource=visualTracker.source,localizerSigma=rawFit?.sigma,
+                localizationRotation=localizationRotation)
             val crop = PieceCrop.create(upright, fit)
                 ?: return observation.copy(classes = FloatArray(832) { Float.NaN })
             try {
@@ -99,9 +148,24 @@ class NanoChessQEngine(context: Context, private val diagnostics: File? = null) 
                 crop.recycle()
             }
         } finally {
+            if (tracking !== upright) tracking.recycle()
             if (upright !== bitmap) upright.recycle()
         }
     }
+
+    /** Keep LK, ORB and grid verification at the same 640-pixel scale as the
+     * validated model capture; high-resolution pixels are retained for pieces. */
+    private fun trackingImage(upright: Bitmap): Bitmap {
+        val maxEdge = maxOf(upright.width, upright.height)
+        if (maxEdge <= 640) return upright
+        val scale = 640.0 / maxEdge
+        return Bitmap.createScaledBitmap(upright,
+            (upright.width * scale).roundToInt().coerceAtLeast(1),
+            (upright.height * scale).roundToInt().coerceAtLeast(1), true)
+    }
+
+    private fun BoardFit.scaled(xScale: Double, yScale: Double): BoardFit =
+        copy(corners = corners.map { Point(it.x * xScale, it.y * yScale) })
 
 
     override val alternativeInputs = AlternativePieceInput.entries.toList()

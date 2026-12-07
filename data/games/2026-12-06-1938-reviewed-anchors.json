@@ -1,0 +1,109 @@
+{
+  "gameId": "041e3a23-40fb-4e6a-ac5c-44401334009c",
+  "video": "chessvision-0cd7e886-52c9-4a28-99f3-dba97552bd0c.mp4",
+  "sha256": "55527cb450a236c357895fcf6e565771e5338dafa78b9843443f695341838f7d",
+  "method": "Manual video review plus saved probability alignment; anchors are sample times, not exact move times. Reference SAN is for evaluation, not inference input.",
+  "finalFen": "1R6/6pp/3n1p2/2k1p3/1p6/rB6/2P1KPPP/8 b - - 9 38",
+  "anchors": [
+    {
+      "ply": 56,
+      "videoSecond": 1479,
+      "san": "Ra7"
+    },
+    {
+      "ply": 57,
+      "videoSecond": 1487,
+      "san": "Rd8+"
+    },
+    {
+      "ply": 58,
+      "videoSecond": 1495,
+      "san": "Ke7"
+    },
+    {
+      "ply": 59,
+      "videoSecond": 1530,
+      "san": "Rc8"
+    },
+    {
+      "ply": 60,
+      "videoSecond": 1555,
+      "san": "Rxa5"
+    },
+    {
+      "ply": 61,
+      "videoSecond": 1561,
+      "san": "Rxc3"
+    },
+    {
+      "ply": 62,
+      "videoSecond": 1570,
+      "san": "b4"
+    },
+    {
+      "ply": 63,
+      "videoSecond": 1585,
+      "san": "Rc7+"
+    },
+    {
+      "ply": 64,
+      "videoSecond": 1600,
+      "san": "Kd6"
+    },
+    {
+      "ply": 65,
+      "videoSecond": 1699,
+      "san": "Rb7"
+    },
+    {
+      "ply": 66,
+      "videoSecond": 1828,
+      "san": "Rxa3"
+    },
+    {
+      "ply": 67,
+      "videoSecond": 1900,
+      "san": "Bc4"
+    },
+    {
+      "ply": 68,
+      "videoSecond": 1940,
+      "san": "Kc5"
+    },
+    {
+      "ply": 69,
+      "videoSecond": 1958,
+      "san": "Rc7+"
+    },
+    {
+      "ply": 70,
+      "videoSecond": 1980,
+      "san": "Kb6"
+    },
+    {
+      "ply": 71,
+      "videoSecond": 2000,
+      "san": "Rc8"
+    },
+    {
+      "ply": 72,
+      "videoSecond": 2010,
+      "san": "Nd6"
+    },
+    {
+      "ply": 73,
+      "videoSecond": 2025,
+      "san": "Rb8+"
+    },
+    {
+      "ply": 74,
+      "videoSecond": 2040,
+      "san": "Kc5"
+    },
+    {
+      "ply": 75,
+      "videoSecond": 2060,
+      "san": "Bb3"
+    }
+  ]
+}

@@ -7,6 +7,21 @@ import java.io.DataInputStream
 import java.util.zip.GZIPInputStream
 
 class PauseRecoveryTest {
+    @Test fun fullGameOpeningGapRecoversOnlyAfterTheActualLaterCheckpoint() {
+        val frames=recordedFrames("full-game-opening-gap")
+        val fen=dev.chessvision.app.session.GameHistory.replay(
+            dev.chessvision.app.game.BayesianMoveTracker.START_FEN,"e4 e5 Nf3 Nc6 Bc4 Bc5 Nc3 Nf6 d3 d6 Bg5").fen
+        val early=HistoryRecovery(nanoTime={0L}).recover(fen,frames.filter { it.elapsedMs<=120202 })
+        assertEquals("BUDGET_EXHAUSTED",early.status);assertTrue(early.sans.isEmpty())
+        val through=frames.filter { it.elapsedMs<=129202 }
+        val proof=HistoryRecovery(nanoTime={0L}).recover(fen,through)
+        assertEquals("UNIQUE",proof.status)
+        assertEquals(listOf("Be6","Bxe6","fxe6","O-O","h6"),proof.sans)
+        assertEquals(6,proof.horizon);assertTrue(proof.nodes in 1..300000)
+        assertEquals("BUDGET_EXHAUSTED",HistoryRecovery(maxNodes=proof.nodes-1,nanoTime={0L}).recover(fen,through).status)
+        // A later endpoint unsupported from the old anchor cannot reuse the earlier proof.
+        assertEquals("NO_PATH",HistoryRecovery(nanoTime={0L}).recover(fen,frames).status)
+    }
     @Test fun compactCachePreservesWholeWindowResultsAndDoesNotCacheFreshnessOrProofs() {
         val frames=recordedFrames("live-bishops-followup")
         val fen="r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 2 7"
@@ -105,8 +120,12 @@ class PauseRecoveryTest {
         val old=HistoryRecovery(nanoTime={0L}).recover(fen,oldWindow)
         val fresh=HistoryRecovery(nanoTime={0L}).recover(fen,raw.filter { it.sequence<=582 })
         println("reviewed=${old.status}/${old.nodes} raw=${fresh.status}/${fresh.nodes}")
-        assertEquals("BUDGET_EXHAUSTED",old.status)
-        assertTrue(old.sans.isEmpty())
+        // The reachability precheck now stops at the first legal path instead
+        // of enumerating harmless histories. Both paths must prove the same SAN.
+        assertEquals("UNIQUE",old.status)
+        assertEquals(listOf("d6","Nc3","O-O"),old.sans)
+        assertEquals(6,old.horizon)
+        assertTrue(old.nodes<10_000)
         assertEquals("UNIQUE",fresh.status)
         assertEquals(listOf("d6","Nc3","O-O"),fresh.sans)
         assertEquals(6,fresh.horizon)

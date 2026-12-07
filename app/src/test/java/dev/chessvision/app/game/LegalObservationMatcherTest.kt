@@ -7,6 +7,19 @@ import org.junit.Test
 import java.util.zip.GZIPInputStream
 
 class LegalObservationMatcherTest {
+    @Test fun alternatingFenCacheNeverCarriesAVisualDecisionOrChangesRecoveryClassification() {
+        val matcher=LegalObservationMatcher()
+        val moves="e4 e5 Nf3 Nc6 Bc4 Bc5 Nc3 Nf6 d3 d6 Bg5 Be6 Bxe6 fxe6 O-O h6 Bxf6 Qxf6 h3 O-O-O".split(" ")
+        val fens=(0..moves.size).map { fen(moves.take(it).joinToString(" ")) }
+        for(i in fens.indices.reversed()+fens.indices+fens.indices.reversed()) {
+            val p=probabilities(fens[minOf(i+1,fens.lastIndex)])
+            val fresh=LegalObservationMatcher()
+            assertEquals(fresh.uniquePlacement(fens[i],p),matcher.uniquePlacement(fens[i],p))
+            assertEquals(fresh.recoveryKey(fens[i],p),matcher.recoveryKey(fens[i],p))
+            val missing=p.copyOf().apply { fill(0f,0,13) }
+            assertNull(matcher.uniquePlacement(fens[i],missing))
+        }
+    }
     @Test fun typedEvidenceDistinguishesTwoCapturePathsWithIdenticalColorMaps() {
         val before = "6k1/p4rB1/2p1p2p/2Pn4/8/6Q1/P4PPP/R5K1 b - - 0 27"
         val queenCapture = "6k1/p5Q1/2p1p2p/2Pn4/8/8/P4PPP/R5K1"

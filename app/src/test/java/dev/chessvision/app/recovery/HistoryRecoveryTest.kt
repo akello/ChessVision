@@ -25,7 +25,9 @@ class HistoryRecoveryTest {
                 frames(target,n*4+3L,n*3000+2400L).map { it.copy(reviewBatch="b$n") }
         }
         val result=solver(6).recover(start,observations)
-        assertEquals("UNIQUE",result.status);assertEquals(183377,result.nodes)
+        assertEquals("UNIQUE",result.status)
+        assertEquals(listOf("e4","d5","exd5","Qxd5","Nc3","Qxg2"),result.sans)
+        assertTrue("Existence probes must stay within the previous search cost",result.nodes in 1..183377)
         assertEquals(listOf(31L,32L),result.frames)
         assertEquals(16,result.rejectedReferences.size)
     }
@@ -45,7 +47,7 @@ class HistoryRecoveryTest {
         val result=solver(6).recover(start,raw+reviewed)
         assertEquals("UNIQUE",result.status)
         assertEquals(listOf("e4","d5","exd5","Qxd5","Nc3","Qxg2"),result.sans)
-        assertEquals(183377,result.nodes)
+        assertTrue("Existence probes must stay within the previous search cost",result.nodes in 1..183377)
         assertEquals(listOf(EvidenceRef("review-run",3),EvidenceRef("review-run",4)),result.reviewedReferences)
         assertEquals(listOf(EvidenceRef("nano-run",371),EvidenceRef("nano-run",372)),result.rejectedReferences)
     }

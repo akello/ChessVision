@@ -19,7 +19,7 @@ class ResumePositionGateTest {
     @Test fun historicalRebaseNeedsFreshStableLegalContinuation() {
         val saved=snapshot("e4 d5 exd5 Qxd5 Nc3 Qxg2")
         val current=p(snapshot("e4 d5 exd5 Qxd5 Nc3 Qxg2 Bxg2").fen)
-        val gate=ResumePositionGate(saved,allowLegalContinuation=true)
+        val gate=ResumePositionGate.afterRecovery(saved)
         assertTrue(gate.accepts(current))
         assertFalse(ResumePositionGate(saved).accepts(current))
         assertFalse(gate.observe(current,0));assertFalse(gate.observe(current,250))

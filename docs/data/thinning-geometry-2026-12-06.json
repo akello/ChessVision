@@ -1,0 +1,19 @@
+{
+  "control": {
+    "frames": 158,
+    "counts": {
+      "2 inputs": 158,
+      "optical-flow": 44,
+      "orb-grid": 114
+    }
+  },
+  "thinned": {
+    "frames": 187,
+    "counts": {
+      "2 inputs": 186,
+      "optical-flow": 37,
+      "orb-grid": 149,
+      "0 inputs": 1
+    }
+  }
+}
