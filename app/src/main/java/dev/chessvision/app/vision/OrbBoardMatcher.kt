@@ -26,7 +26,7 @@ internal class OrbBoardMatcher(features: Int = 1500, private val spatialGate: Bo
             anchor=fit
         } finally { mask.release();polygon.release() }
     }
-    fun match(gray: Mat): BoardFit? {
+    fun match(gray: Mat, historicalTranslation:Boolean=false): BoardFit? {
         fun reject(message: String): BoardFit? { diagnostic=message;return null }
         val fit=anchor ?: return reject("no-anchor")
         if(referenceDescriptors.empty()) return reject("no-reference-descriptors")
@@ -71,7 +71,12 @@ internal class OrbBoardMatcher(features: Int = 1500, private val spatialGate: Bo
                 !threeRegions(selected.map { b[it.trainIdx].pt.let { p->Point(p.x,p.y) } },fit.corners)) return reject("regions:${selected.size}")
             Core.perspectiveTransform(corners,projected,homography)
             val current=projected.toArray().map { Point(it.x,it.y) }
-            if(!VisualBoardTracker.safeMotion(fit.corners,current,gray.cols(),gray.rows())) return reject("motion")
+            if(!VisualBoardTracker.safeMotion(fit.corners,current,gray.cols(),gray.rows())) {
+                if(!historicalTranslation || selected.size<40 || selected.size<matches.size*.75 ||
+                    !VisualBoardTracker.distributed(selected.map { a[it.queryIdx].pt.let { p->Point(p.x,p.y) } },fit.corners) ||
+                    !VisualBoardTracker.distributed(selected.map { b[it.trainIdx].pt.let { p->Point(p.x,p.y) } },current) ||
+                    !coherentTranslation(fit.corners,current,side)) return reject("motion")
+            }
             // Descriptor agreement alone cannot validate a different object or checker alias.
             val verified=BoardGridVerifier.refine(gray,fit.copy(corners=current)) { diagnostic="grid:$it" } ?: return null
             if(current.indices.any { i -> hypot(current[i].x-verified.corners[i].x,current[i].y-verified.corners[i].y)>side/16 })
@@ -93,6 +98,12 @@ internal class OrbBoardMatcher(features: Int = 1500, private val spatialGate: Bo
         return (0..3).count { q -> points.count {
             (if(it.x>=cx) 1 else 0)+(if(it.y>=cy) 2 else 0)==q
         }>=4 }>=3
+    }
+    private fun coherentTranslation(before:List<Point>,after:List<Point>,side:Double):Boolean {
+        val dx=before.indices.map { after[it].x-before[it].x }
+        val dy=before.indices.map { after[it].y-before[it].y }
+        val x=dx.average();val y=dy.average()
+        return hypot(x,y)<=side*.23 && before.indices.all { hypot(dx[it]-x,dy[it]-y)<side*.045 }
     }
     fun reset() { referenceKeys.release();referenceDescriptors.release();anchor=null }
     override fun close() { reset();orb.clear();matcher.clear() }

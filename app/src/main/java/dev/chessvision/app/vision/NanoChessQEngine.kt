@@ -21,9 +21,9 @@ import kotlin.math.roundToInt
  * Weights: PolyForm Noncommercial 1.0.0, Required Notice: Copyright (c) 2026 Joël Seytre.
  * Contract: third_party/chessq-nano-v6/contract.json. CPU only; never downloads resources.
  */
-class NanoChessQEngine(context: Context, private val diagnostics: File? = null) : FrameClassifier {
+class NanoChessQEngine(context: Context, private val diagnostics: File? = null, historical:Boolean=false) : FrameClassifier {
     private val geometry = ChessQEngine(context, diagnostics?.let { File(it, "geometry") })
-    private val visualTracker = VisualBoardTracker()
+    private val visualTracker = VisualBoardTracker(historical)
     private val environment = OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
     private val session = OrtSession.SessionOptions().use { options ->
         options.setIntraOpNumThreads(1)

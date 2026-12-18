@@ -2,9 +2,40 @@ package dev.chessvision.app.recovery
 
 import dev.chessvision.app.journal.MeasuredInput
 import org.junit.Test
+import dev.chessvision.app.session.*
 import org.junit.Assert.*
 
 class WorkingReplayCoverageTest {
+    @Test fun hintAcceptsSeenMoveOrObservedReplyButRejectsMissingAndStale() {
+        val game=SavedGame("test",0,0)
+        val hint=WorkingHint(HistoryBasis.of(game),1,emptyList(),"e4")
+        hint.validate(game,1)
+        assertEquals(200L,hint.locate(listOf(position(100,""),position(200,"e4"),position(500,"e4 e5"))) {})
+        assertEquals(500L,hint.locate(listOf(position(100,""),position(500,"e4 e5"))) {})
+        assertThrows(IllegalArgumentException::class.java) { hint.locate(listOf(position(100,""),position(500,"d4 d5"))) {} }
+        assertThrows(IllegalArgumentException::class.java) { hint.validate(game,2) }
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(move="e5").validate(game,1) }
+        val changed=game.copy(moves=listOf(SavedMove("d4",1)))
+        assertThrows(IllegalArgumentException::class.java) { hint.copy(basis=HistoryBasis.of(changed)).validate(changed,1) }
+    }
+
+    @Test fun unrelatedPhantomAllowedButChangedSquaresMustBeVisibleTogether() {
+        val game=SavedGame("test",0,0)
+        val hint=WorkingHint(HistoryBasis.of(game),0,emptyList(),"e4")
+        val f=position(100,"e4")
+        fun phantom(square:Int):MeasuredInput {
+            val input=f.inputs.single()
+            val p=requireNotNull(input.probabilities).copyOf()
+            p.fill(0f,square*13,square*13+13)
+            p[square*13+7]=1f
+            return input.copy(probabilities=p)
+        }
+        assertEquals(100L,hint.locate(listOf(f.copy(inputs=listOf(phantom(38))))) {})
+        assertThrows(IllegalArgumentException::class.java) {
+            hint.locate(listOf(f.copy(inputs=listOf(phantom(52),phantom(36))))) {}
+        }
+    }
+
     private fun position(ms:Long,sans:String):WorkingHistoryReplay.Frame {
         val fen=dev.chessvision.app.session.GameHistory.replay(dev.chessvision.app.game.BayesianMoveTracker.START_FEN,sans).fen
         val labels=HistoryRecovery.labels(fen)

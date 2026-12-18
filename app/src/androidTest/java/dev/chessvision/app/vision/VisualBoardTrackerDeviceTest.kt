@@ -63,6 +63,23 @@ class VisualBoardTrackerDeviceTest {
         } finally { original.recycle(); covered.recycle() }
     }
 
+    @Test fun historicalTranslationRequiresNewImageEvidence() {
+        val original=board()
+        val moved=board(42f,17f)
+        val hidden=Bitmap.createBitmap(480,480,Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+        try {
+            VisualBoardTracker(historical=true).use { tracker ->
+                assertNotNull(tracker.resolve(original,fit,0))
+                assertNull(tracker.resolve(hidden,null,1000))
+                val measured=tracker.resolve(moved,null,2000)
+                assertNotNull(tracker.diagnostic,measured)
+                assertEquals("historical-orb-grid",tracker.source)
+                assertEquals(102.0,measured!!.corners.first().x,3.0)
+                assertNull(tracker.resolve(hidden,null,3000))
+            }
+        } finally { original.recycle();moved.recycle();hidden.recycle() }
+    }
+
     @Test fun testLargeDisplacementIsRejectedInsteadOfUsingStaleCrop() {
         val original = board()
         // Keep the entire moved board inside the image: x=480 is outside the pixel domain.

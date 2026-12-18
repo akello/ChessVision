@@ -14,8 +14,15 @@ import kotlin.math.hypot
  * See third_party/opencv/README.md. Matches a fixed reference with LK, then ORB + fresh checker-grid verification.
  * Does not retain piece probabilities or move candidates.
  */
-class VisualBoardTracker : AutoCloseable {
+class VisualBoardTracker(historical:Boolean=false) : AutoCloseable {
     init { check(OpenCVLoader.initLocal()) { "Cannot initialize bundled OpenCV" } }
+    private val recent=if(historical) OrbBoardMatcher(features=3000) else null
+    private var supportedFrames=0
+    // Only direct matches against the fixed anchor may seed the backup.
+    private fun remember(gray:Mat,fit:BoardFit) {
+        if(recent!=null && supportedFrames++%12==0)
+            BoardGridVerifier.refine(gray,fit)?.let { recent.seed(gray,it) }
+    }
     private var reference: Mat? = null
     private var features: MatOfPoint2f? = null
     private var anchor: BoardFit? = null
@@ -42,6 +49,7 @@ class VisualBoardTracker : AutoCloseable {
                 if (tracked != null) {
                     lastSupported = nowMs
                     source = "optical-flow"
+                    remember(gray,tracked)
                     diagnostic = "tracked"
                     return tracked
                 }
@@ -49,8 +57,14 @@ class VisualBoardTracker : AutoCloseable {
                 if (recovered != null) {
                     lastSupported = nowMs
                     source = "orb-grid"
+                    remember(gray,recovered)
                     diagnostic = "orb-grid-verified"
                     return recovered
+                }
+                recent?.match(gray,historicalTranslation=true)?.let {
+                    lastSupported=nowMs
+                    source="historical-orb-grid"
+                    return it
                 }
                 diagnostic += "|orb:${orbMatcher.diagnostic}|sparse-orb:${sparseOrbMatcher.diagnostic}"
                 source = "lost"
@@ -67,6 +81,7 @@ class VisualBoardTracker : AutoCloseable {
             source = "model-anchor"
             orbMatcher.seed(gray, verified)
             sparseOrbMatcher.seed(gray, verified)
+            recent?.seed(gray,verified)
             diagnostic = "model-grid-verified"
             return verified
         } finally { rgba.release(); gray.release() }
@@ -143,8 +158,10 @@ class VisualBoardTracker : AutoCloseable {
         reference = null; features = null; anchor = null; source = "lost"
         orbMatcher.reset()
         sparseOrbMatcher.reset()
+        recent?.reset()
+        supportedFrames=0
     }
-    override fun close() { reset(); orbMatcher.close(); sparseOrbMatcher.close() }
+    override fun close() { reset(); orbMatcher.close(); sparseOrbMatcher.close(); recent?.close() }
 
     companion object {
         // All four board quadrants must contribute; a moving hand/one piece cannot define the plane.

@@ -1,6 +1,8 @@
 package dev.chessvision.app.ui
 
 import androidx.camera.view.PreviewView
+import androidx.activity.compose.BackHandler
+import dev.chessvision.app.recovery.WorkingHint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +54,7 @@ fun ChessVisionScreen(
     onFinish: (String, CandidateDecision?, HistoryBasis) -> Unit,
     onEdit: (HistoryEdit, Boolean) -> Unit, onExport: (SavedGame, ExportFormat, Boolean) -> Unit,
     onReview: (ManualReview) -> Unit,
+    onHint:(WorkingHint)->Unit,
 ) {
     val current=sessions.current
     val active=sessions.runToken!=null
@@ -65,6 +68,7 @@ fun ChessVisionScreen(
     var loadingWorking by remember(current?.id) { mutableStateOf(false) }
     var workingError by remember(current?.id) { mutableStateOf<String?>(null) }
     var details by remember(current?.id) { mutableStateOf(false) }
+    var showLog by remember(current?.id) { mutableStateOf(false) }
     var clock by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtime()) }
     LaunchedEffect(active,preparing) {
         while(active || preparing) { clock=android.os.SystemClock.elapsedRealtime(); delay(500) }
@@ -74,183 +78,260 @@ fun ChessVisionScreen(
     val observedNow=android.os.SystemClock.elapsedRealtime()
     val visible=state.position!=null && observedNow-state.lastFrameAtMs in 0..3000
     val pending=current?.uncertainties?.size ?: 0
-    val analyzing=sessions.postGameAnalysis=="RUNNING" || sessions.postGameAnalysis?.startsWith("VIDEO_RUNNING:")==true
+    val analyzing=sessions.postGameAnalysis=="RUNNING" || sessions.postGameAnalysis=="VIDEO_RUNNING"
     val blockingAnalysis=sessions.postGameAnalysis=="RUNNING"
-    MaterialTheme {
-        Surface(Modifier.fillMaxSize()) {
-            key(current?.id,previewView) {
-                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
-                    .verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                        Text("ChessVision",style=MaterialTheme.typography.headlineMedium)
-                        TextButton(onClick=onStorage,enabled=!active && !preparing && !exportingFile && !loadingWorking) { Text("Хранилище") }
+    var page by rememberSaveable { mutableStateOf(Page.HOME) }
+    val gamesScroll=androidx.compose.foundation.lazy.rememberLazyListState()
+    var origin by rememberSaveable { mutableStateOf(Page.HOME) }
+    var previous by rememberSaveable { mutableStateOf(Page.HOME) }
+    var opening by remember { mutableStateOf<String?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var oldId by remember { mutableStateOf<String?>(null) }
+    var showIssues by remember(current?.id) { mutableStateOf(false) }
+    fun newGame() { previous=page;page=Page.NEW }
+    fun back() {
+        when {
+            preparing -> onCancelPreparation()
+            page==Page.NEW -> page=previous
+            page==Page.GAME -> page=origin
+            else -> page=Page.HOME
+        }
+    }
+    BackHandler(enabled=!active && (preparing || page!=Page.HOME)) { if(!creating) back() }
+    LaunchedEffect(current?.id,active,preparing,sessions.error,opening,creating) {
+        if(active || preparing) page=Page.GAME
+        if(sessions.error!=null) { creating=false;opening=null }
+        if(current!=null && current.id==opening) { opening=null;page=Page.GAME }
+        if(creating && current!=null && current.id!=oldId) {
+            creating=false;page=Page.GAME;onPrepare()
+        }
+        if(sessions.loaded && current==null && page==Page.GAME) page=Page.HOME
+    }
+    MaterialTheme(colorScheme=ChessColors) {
+        Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
+            if(!active && !preparing && (page==Page.HOME || page==Page.LIBRARY)) {
+                Library(page,sessions,analyzing,gamesScroll,{ if(it==Page.NEW) newGame() else page=it },onStorage) { id ->
+                    origin=page
+                    if(id==current?.id) page=Page.GAME
+                    else { opening=id;onOpen(id) }
+                }
+            } else if(!active && !preparing && page==Page.NEW) {
+                Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                    GameBar("Новая партия",{ if(!creating) back() })
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
+                        verticalArrangement=Arrangement.spacedBy(18.dp)) {
+                        BoardGrid(squaresFromFen(BayesianMoveTracker.START_FEN))
+                        Text("Перед записью",style=MaterialTheme.typography.headlineSmall)
+                        Text("Расставьте фигуры в начальную позицию. Закрепите телефон так, чтобы в кадре были все четыре угла доски.")
+                        Text("После проверки ракурса вы сможете включить видео и начать запись.")
+                        if(analyzing) Text("Идёт разбор другой партии. При переходе к камере он остановится. Сохранённые данные останутся.",color=MaterialTheme.colorScheme.error)
+                        sessions.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+                        Button(onClick={
+                            if(previous!=Page.GAME) origin=previous
+                            if(analyzing) onStopAnalysis()
+                            if(current!=null && current.emptyDraft() &&
+                                sessions.journal.frames==0L &&
+                                current.startFen==BayesianMoveTracker.START_FEN &&
+                                sessions.journal.revisions==0L && current.uncertainties.isEmpty()) {
+                                page=Page.GAME;onPrepare()
+                            } else { oldId=current?.id;creating=true;onNew() }
+                        },enabled=!creating && sessions.loaded,modifier=Modifier.fillMaxWidth().heightIn(min=54.dp)) {
+                            Text(if(analyzing) "Остановить разбор и открыть камеру" else "Подготовить камеру")
+                        }
                     }
-                    if (active || preparing) {
-                        AndroidView(factory={previewView},modifier=Modifier.fillMaxWidth().height(200.dp).clipToBounds())
-                    }
-                    when {
-                        active -> {
-                            Text("Запись идёт · ${videoTime(clock-state.startedAtMs)}",style=MaterialTheme.typography.titleLarge)
-                            Text("Можно играть. Спорные моменты сохраняются и проверяются автоматически.")
-                            Button(onClick=onPause,modifier=Modifier.fillMaxWidth()) { Text("Остановить и посмотреть итоги") }
-                            Text(when {
-                                state.recording -> "Видео записывается · без звука"
-                                !state.videoExpected -> "Запись протокола · видео выключено"
-                                current?.videos?.lastOrNull()?.status==VideoStatus.FAILED -> "Видео недоступно · протокол продолжает сохраняться"
-                                current?.videos?.lastOrNull()?.status==VideoStatus.INTERRUPTED -> "Видео прервалось · протокол продолжает сохраняться"
-                                current?.videos?.lastOrNull()?.status==VideoStatus.READY -> "Видео сохранено · протокол продолжает записываться"
-                                else -> "Видео запускается…"
-                            })
-                            Text(if(visible) "Доска в кадре" else "Доска временно не видна · ждём новые наблюдения")
-                            Text("Подтверждено полуходов: ${current?.moves?.size ?: 0} · спорных участков: $pending")
-                            sessions.inferredFromPly?.let { from ->
-                                Text("Ходы после полухода $from восстановлены по видео и могут быть неточными.",
-                                    color=MaterialTheme.colorScheme.error)
+                }
+            } else {
+                key(current?.id,previewView) {
+                    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+                        if(!active && !preparing) GameBar("Партия",::back,if(!exportingFile && !loadingWorking) ::newGame else null)
+                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            if (active || preparing) {
+                                AndroidView(factory={previewView},modifier=Modifier.fillMaxWidth().height(200.dp).clipToBounds())
                             }
-                            sessions.workingTranscript?.takeIf(String::isNotBlank)?.let { draft ->
-                                Text("Рабочий протокол · предположение (${sessions.workingAlternatives} вариантов): $draft",
-                                    style=MaterialTheme.typography.titleMedium)
-                                remember(current?.id,draft) { runCatching { GameHistory.replay(requireNotNull(current).startFen,draft) } }
-                                    .onSuccess { BoardGrid(squaresFromFen(it.fen)) }
-                            }
-                            state.game.provisionalSan?.let { Text("Предварительно: $it") }
-                            Text("Строго подтверждено: ${state.game.moves.ifEmpty { "пока нет ходов" }}",
-                                style=MaterialTheme.typography.bodySmall)
-                            sessions.journalWarning?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-                            Text("Оставьте приложение открытым. Экран не погаснет сам.",style=MaterialTheme.typography.bodySmall)
-                        }
-                        preparing -> {
-                            Text("Подготовка",style=MaterialTheme.typography.titleLarge)
-                            Text("Вся доска должна быть в кадре. Закрепите телефон и пока не делайте ходов.")
-                            Text(if(visible) "Доска найдена" else "Ищем доску…")
-                            SetupStatus(state.setup, observedNow)
-                            if (state.setup.stage == BoardSetupCheck.Stage.AWAIT_OCCLUSION) {
-                                OutlinedButton(onClick=onCheckOcclusion,
-                                    enabled=observedNow-state.setup.observedAtMs in 0..BoardSetupCheck.MAX_GAP_MS,
-                                    modifier=Modifier.fillMaxWidth()) { Text("Проверить перекрытие") }
-                            }
-                            Row(verticalAlignment=Alignment.CenterVertically) {
-                                Switch(checked=withVideo,onCheckedChange={withVideo=it})
-                                Text("Сохранять видео без звука",Modifier.padding(start=8.dp))
-                            }
-                            Text("Не закрывайте приложение во время игры. Всё сохраняется на телефоне.",style=MaterialTheme.typography.bodySmall)
-                            Button(onClick={onStart(withVideo)},enabled=state.ready && visible && state.setup.canStart(observedNow),
-                                modifier=Modifier.fillMaxWidth()) { Text("Начать запись партии") }
-                            TextButton(onClick=onCancelPreparation) { Text("Назад без записи") }
-                            Text(state.status,style=MaterialTheme.typography.bodySmall)
-                        }
-                        current==null -> {
-                            Text("Запишите партию с реальной доски",style=MaterialTheme.typography.titleLarge)
-                            Text("Установите телефон, начните запись и играйте. После партии сможете разобрать спорные моменты и сохранить PGN.")
-                            Button(onClick=onNew,enabled=sessions.loaded) { Text("Новая партия") }
-                        }
-                        else -> {
-                            Text(if(sessions.journal.frames==0L && current.moves.isEmpty()) "Готовимся к партии" else "Итоги записи",
-                                style=MaterialTheme.typography.titleLarge)
-                            Text("Сохранено полуходов: ${current.moves.size} · результат: ${current.result}")
-                            sessions.inferredFromPly?.let { from ->
-                                Text("После полухода $from история восстановлена по видео и может содержать ошибки.",
-                                    color=MaterialTheme.colorScheme.error)
-                            }
-                            if(current.status!=SessionStatus.FINISHED) Button(onClick=onPrepare,modifier=Modifier.fillMaxWidth()) {
-                                Text(if(sessions.journal.frames==0L) "Подготовить камеру" else "Продолжить запись")
-                            }
-                            if(analyzing) {
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                                val videoMs=sessions.postGameAnalysis?.takeIf { it.startsWith("VIDEO_RUNNING:") }?.split(':')?.getOrNull(1)?.toLongOrNull()
-                                Text(if(videoMs!=null) "Проверяем видео · ${videoTime(videoMs)}" else "Проверяем сохранённые наблюдения…")
-                                OutlinedButton(onClick=onStopAnalysis,modifier=Modifier.fillMaxWidth()) { Text("Остановить анализ") }
-                                Button(onClick={onStopAnalysis();onNew()},modifier=Modifier.fillMaxWidth()) {
-                                    Text("Остановить анализ и начать новую партию")
-                                }
-                            }
-                            else if(sessions.postGameAnalysis=="STOPPED_BY_USER") {
-                                Text("Анализ остановлен. Партия, видео и уже найденные варианты сохранены.")
-                                TextButton(onClick=onResumeAnalysis) { Text("Продолжить анализ") }
-                            }
-                            else if(sessions.postGameAnalysis?.startsWith("WORKING_REPLAY_DONE:")==true) {
-                                Text("Рабочий протокол пересчитан: ${sessions.postGameAnalysis.substringAfter(':')} полуходов. Он остаётся проверяемой версией и может содержать ошибки.")
-                            }
-                            else Text(if(pending==0) "Неразрешённых спорных участков нет" else "Осталось разобрать: $pending. Сессия уже сохранена; разбор можно отложить.")
-                            val restored=sessions.journal.issues.count { it.state=="RESOLVED" }
-                            val manual=sessions.journal.issues.count { it.state=="RESOLVED_MANUAL" }
-                            if(restored+manual>0) Text("Восстановлено автоматически: $restored · проверено вручную: $manual")
-                            if(pending>0) Text("Подтверждено ${GameExport.verifiedPrefixCount(current)} полуходов. Экспорт PGN добавит восстановленный протокол по видео, если он есть, с пометкой о споре.")
-                            OutlinedButton(onClick={
-                                loadingWorking=true;workingError=null
-                                onLoadWorking(current) { result ->
-                                    loadingWorking=false
-                                    result.onSuccess { workingReview=it }.onFailure { workingError=it.message ?: "Не удалось прочитать рабочий протокол" }
-                                }
-                            },enabled=!loadingWorking,modifier=Modifier.fillMaxWidth()) { Text("Просмотреть рабочий протокол и доску") }
-                            if(loadingWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            workingError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-                            sessions.reviewMoments.forEachIndexed { index,moment ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
-                                        Text(issueReason(moment.issue.reason),style=MaterialTheme.typography.titleMedium)
-                                        Text("${wallTime(moment.issue.startedAtMs)} · после ${GameHistory.sans(moment.issue.anchorMoves).size} полуходов")
-                                        moment.videoFile?.let { file -> TextButton(onClick={playing=file to (moment.offsetMs ?: 0)}) {
-                                            Text("Видео рядом с моментом · ${videoTime(moment.offsetMs ?: 0)}")
-                                        } } ?: Text("Связанного видео нет",style=MaterialTheme.typography.bodySmall)
-                                        TextButton(onClick={reviewing=moment to sessions.journal.revisions},enabled=index==0 && !blockingAnalysis) { Text("Разобрать участок") }
-                                        if(index>0) Text("Сначала разберите более ранний участок",style=MaterialTheme.typography.bodySmall)
+                            when {
+                                active -> {
+                                    Text("Запись идёт · ${videoTime(clock-state.startedAtMs)}",style=MaterialTheme.typography.titleLarge)
+                                    Text("Можно играть. Спорные моменты сохраняются и проверяются автоматически.")
+                                    Button(onClick=onPause,modifier=Modifier.fillMaxWidth()) { Text("Остановить и посмотреть итоги") }
+                                    Text(when {
+                                        state.recording -> "Видео записывается · без звука"
+                                        !state.videoExpected -> "Запись протокола · видео выключено"
+                                        current?.videos?.lastOrNull()?.status==VideoStatus.FAILED -> "Видео недоступно · протокол продолжает сохраняться"
+                                        current?.videos?.lastOrNull()?.status==VideoStatus.INTERRUPTED -> "Видео прервалось · протокол продолжает сохраняться"
+                                        current?.videos?.lastOrNull()?.status==VideoStatus.READY -> "Видео сохранено · протокол продолжает записываться"
+                                        else -> "Видео запускается…"
+                                    })
+                                    Text(if(visible) "Доска в кадре" else "Доска временно не видна · ждём новые наблюдения")
+                                    Text("Подтверждено полуходов: ${current?.moves?.size ?: 0} · спорных участков: $pending")
+                                    sessions.inferredFromPly?.let { from ->
+                                        Text("Ходы после полухода $from восстановлены по видео и могут быть неточными.",
+                                            color=MaterialTheme.colorScheme.error)
                                     }
+                                    sessions.workingTranscript?.takeIf(String::isNotBlank)?.let { draft ->
+                                        Text("Рабочий протокол · предположение (${sessions.workingAlternatives} вариантов): $draft",
+                                            style=MaterialTheme.typography.titleMedium)
+                                        remember(current?.id,draft) { runCatching { GameHistory.replay(requireNotNull(current).startFen,draft) } }
+                                            .onSuccess { BoardGrid(squaresFromFen(it.fen)) }
+                                    }
+                                    state.game.provisionalSan?.let { Text("Предварительно: $it") }
+                                    Text("Строго подтверждено: ${state.game.moves.ifEmpty { "пока нет ходов" }}",
+                                        style=MaterialTheme.typography.bodySmall)
+                                    sessions.journalWarning?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+                                    Text("Оставьте приложение открытым. Экран не погаснет сам.",style=MaterialTheme.typography.bodySmall)
+                                }
+                                preparing -> {
+                                    Text("Подготовка",style=MaterialTheme.typography.titleLarge)
+                                    Text("Вся доска должна быть в кадре. Закрепите телефон и пока не делайте ходов.")
+                                    Text(if(visible) "Доска найдена" else "Ищем доску…")
+                                    SetupStatus(state.setup, observedNow)
+                                    if (state.setup.stage == BoardSetupCheck.Stage.AWAIT_OCCLUSION) {
+                                        OutlinedButton(onClick=onCheckOcclusion,
+                                            enabled=observedNow-state.setup.observedAtMs in 0..BoardSetupCheck.MAX_GAP_MS,
+                                            modifier=Modifier.fillMaxWidth()) { Text("Проверить перекрытие") }
+                                    }
+                                    Row(verticalAlignment=Alignment.CenterVertically) {
+                                        Switch(checked=withVideo,onCheckedChange={withVideo=it})
+                                        Text("Сохранять видео без звука",Modifier.padding(start=8.dp))
+                                    }
+                                    Text("Не закрывайте приложение во время игры. Всё сохраняется на телефоне.",style=MaterialTheme.typography.bodySmall)
+                                    Button(onClick={onStart(withVideo)},enabled=state.ready && visible && state.setup.canStart(observedNow),
+                                        modifier=Modifier.fillMaxWidth()) { Text("Начать запись партии") }
+                                    TextButton(onClick=onCancelPreparation) { Text("Назад без записи") }
+                                    Text(state.status,style=MaterialTheme.typography.bodySmall)
+                                }
+                                current==null -> {
+                                    Text("Запишите партию с реальной доски",style=MaterialTheme.typography.titleLarge)
+                                    Text("Установите телефон, начните запись и играйте. После партии сможете разобрать спорные моменты и сохранить PGN.")
+                                    Button(onClick=onNew,enabled=sessions.loaded) { Text("Новая партия") }
+                                }
+                                else -> {
+                                    Text(if(sessions.journal.frames==0L && current.moves.isEmpty()) "Готовимся к партии" else gameDate(current.createdAtMs),
+                                        style=MaterialTheme.typography.titleLarge)
+                                    Text(current.resultLabel(),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if(!current.emptyDraft() || sessions.journal.frames>0L) {
+                                        Button(onClick={
+                                            loadingWorking=true;workingError=null
+                                            onLoadWorking(current) { result ->
+                                                loadingWorking=false
+                                                result.onSuccess { workingReview=it }.onFailure { workingError=it.message ?: "Не удалось прочитать рабочий протокол" }
+                                            }
+                                        },enabled=!loadingWorking,modifier=Modifier.fillMaxWidth()) { Text("Рабочий протокол и доска") }
+                                        if(loadingWorking) LinearProgressIndicator(Modifier.fillMaxWidth())
+                                        workingError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
+                                        if(exportingFile) {
+                                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                                            Text("Готовим файл протокола из сохранённых наблюдений…")
+                                        }
+                                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                            FilledTonalButton(onClick={exporting=current},modifier=Modifier.weight(1f),enabled=!blockingAnalysis && !exportingFile) { Text("Экспорт") }
+                                            if(current.status!=SessionStatus.FINISHED) OutlinedButton(onClick={finishing=current},modifier=Modifier.weight(1.4f),contentPadding=PaddingValues(horizontal=6.dp),enabled=!blockingAnalysis) { Text("Завершить партию") }
+                                        }
+                                    }
+                                    sessions.inferredFromPly?.let { from ->
+                                        Text("После полухода $from история восстановлена по видео и может содержать ошибки.",
+                                            color=MaterialTheme.colorScheme.error)
+                                    }
+                                    if(current.status!=SessionStatus.FINISHED) OutlinedButton(onClick=onPrepare,enabled=!analyzing,modifier=Modifier.fillMaxWidth()) {
+                                        Text(if(sessions.journal.frames==0L) "Подготовить камеру" else "Продолжить запись")
+                                    }
+                                    if(!current.emptyDraft() || sessions.journal.frames>0L || analyzing || pending>0) {
+                                        Surface(shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                                Text("Разбор партии",style=MaterialTheme.typography.titleMedium)
+                                                if(analyzing) {
+                                                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                                                    Text(sessions.analysisProgress?.let(::analysisLabel)
+                                                        ?: "Проверяем сохранённые наблюдения…")
+                                                    OutlinedButton(onClick=onStopAnalysis,modifier=Modifier.fillMaxWidth()) { Text("Остановить анализ") }
+                                                }
+                                                else if(sessions.postGameAnalysis=="STOPPED_BY_USER") {
+                                                    Text("Анализ остановлен. Партия, видео и уже найденные варианты сохранены.")
+                                                    TextButton(onClick=onResumeAnalysis) { Text("Продолжить анализ") }
+                                                }
+                                                else if(sessions.postGameAnalysis?.startsWith("WORKING_REPLAY_DONE:")==true) {
+                                                    Text(replayLabel(sessions.postGameAnalysis))
+                                                }
+                                                else if(sessions.postGameAnalysis=="VIDEO_ERROR") Text("Разбор прервался из-за ошибки. Новый протокол не сохранён.")
+                                                else if(sessions.postGameAnalysis=="VIDEO_CHANGED") Text("Данные партии изменились. Результат разбора не применён.")
+                                                else Text(if(pending==0) "Неразрешённых спорных участков нет" else "Осталось разобрать: $pending. Сессия уже сохранена; разбор можно отложить.")
+                                                if(analyzing || sessions.analysisEvents.isNotEmpty() || sessions.reviewMoments.isNotEmpty()) {
+                                                    OutlinedButton(onClick={showLog=true},modifier=Modifier.fillMaxWidth()) { Text("Журнал разбора") }
+                                                    sessions.reviewMoments.firstOrNull()?.let { first ->
+                                                        TextButton(onClick={reviewing=first to sessions.journal.revisions},
+                                                            enabled=!analyzing) { Text("Помочь с первым спорным ходом") }
+                                                        if(analyzing) Text("Видео можно посмотреть в журнале. Правка доступна после завершения или остановки анализа.",
+                                                            style=MaterialTheme.typography.bodySmall)
+                                                    }
+                                                }
+                                                val restored=sessions.journal.issues.count { it.state=="RESOLVED" }
+                                                val manual=sessions.journal.issues.count { it.state=="RESOLVED_MANUAL" }
+                                                if(restored+manual>0) Text("Восстановлено автоматически: $restored · проверено вручную: $manual")
+                                                Text("Подтверждено полуходов: ${GameExport.verifiedPrefixCount(current)}",style=MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                    if(sessions.reviewMoments.isNotEmpty()) OutlinedButton(onClick={showIssues=!showIssues},modifier=Modifier.fillMaxWidth()) {
+                                        Text(if(showIssues) "Скрыть спорные моменты" else "Спорные моменты (${sessions.reviewMoments.size})")
+                                    }
+                                    if(showIssues) sessions.reviewMoments.forEachIndexed { index,moment ->
+                                        Card(Modifier.fillMaxWidth()) {
+                                            Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
+                                                Text(issueReason(moment.issue.reason),style=MaterialTheme.typography.titleMedium)
+                                                Text("${wallTime(moment.issue.startedAtMs)} · после ${GameHistory.sans(moment.issue.anchorMoves).size} полуходов")
+                                                moment.videoFile?.let { file -> TextButton(onClick={playing=file to (moment.offsetMs ?: 0)}) {
+                                                    Text("Видео рядом с моментом · ${videoTime(moment.offsetMs ?: 0)}")
+                                                } } ?: Text("Связанного видео нет",style=MaterialTheme.typography.bodySmall)
+                                                TextButton(onClick={reviewing=moment to sessions.journal.revisions},enabled=index==0 && !analyzing) { Text("Разобрать участок") }
+                                                if(index>0) Text("Сначала разберите более ранний участок",style=MaterialTheme.typography.bodySmall)
+                                            }
+                                        }
+                                    }
+                                    current.provisionalSan?.let { Text("Последний кандидат: $it. В PGN не входит; его можно проверить при завершении партии.") }
+                                    if(current.videos.isNotEmpty()) Text("Видео партии",style=MaterialTheme.typography.titleMedium)
+                                    current.videos.forEachIndexed { index,clip ->
+                                        TextButton(onClick={playing=clip.fileName to 0L},enabled=clip.status in setOf(VideoStatus.READY,VideoStatus.INTERRUPTED)) {
+                                            Text("Видео ${index+1} · ${when(clip.status) {
+                                                VideoStatus.RECORDING -> "сохраняется…"
+                                                VideoStatus.READY -> "смотреть"
+                                                VideoStatus.INTERRUPTED -> "сохранённый фрагмент"
+                                                VideoStatus.FAILED -> "не удалось записать"
+                                                VideoStatus.DELETED -> "удалено · протокол сохранён"
+                                            }}")
+                                        }
+                                        clip.error?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
+                                    }
+                                    TextButton(onClick={details=!details}) { Text(if(details) "Скрыть протокол" else "Подтверждённый протокол и доска") }
+                                    if(details) {
+                                        BoardGrid(squaresFromFen(current.snapshot().fen))
+                                        Text(current.snapshot().moves.ifEmpty { "Ходов пока нет" })
+                                        TextButton(onClick={editing=current},enabled=current.moves.isNotEmpty() && !blockingAnalysis) { Text("Исправить отдельный ход") }
+                                        Text("FEN: ${current.snapshot().fen}",style=MaterialTheme.typography.bodySmall)
+                                    }
+                                    sessions.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
                                 }
                             }
-                            current.provisionalSan?.let { Text("Последний кандидат: $it. В PGN не входит; его можно проверить при завершении партии.") }
-                            if(exportingFile) {
-                                LinearProgressIndicator(Modifier.fillMaxWidth())
-                                Text("Готовим файл протокола из сохранённых наблюдений…")
-                            }
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                Button(onClick={exporting=current},enabled=!blockingAnalysis && !exportingFile) { Text("Экспорт") }
-                                if(current.status!=SessionStatus.FINISHED) OutlinedButton(onClick={finishing=current},enabled=!blockingAnalysis) { Text("Завершить партию") }
-                            }
-                            if(current.videos.isNotEmpty()) Text("Видео партии",style=MaterialTheme.typography.titleMedium)
-                            current.videos.forEachIndexed { index,clip ->
-                                TextButton(onClick={playing=clip.fileName to 0L},enabled=clip.status in setOf(VideoStatus.READY,VideoStatus.INTERRUPTED)) {
-                                    Text("Видео ${index+1} · ${when(clip.status) {
-                                        VideoStatus.RECORDING -> "сохраняется…"
-                                        VideoStatus.READY -> "смотреть"
-                                        VideoStatus.INTERRUPTED -> "сохранённый фрагмент"
-                                        VideoStatus.FAILED -> "не удалось записать"
-                                        VideoStatus.DELETED -> "удалено · протокол сохранён"
-                                    }}")
-                                }
-                                clip.error?.let { Text(it,style=MaterialTheme.typography.bodySmall) }
-                            }
-                            TextButton(onClick={details=!details}) { Text(if(details) "Скрыть протокол" else "Показать протокол и доску") }
-                            if(details) {
-                                BoardGrid(squaresFromFen(current.snapshot().fen))
-                                Text(current.snapshot().moves.ifEmpty { "Ходов пока нет" })
-                                TextButton(onClick={editing=current},enabled=current.moves.isNotEmpty() && !blockingAnalysis) { Text("Исправить отдельный ход") }
-                                Text("FEN: ${current.snapshot().fen}",style=MaterialTheme.typography.bodySmall)
-                            }
-                            sessions.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-                            HorizontalDivider()
-                            Button(onClick=onNew) { Text("Новая партия") }
                         }
-                    }
-                    if(!active && !preparing && sessions.games.size>1) {
-                        Text("Сохранённые партии",style=MaterialTheme.typography.titleMedium)
-                        sessions.games.forEach { game -> TextButton(onClick={onOpen(game.id)},enabled=game.id!=current?.id) {
-                            Text("${wallTime(game.createdAtMs)} · ${game.moves.size} полуходов · ${game.result}")
-                        } }
                     }
                 }
             }
-            if(!active && !preparing) {
+            if(!active && !preparing && page==Page.GAME) {
                 editing?.let { game -> MoveHistoryDialog(game,{editing=null}) { edit,discard -> editing=null;onEdit(edit,discard) } }
                 finishing?.let { game -> FinishGameDialog(game,{finishing=null}) { r,d,b -> finishing=null;onFinish(r,d,b) } }
                 exporting?.let { game -> ExportDialog(game,{exporting=null}) { g,f,s -> exporting=null;onExport(g,f,s) } }
+                if(showLog && current!=null && !active && !preparing) {
+                    AnalysisLogDialog(current,sessions,analyzing,{showLog=false},
+                        {file,time->playing=file to time},{reviewing=it to sessions.journal.revisions})
+                }
                 reviewing?.let { (moment,revisions) -> current?.let { game ->
                     ReviewMomentDialog(game,moment,revisions,{reviewing=null},
-                        { review -> reviewing=null;onReview(review) },{file,offset->playing=file to offset})
+                        { review -> reviewing=null;showLog=false;onReview(review) },{file,offset->playing=file to offset},
+                        sessions.workingTranscript) { reviewing=null;showLog=false;onHint(it) }
                 } }
                 playing?.let { (file,offset) -> current?.let { LocalVideoDialog(it,file,offset) { playing=null } } }
                 workingReview?.let { candidates -> current?.let { game ->
-                    WorkingHistoryDialog(game,candidates,sessions.inferredFromPly) { workingReview=null }
+                    WorkingHistoryDialog(game,candidates,sessions.inferredFromPly,sessions.journal.revisions,
+                        !analyzing,{ workingReview=null;onHint(it) }) { workingReview=null }
                 } }
             }
         }
@@ -259,7 +340,7 @@ fun ChessVisionScreen(
 
 @Composable
 private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandidate>,
-    inferredFromPly:Int?,onClose:()->Unit) {
+    inferredFromPly:Int?,revisions:Long,canHint:Boolean,onHint:(WorkingHint)->Unit,onClose:()->Unit) {
     var variant by remember(game.id,candidates) { mutableIntStateOf(0) }
     var ply by remember(game.id,candidates,variant) { mutableIntStateOf(0) }
     val candidate=candidates.getOrNull(variant)
@@ -274,14 +355,20 @@ private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandid
                 Text("Это варианты из сохранённых наблюдений. Ходы после подтверждённого префикса могут быть ошибочными.",
                     style=MaterialTheme.typography.bodySmall)
                 if(candidate==null) Text("Сохранённых рабочих продолжений пока нет.") else {
-                    Text("Вариант ${variant+1} из ${candidates.size} · ${candidate.sans.size} полуходов")
-                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        TextButton(onClick={variant--},enabled=variant>0) { Text("Предыдущий вариант") }
-                        TextButton(onClick={variant++},enabled=variant<candidates.lastIndex) { Text("Следующий вариант") }
+                    Text(if(candidates.size==1) "Полуходов в записи: ${candidate.sans.size}" else "Вариант ${variant+1} из ${candidates.size} · ${candidate.sans.size} полуходов")
+                    if(candidates.size>1) Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick={variant--},enabled=variant>0) { Text("← Предыдущий") }
+                        TextButton(onClick={variant++},enabled=variant<candidates.lastIndex) { Text("Следующий →") }
                     }
-                    Text("Подтверждено: $verified · видеочекпоинт: ${candidate.checkpointPlies} · альтернатив: ${candidate.alternatives}",
-                        style=MaterialTheme.typography.bodySmall)
-                    Text("Источник: ${candidate.source}",style=MaterialTheme.typography.bodySmall)
+                    val source=when {
+                        candidate.source.startsWith("hint-") -> "Подсказка на полуходе ${candidate.source.removePrefix("hint-")}"
+                        candidate.source=="before-hint" -> "До подсказки"
+                        candidate.source=="replay" -> "После разбора"
+                        candidate.source=="previous-replay" -> "Предыдущий разбор"
+                        candidate.source=="live" -> "Во время игры"
+                        else -> "По видео"
+                    }
+                    Text("$source · подтверждено полуходов: $verified",style=MaterialTheme.typography.bodySmall)
                     Text(if(ply==0) "Начальная позиция" else "После полухода $ply: ${candidate.sans[ply-1]} · ${if(ply<=verified) "подтверждено" else "предположение"}")
                     position.onSuccess { BoardGrid(squaresFromFen(it.fen)) }
                         .onFailure { Text("Не удалось построить доску: ${it.message}",color=MaterialTheme.colorScheme.error) }
@@ -290,6 +377,11 @@ private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandid
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick={ply--},enabled=ply>0) { Text("← Назад") }
                         Button(onClick={ply++},enabled=ply<candidate.sans.size) { Text("Далее →") }
+                    }
+                    if(canHint && game.videos.singleOrNull()?.status==VideoStatus.READY) {
+                        if(ply>=game.moves.size && position.isSuccess) key(variant,ply) {
+                            HintPicker(game,revisions,candidate.sans.take(ply),position.getOrThrow().fen,onHint)
+                        } else Text("Перейдите к позиции перед ошибкой после сохранённых ходов (${game.moves.size} полуходов).")
                     }
                     val line=candidate.sans.mapIndexed { index,san ->
                         val move=if(index%2==0) "${index/2+1}. $san" else san
@@ -307,7 +399,7 @@ internal fun wallTime(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java
     .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))
 
 @Composable
-private fun BoardGrid(squares: String) {
+internal fun BoardGrid(squares: String,compact:Boolean=false) {
     val pieces=remember { mapOf('k' to "♚",'q' to "♛",'r' to "♜",'b' to "♝",'n' to "♞",'p' to "♟\uFE0E") }
     val paint=remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textAlign=android.graphics.Paint.Align.CENTER
@@ -318,7 +410,7 @@ private fun BoardGrid(squares: String) {
         Surface(Modifier.widthIn(max=280.dp).fillMaxWidth().aspectRatio(1f),
             shape=RoundedCornerShape(10.dp),color=Color(0xFF344A40),shadowElevation=2.dp) {
             Canvas(Modifier.fillMaxSize().semantics { contentDescription="Шахматная доска, белые снизу" }) {
-                val margin=12.dp.toPx()
+                val margin=if(compact) 0f else 12.dp.toPx()
                 val cell=(size.minDimension-2*margin)/8
                 for(rank in 0 until 8) for(file in 0 until 8) {
                     val x=margin+file*cell;val y=margin+rank*cell
@@ -331,7 +423,7 @@ private fun BoardGrid(squares: String) {
                     // Solid glyph for both sides: white pieces have an opaque
                     // white body, rather than the hollow Unicode white symbols.
                     paint.style=android.graphics.Paint.Style.STROKE
-                    paint.strokeWidth=if(piece.isUpperCase()) 1.1.dp.toPx() else .55.dp.toPx()
+                    paint.strokeWidth=if(compact) .4.dp.toPx() else if(piece.isUpperCase()) 1.1.dp.toPx() else .55.dp.toPx()
                     paint.color=if(piece.isUpperCase()) 0xFF344039.toInt() else 0xFFE8E5D9.toInt()
                     drawContext.canvas.nativeCanvas.drawText(glyph,x+cell/2,baseline,paint)
                     paint.style=android.graphics.Paint.Style.FILL
@@ -339,6 +431,7 @@ private fun BoardGrid(squares: String) {
                     drawContext.canvas.nativeCanvas.drawText(glyph,x+cell/2,baseline,paint)
                 }
                 paint.style=android.graphics.Paint.Style.FILL
+                if(compact) return@Canvas
                 paint.color=0xFFD9E2D7.toInt();paint.textSize=8.dp.toPx()
                 for(index in 0 until 8) {
                     drawContext.canvas.nativeCanvas.drawText(('a'+index).toString(),margin+(index+.5f)*cell,
@@ -351,7 +444,7 @@ private fun BoardGrid(squares: String) {
     }
 }
 
-private fun squaresFromFen(fen: String): String = buildString {
+internal fun squaresFromFen(fen: String): String = buildString {
     for (symbol in fen.substringBefore(' ')) {
         when {
             symbol == '/' -> Unit

@@ -14,7 +14,8 @@ import java.io.File
 /** Primary postgame Lite source: the camera's persisted JPEGs. MP4 decoding is
  * unnecessary when this archive covers the complete clip. All fits are checked
  * afresh; the archived anchor is only a visual reference. */
-class ArchiveLiteObservations(private val context:Context,private val liteThreads:Int=1) {
+class ArchiveLiteObservations(private val context:Context,private val liteThreads:Int=1,
+    private val timer:AnalysisTimer?=null) {
     fun covers(gameId:String,clipName:String,file:File):Boolean {
         val scan=FrameArchive.scan(context,gameId,clipName)
         if(scan.rows.isEmpty() || scan.limited || scan.droppedByQueue>0 || scan.malformedRows>0) return false
@@ -28,16 +29,19 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
     }
 
     fun read(gameId:String,clipName:String,passId:String,cancelled:()->Boolean,endMs:Long=Long.MAX_VALUE,
-        startMs:Long=0,
+        startMs:Long=0, laterFrames:Long=0, sharedGeometry:NanoChessQEngine?=null,
         progress:(RecoveryFrame)->Unit):VideoFrames.End {
         val scan=FrameArchive.scan(context,gameId,clipName)
         require(scan.malformedRows==0 && scan.droppedIntervals.none { it.first<=endMs && it.last>=startMs })
         val rows=scan.rows.filter { it.elapsedMs in startMs..endMs }
         if(rows.isEmpty()) return VideoFrames.End(-1,false)
-        val selected=select(rows,FrameArchive.anchor(context,gameId,clipName))
+        timer?.begin(AnalysisProgress.Stage.SELECT,rows.size.toLong(),startMs)
+        val selected=select(rows,FrameArchive.anchor(context,gameId,clipName),cancelled)
+        timer?.media(AnalysisProgress.Stage.JPEG,selected.size.toLong(),laterFrames,startMs)
         android.util.Log.i("ChessVision","ARCHIVE_LITE_SELECTION rows=${rows.size} selected=${selected.size}")
-        NanoChessQEngine(context).use { geometry ->
-            FrameArchive.anchor(context,gameId,clipName)?.let { anchor ->
+        val geometry=sharedGeometry ?: NanoChessQEngine(context,historical=true)
+        try {
+            if(sharedGeometry==null) FrameArchive.anchor(context,gameId,clipName)?.let { anchor ->
                 BitmapFactory.decodeFile(anchor.image.absolutePath)?.let { image ->
                     try { geometry.seedArchivedAnchor(image,anchor.fit) } finally { image.recycle() }
                 }
@@ -63,10 +67,11 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
                 }
                 return VideoFrames.End(lastChosen*1_000,endMs==Long.MAX_VALUE)
             }
-        }
+        } finally { if(sharedGeometry==null) geometry.close() }
     }
 
-    internal fun select(rows:List<FrameArchive.Row>,anchor:FrameArchive.Companion.Anchor?):IntArray {
+    internal fun select(rows:List<FrameArchive.Row>,anchor:FrameArchive.Companion.Anchor?,
+        cancelled:()->Boolean={false}):IntArray {
         if(anchor==null) return everySecond(rows)
         val dimensions=BitmapFactory.Options().apply { inJustDecodeBounds=true }
         BitmapFactory.decodeFile(anchor.image.absolutePath,dimensions)
@@ -75,6 +80,7 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
         val change=DoubleArray(rows.size)
         var previous:IntArray?=null
         for((index,row) in rows.withIndex()) {
+            check(!cancelled()) { "VIDEO_CANCELLED" }
             val raw=BitmapFactory.decodeFile(row.file.absolutePath,BitmapFactory.Options().apply { inSampleSize=4 })
                 ?: return everySecond(rows)
             val upright=if(row.rotation==0) raw else Bitmap.createBitmap(raw,0,0,raw.width,raw.height,
@@ -100,6 +106,7 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
                     } finally { if(small!==crop) small.recycle() }
                 } finally { crop.recycle() }
             } finally { if(upright!==raw) upright.recycle();raw.recycle() }
+            timer?.advance(row.elapsedMs)
         }
         return ArchiveFrameSelector.choose(elapsed,change,minPairMs=VideoHistory.POSTGAME_STABLE_MS,includeSparseFrames=true)
             .takeIf { it.size>=2 } ?: everySecond(rows)

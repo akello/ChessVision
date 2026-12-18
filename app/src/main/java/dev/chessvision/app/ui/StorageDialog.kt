@@ -34,12 +34,12 @@ private fun bytes(n:Long):String=when {
         if(r.isSuccess) refresh() else { busy=false;error=r.exceptionOrNull()?.message }
     } }
     LaunchedEffect(Unit) { refresh() }
-    Dialog(onDismissRequest={if(!busy) onClose()},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    Dialog(onDismissRequest={if(!busy || data==null) onClose()},properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     Text("Хранилище",style=MaterialTheme.typography.headlineSmall)
-                    TextButton(onClick=onClose,enabled=!busy) { Text("Закрыть") }
+                    TextButton(onClick=onClose,enabled=!busy || data==null) { Text("Закрыть") }
                 }
                 if(busy) { LinearProgressIndicator(Modifier.fillMaxWidth());Text("Подождите · проверяем файлы или завершаем текущий анализ") }
                 error?.let { Text(it,color=MaterialTheme.colorScheme.error) }

@@ -16,7 +16,7 @@ class VideoLiteObservations(private val context: Context,private val liteThreads
         startUs:Long=0, anchor:FrameArchive.Companion.Anchor?=null, sampleStepUs:Long=1_000_000,denseTerminal:Boolean=true,
         allowOpeningReferenceScan:Boolean=true,onVideoRead:(Long,Long)->Unit={_,_->},
         consume: (RecoveryFrame)->Unit): VideoFrames.End {
-        NanoChessQEngine(context).use { geometry ->
+        NanoChessQEngine(context,historical=true).use { geometry ->
             LiteReviewEngine(context,liteThreads).use { lite ->
                 val evidence=LiteFrameEvidence(lite,"video-lite")
                 var foundReference=false

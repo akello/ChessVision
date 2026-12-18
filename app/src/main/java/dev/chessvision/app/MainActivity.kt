@@ -1,6 +1,8 @@
 package dev.chessvision.app
 
 import android.content.Intent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
 import android.widget.Toast
 import dev.chessvision.app.export.ExportFiles
 import android.Manifest
@@ -57,6 +59,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge(statusBarStyle=SystemBarStyle.light(0,0),navigationBarStyle=SystemBarStyle.light(0,0))
         pendingExport = savedInstanceState?.getString("pendingExport")
         previewView=newPreview()
         setContent {
@@ -71,10 +74,12 @@ class MainActivity : ComponentActivity() {
                 onLoadWorking={game,callback->ExportFiles.workingCandidates(applicationContext,game,callback)},
                 onFinish={result, decision, basis -> controller.finish(result, decision, basis)},
                 onEdit={edit, discard -> controller.applyEdit(edit, discard)},onExport=::export,
-                onReview={controller.resolveReview(it)})
-            if(showStorage) dev.chessvision.app.ui.StorageDialog(
+                onReview={controller.resolveReview(it)},onHint=controller::recalculate)
+            if(showStorage) androidx.compose.material3.MaterialTheme(colorScheme=dev.chessvision.app.ui.ChessColors) {
+                dev.chessvision.app.ui.StorageDialog(
                 onClose={showStorage=false},onLoad=controller::storageSnapshot,
                 onLimits=controller::storageLimits,onDelete=controller::deleteStoredGame)
+            }
         }
         // Deliberate debug-only fixture import, distinct from normal launch/restore.
         val debug=applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0

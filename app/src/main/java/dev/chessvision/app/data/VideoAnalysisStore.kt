@@ -44,16 +44,18 @@ class VideoAnalysisStore(private val db:GameDatabase,private val workingCache:Fi
         val videoHash=if(validVideo) sha256(file) else null
         val candidates=dev.chessvision.app.storage.PreservedWorking.read(db,game).toMutableList()
         for(pass in if(validVideo) db.videoAnalysis().allForGame(game.id) else emptyList()) {
-            if(pass.state=="WORKING_REPLAY_DONE" && pass.fileName==file.name && pass.fileSize==file.length() &&
+            if(dev.chessvision.app.video.ReplayOutcome.completed(pass.state) && pass.fileName==file.name && pass.fileSize==file.length() &&
                 pass.sha256==videoHash && pass.startFen==game.startFen && pass.revisions==db.journal().revisionCount(game.id) &&
                 pass.journalBoundary==boundary(game.id) && pass.basisMoves==confirmed.joinToString(" ") &&
                 pass.basisCandidate==game.provisionalSan && pass.basisResult==game.result &&
                 pass.basisFinished==(game.status==SessionStatus.FINISHED)) {
-                if(candidates.any { it.source=="replay" }) continue
+                val hintPly=pass.state.substringAfter(":HINT-","").toIntOrNull()
+                val source=if(candidates.any { it.source=="replay" || it.source.startsWith("hint-") }) "previous-replay"
+                    else hintPly?.let { "hint-$it" } ?: "replay"
                 val sans=GameHistory.sans(pass.proposedMoves)
                 if(sans.take(confirmed.size)==confirmed && sans.size>confirmed.size) runCatching {
                     GameHistory.replay(game.startFen,sans.joinToString(" "))
-                    candidates+=WorkingPgnCandidate(sans,"replay",0,db.working().summary(game.id)?.alternatives ?: 1,(pass.lastPtsUs/1000).coerceAtLeast(0))
+                    candidates+=WorkingPgnCandidate(sans,source,0,db.working().summary(game.id)?.alternatives ?: 1,(pass.lastPtsUs/1000).coerceAtLeast(0))
                 }
                 continue
             }
@@ -100,7 +102,7 @@ class VideoAnalysisStore(private val db:GameDatabase,private val workingCache:Fi
                 }
             }
         }
-        return candidates.sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" }
+        return candidates.sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" || it.source.startsWith("hint-") }
             .thenByDescending { it.sans.size }
             .thenByDescending { it.checkpointPlies }.thenByDescending { it.analyzedThroughMs })
             .distinctBy { it.sans }

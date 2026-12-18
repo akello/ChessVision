@@ -9,6 +9,9 @@ import dev.chessvision.app.data.*
 import dev.chessvision.app.journal.*
 import dev.chessvision.app.recovery.*
 import dev.chessvision.app.video.ArchiveReviewSession
+import dev.chessvision.app.video.AnalysisProgress
+import dev.chessvision.app.video.AnalysisTimer
+import dev.chessvision.app.video.ReplayOutcome
 import dev.chessvision.app.video.OriginalVideoAudit
 import dev.chessvision.app.vision.BoardFit
 import dev.chessvision.app.vision.BoardGeometry
@@ -24,7 +27,8 @@ data class SessionState(val loaded: Boolean = false, val games: List<SavedGame> 
     val recovery: RecoveryHandoff? = null, val reviewMoments: List<ReviewMoment> = emptyList(),
     val postGameAnalysis: String? = null,
     val workingTranscript: String? = null, val workingAlternatives: Int = 0,
-    val inferredFromPly:Int? = null)
+    val inferredFromPly:Int? = null, val analysisProgress:AnalysisProgress? = null,
+    val analysisEvents:List<AnalysisEvent> = emptyList())
 class SessionController(private val application: Application,
     private val databaseFactory: () -> GameDatabase = { GameDatabase.open(application) }) : AutoCloseable {
     private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -62,6 +66,8 @@ class SessionController(private val application: Application,
         val boundary: PausedRecoveryBoundary)
     private var pausedAttempt: PausedAttempt? = null
     private var postGameAnalysis: String? = null
+    private var analysisProgress: AnalysisProgress? = null
+    private val analysisLog by lazy { AnalysisLog(application.filesDir) }
     private var analysisGameId: String? = null
     private val videoGeneration=java.util.concurrent.atomic.AtomicLong()
     private var videoAttempt:String?=null
@@ -151,6 +157,7 @@ class SessionController(private val application: Application,
                 fail(IllegalStateException("Не удалось сохранить остановку анализа"));return@execute
             }
             analysisGameId=game.id;postGameAnalysis="STOPPED_BY_USER"
+            analysisLog.add(game.id,"Анализ остановлен пользователем. Сохранённые измерения останутся доступны.")
             publish()
         }
     }
@@ -198,6 +205,7 @@ class SessionController(private val application: Application,
             PausedRecoveryBoundary(run.id,last.sequence,end))
         if(pausedAttempt==attempt) return
         pausedAttempt=attempt; analysisGameId=game.id; postGameAnalysis="RUNNING"; recoveryBusy=true
+        analysisLog.add(game.id,"Проверяем первый спор по журналу камеры. Причина — "+issueReason(issue.reason)+".")
         publish()
         recoveryWorker.execute {
             val result=runCatching {
@@ -217,17 +225,50 @@ class SessionController(private val application: Application,
                         } else postGameAnalysis="CHANGED"
                     }
                 } }.onFailure { postGameAnalysis="ERROR";journalWarning="Не удалось сохранить разбор: ${it.message}" }
+                analysisLog.add(game.id,when(postGameAnalysis) {
+                    "UNIQUE" -> "Нашли и сохранили однозначное продолжение."
+                    "CHANGED" -> "Данные партии изменились. Продолжение не применено."
+                    "ERROR" -> "Ошибка проверки журнала камеры."
+                    "WINDOW_LIMIT" -> "Для проверки не хватает непрерывной последовательности кадров."
+                    else -> "По журналу камеры не удалось подтвердить единственный вариант."
+                })
                 publish()
             }
         }
     }
 
-    private fun maybeReviewVideo():Boolean {
+    private fun analysisTimer(id:String,generation:Long):AnalysisTimer {
+        analysisProgress=null
+        analysisLog.start(id,GameHistory.sans(database.working().summary(id)?.bestSans.orEmpty()).size)
+        return AnalysisTimer(SystemClock::elapsedRealtime) { update ->
+            worker.execute {
+                if(!closed && videoGeneration.get()==generation && service.current?.id==id &&
+                    service.runToken==null && !analysisPaused(id)) {
+                    analysisProgress=update
+                    analysisLog.update(id,update)
+                    publish()
+                }
+            }
+        }
+    }
+
+    fun recalculate(hint:WorkingHint) {
+        worker.execute {
+            try {
+                val game=requireNotNull(service.current)
+                check(service.runToken==null && !storageBusy && !recoveryBusy) { "Дождитесь остановки текущего анализа." }
+                hint.validate(game,database.journal().revisionCount(game.id))
+                check(maybeReviewVideo(hint)) { "Для пересчёта нужны одна видеозапись и журнал этой партии." }
+            } catch(error:Exception) { publish(error.message ?: "Не удалось запустить пересчёт.") }
+        }
+    }
+
+    private fun maybeReviewVideo(hint:WorkingHint?=null):Boolean {
         if(storageBusy) return true
         val game=service.current?.takeIf { it.status!=SessionStatus.ACTIVE } ?: return false
-        if(analysisPaused(game.id)) return false
+        if(hint==null && analysisPaused(game.id)) return false
         val clip=game.videos.singleOrNull()?.takeIf { it.status==VideoStatus.READY } ?: return false
-        if(game.moves.isNotEmpty() && game.provisionalSan==null && database.journal().pendingIssues(game.id).isEmpty()) return false
+        if(hint==null && game.moves.isNotEmpty() && game.provisionalSan==null && database.journal().pendingIssues(game.id).isEmpty()) return false
         if(clip.fileName!=java.io.File(clip.fileName).name) return false
         val file=java.io.File(application.filesDir,"recordings/${clip.fileName}")
         if(!file.isFile) return false
@@ -242,40 +283,50 @@ class SessionController(private val application: Application,
         // Older APKs left a complete video proof unapplied solely because a
         // correlated original crop disagreed. Reuse that proof without decoding
         // the same video again; apply() still checks hash, basis and every proof.
-        if(samePrior && prior!!.complete && prior.state in setOf("ORIGINAL_CONFLICT","LITE_ORIGINAL_CONFLICT")) {
+        if(hint==null && samePrior && prior.complete && prior.state in setOf("ORIGINAL_CONFLICT","LITE_ORIGINAL_CONFLICT")) {
             if(videoAttempt!="$key|storedApply") {
                 videoAttempt="$key|storedApply";analysisGameId=game.id
                 val applied=runCatching { store.apply(prior.id,file) }.getOrDefault(false)
                 if(applied) service.reloadAfterRecovery()
                 postGameAnalysis=if(applied) "VIDEO_APPLIED_INFERRED" else "VIDEO_CHANGED"
+                analysisLog.add(game.id,if(applied) "Применили сохранённый результат проверки видео."
+                    else "Применить сохранённый результат проверки видео не удалось.")
                 publish()
             }
             return true
         }
         if(database.working().get(game.id)!=null && database.journal().count(game.id)>0) {
-            if(samePrior && prior?.state=="WORKING_REPLAY_DONE") {
-                postGameAnalysis="WORKING_REPLAY_DONE:${GameHistory.sans(prior.proposedMoves).size}"
+            if(hint==null && samePrior && ReplayOutcome.completed(prior.state)) {
+                val status="${prior.state}:${GameHistory.sans(prior.proposedMoves).size}"
+                if(postGameAnalysis!=status || analysisGameId!=game.id) {
+                    analysisGameId=game.id
+                    postGameAnalysis=status
+                    publish()
+                }
                 return true
             }
             val attempt="$key|working-replay-v1"
-            if(videoAttempt==attempt) return true
-            videoAttempt=attempt;analysisGameId=game.id;postGameAnalysis="VIDEO_RUNNING:0:0";recoveryBusy=true
+            if(hint==null && videoAttempt==attempt) return true
+            if(hint!=null) check(analysisControl.edit().remove(game.id).commit()) { "Не удалось запустить пересчёт." }
+            videoAttempt=attempt;analysisGameId=game.id;postGameAnalysis="VIDEO_RUNNING";recoveryBusy=true
             val generation=videoGeneration.get()
+            val timer=analysisTimer(game.id,generation)
+            if(hint!=null) analysisLog.add(game.id,"Подсказка — ${HistoryEditing.label(game.startFen,hint.prefix.size)} ${hint.move}. Ищем позицию в записи и пересчитываем продолжение.")
             publish()
             recoveryWorker.execute {
                 val result=runCatching {
-                    dev.chessvision.app.video.WorkingPostGameRecovery(application,database).analyze(game,
-                        {closed || videoGeneration.get()!=generation}) { pts,plies -> worker.execute {
-                        if(!closed && videoGeneration.get()==generation && service.current?.id==game.id) {
-                            postGameAnalysis="VIDEO_RUNNING:$pts:$plies";publish()
-                        }
-                    } }
+                    dev.chessvision.app.video.WorkingPostGameRecovery(application,database,timer,hint).analyze(game,
+                        {closed || videoGeneration.get()!=generation})
                 }
                 worker.execute {
                     recoveryBusy=false
                     if(!closed && videoGeneration.get()==generation && service.runToken==null &&
                         service.current?.id==game.id && !analysisPaused(game.id)) {
-                        postGameAnalysis=result.fold({ if(it.saved) "WORKING_REPLAY_DONE:${it.sans.size}" else "VIDEO_CHANGED" },{"VIDEO_ERROR"})
+                        postGameAnalysis=result.fold({ if(it.saved) "${it.outcome.state}:${it.sans.size}" else "VIDEO_CHANGED" },{"VIDEO_ERROR"})
+                        analysisLog.add(game.id,result.fold({ r ->
+                            if(!r.saved) "Данные изменились. Пересчёт не применён."
+                            else "Кадров из кэша — ${r.metrics.cachedFrames}, из снимков — ${r.metrics.jpegFrames}, из видео — ${r.metrics.videoFrames}. Пересмотров истории — ${r.rollbacks}. "+replayLabel(postGameAnalysis!!)
+                        },{ error -> if(hint!=null) "Пересчёт не применён. ${error.message}" else "Ошибка разбора. Новый протокол не сохранён."}))
                         result.exceptionOrNull()?.let { journalWarning="Не удалось пересчитать рабочий протокол: ${it.message}" }
                         publish()
                     }
@@ -283,22 +334,18 @@ class SessionController(private val application: Application,
             }
             return true
         }
+        if(hint!=null) return false
         val model=dev.chessvision.app.video.VideoRecovery.nextModel(if(samePrior) prior.state else null)
             ?: return false
         if(videoAttempt=="$key|$model") return true
-        videoAttempt="$key|$model";analysisGameId=game.id;postGameAnalysis="VIDEO_RUNNING:0:0";recoveryBusy=true
+        videoAttempt="$key|$model";analysisGameId=game.id;postGameAnalysis="VIDEO_RUNNING";recoveryBusy=true
         val generation=videoGeneration.get()
+        val timer=analysisTimer(game.id,generation)
         publish()
         recoveryWorker.execute {
-            var reported=-10000L
             val result=runCatching {
-                dev.chessvision.app.video.VideoRecovery(application,database).analyze(game,{closed || videoGeneration.get()!=generation},model) { pts,plies ->
-                    if(pts-reported>=5000) { reported=pts;worker.execute {
-                        if(!closed && videoGeneration.get()==generation && service.current?.id==game.id) {
-                            postGameAnalysis="VIDEO_RUNNING:$pts:$plies";publish()
-                        }
-                    } }
-                }
+                dev.chessvision.app.video.VideoRecovery(application,database,timer).analyze(game,
+                    {closed || videoGeneration.get()!=generation},model)
             }
             worker.execute {
                 recoveryBusy=false
@@ -308,6 +355,11 @@ class SessionController(private val application: Application,
                             service.reloadAfterRecovery();"VIDEO_APPLIED"
                         } else if(proof.state=="READY") "VIDEO_CHANGED" else proof.state
                     },{ "VIDEO_ERROR" })
+                    analysisLog.add(game.id,when(postGameAnalysis) {
+                        "VIDEO_APPLIED" -> "История восстановлена по видео."
+                        "VIDEO_ERROR" -> "Ошибка анализа видео."
+                        else -> "Однозначно подтвердить историю по видео не удалось."
+                    })
                     publish()
                 }
             }
@@ -609,7 +661,8 @@ class SessionController(private val application: Application,
             else postGameAnalysis.takeIf { analysisGameId==current?.id && service.runToken==null }
         val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning, handoff,
             moments,analysis,
-            working?.bestSans,working?.alternatives ?: 0,inferred)
+            working?.bestSans,working?.alternatives ?: 0,inferred,analysisProgress.takeIf { analysis=="VIDEO_RUNNING" },
+            if(current!=null && service.runToken==null) analysisLog.read(current.id) else emptyList())
         main.post { state = next; listeners.toList().forEach { it(next) } }
     }
     private fun fail(error: Exception, previous: String? = service.runToken) {

@@ -39,7 +39,8 @@ class GameStorage(private val context:Context,private val db:GameDatabase) {
             val records=db.journal().bytes(g.id)+db.videoAnalysis().bytes(g.id)+
                 (db.working().get(g.id)?.frontier?.size ?: 0)+
                 (db.storage().variants(g.id)?.candidates?.toByteArray()?.size ?: 0)+
-                g.moves.sumOf { it.san.toByteArray().size.toLong()+16 }
+                g.moves.sumOf { it.san.toByteArray().size.toLong()+16 }+
+                child("analysis-logs/${gameId(g.id)}.tsv").length()
             GameSpace(g.id,g.createdAtMs,g.moves.size,videos,size(child("frame-archives/${gameId(g.id)}")),records)
         }
         val info=context.applicationInfo
@@ -60,6 +61,7 @@ class GameStorage(private val context:Context,private val db:GameDatabase) {
         }.toMutableList()
         paths+="frame-archives/$id"
         if(mode==DeleteMode.ALL) {
+            paths+="analysis-logs/$id.tsv"
             val passIds=db.videoAnalysis().allForGame(id).map { it.id }
             File(root,"working-export-cache").listFiles()?.filter { f -> passIds.any { f.name.startsWith("v1-$it-") } }
                 ?.forEach { paths+="working-export-cache/${it.name}" }

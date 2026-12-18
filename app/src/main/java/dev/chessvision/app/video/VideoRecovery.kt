@@ -7,7 +7,8 @@ import dev.chessvision.app.session.*
 import java.io.File
 
 /** Worker-owned post-game path. Never emits live observations or camera handoffs. */
-class VideoRecovery(private val context:Context,private val db:GameDatabase) {
+class VideoRecovery(private val context:Context,private val db:GameDatabase,
+    private val timer:AnalysisTimer?=null) {
     enum class Model { NANO, LITE }
     companion object {
         private val legacyLiteFailures=setOf("LITE_WINDOW_LIMIT","LITE_AMBIGUOUS","LITE_NO_PATH","LITE_BUDGET_EXHAUSTED","LITE_WAITING_FOR_EVIDENCE")
@@ -67,6 +68,7 @@ class VideoRecovery(private val context:Context,private val db:GameDatabase) {
                 old.lastPtsUs in (duration-2_000_000).coerceAtLeast(0)..duration
             }
             val end=if(reusable!=null) {
+                timer?.begin(AnalysisProgress.Stage.CACHE,reusable.frameCount)
                 android.util.Log.i("ChessVision","VIDEO_CACHE_REPLAY source=${reusable.id} frames=${reusable.frameCount}")
                 var since=1L
                 while(since<=reusable.frameCount) {
@@ -78,14 +80,16 @@ class VideoRecovery(private val context:Context,private val db:GameDatabase) {
                         val inputs=dev.chessvision.app.journal.EvidenceCodec.decode(VideoAnalysisStore.unpack(row.evidence))
                         require(inputs.all { it.source in setOf("video-lite","archive-lite") })
                         accept(dev.chessvision.app.recovery.RecoveryFrame(row.sequence,row.ptsUs/1000,row.ptsUs*1000,inputs,pass.id))
+                        timer?.advance(row.ptsUs/1000)
                     }
                 }
                 VideoFrames.End(lastPts,true)
             } else when(model) {
                 Model.NANO -> VideoObservations(context).read(file,pass.id,{GameHistory.replay(game.startFen,history.sans.joinToString(" ")).fen},cancelled=cancelled,consume=::accept)
-                Model.LITE -> HistoricalLiteSource(context).read(game.id,clip.fileName,file,pass.id,cancelled,
+                Model.LITE -> HistoricalLiteSource(context,timer=timer).read(game.id,clip.fileName,file,pass.id,cancelled,
                     fromUs=lastPts.coerceAtLeast(0),consume=::accept)
             }
+            timer?.saving()
             history.finish()
             val complete=end.complete && end.ptsUs==lastPts && history.provedThrough==db.videoAnalysis().get(pass.id)!!.frameCount
             val audit=if(complete) OriginalVideoAudit.audit(game.startFen,history.sans,store.original(game.id)) else null

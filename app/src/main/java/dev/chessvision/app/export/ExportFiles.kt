@@ -27,7 +27,7 @@ object ExportFiles {
                 game.moves.map { it.san },"video-inferred",
                 db.videoAnalysis().latest(game.id)?.let { GameHistory.sans(it.proposedMoves).size } ?: 0,0,0)) else emptyList()
             (ongoing+applied)
-                .sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" }.thenByDescending { it.sans.size }
+                .sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" || it.source.startsWith("hint-") }.thenByDescending { it.sans.size }
                     .thenByDescending { it.checkpointPlies }.thenByDescending { it.analyzedThroughMs })
                 .distinctBy { it.sans }
         } finally { db.close() } }

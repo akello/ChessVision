@@ -198,10 +198,14 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         } }
         fun inputLikelihood(colors: String, groups: Array<DoubleArray>): Double =
             colors.indices.sumOf { index -> groups[index][when(colors[index]) { '.'->0;'W'->1;else->2 }] }
+        val conflicts=WorkingTypeConflict(bestFen(),reads)
         val scores=HashMap<String,Double>()
         fun likelihood(fen: String): Double = scores.getOrPut(fen.substringBefore(' ')) {
             val colors = HistoricalMoveGraph.colors(fen)
-            grouped.maxOf { inputLikelihood(colors,it) }
+            val score=grouped.maxOf { inputLikelihood(colors,it) }
+            // Cancel at most the gain from one extra occupied square (the
+            // same probability floor as above), without pruning the path.
+            if(conflicts.unsupported(fen,colors)) score+ln(1e-6) else score
         }
         val expanded = ArrayList<Candidate>()
         var layer = candidates
@@ -318,6 +322,9 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         val incumbentScore=incumbents.firstOrNull { it.sans==best() }?.score ?: return false
         diagnostics+="gain=${bestScore-incumbentScore} candidate=${ranked.first().sans.drop(anchor.sans.size).joinToString(" ")}"
         if(bestScore-incumbentScore<5.0) return false
+        val proposed=ranked.first().fen
+        if(WorkingTypeConflict(bestFen(),window.last().reads).unsupported(proposed,HistoricalMoveGraph.colors(proposed)))
+            return false
         val changed=best()!=ranked.first().sans
         candidates=ranked.map { it.copy(score=it.score-bestScore) }
         if(changed) { rollbacks++;lastRollbackFrom=anchor.sans.size }

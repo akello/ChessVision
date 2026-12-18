@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="140dp" android:height="174dp" android:viewportWidth="140" android:viewportHeight="174">
+    <!-- Original carved knight for the recording panel. -->
+    <path android:fillColor="#142E2C" android:pathData="M19,155 C28,112 77,102 69,59 Q54,73 35,78 L20,95 L6,88 L18,62 L45,31 L49,8 L62,21 C117,19 132,71 123,118 L123,156Z"/>
+    <path android:fillColor="#CCB78E" android:pathData="M54,26 L76,8 L76,28 C137,33 139,94 126,152 L103,152 L104,64Z"/>
+    <path android:fillColor="#FFF8DF" android:pathData="M34,144 C32,112 76,96 61,65 L51,74 L33,80 L24,93 Q20,97 15,94 L5,87 Q1,83 5,76 L23,48 L24,40 L43,29 L46,7 L61,22 C118,22 130,83 108,144Z"/>
+    <path android:fillColor="#E5DABC" android:pathData="M60,22 C125,29 120,98 108,144 L59,144 C65,112 113,88 60,22Z"/>
+    <path android:fillColor="#BEA87E" android:pathData="M79,32 C119,53 115,97 107,144 L87,144 Q122,84 79,32Z"/>
+    <path android:fillColor="#153B37" android:pathData="M63,62 Q88,81 61,104 Q44,120 37,139 L33,139 Q36,122 53,103 Q67,82 63,62ZM7,85 L22,85 L12,89ZM33,48 L46,41 L41,48Z M13,74 L19,70 L15,77Z"/>
+    <path android:fillColor="#D1BB93" android:pathData="M12,83 L41,57 L60,47 L46,68 L29,78 L22,91 L18,91 L25,82Z M49,16 L57,27 L47,30Z"/>
+    <path android:fillColor="#F9F0D5" android:pathData="M34,137 L109,137 Q119,137 119,145 L119,148 L24,148 Q24,138 34,137Z M25,151 L118,151 Q129,154 130,166 L13,166 Q14,155 25,151Z"/>
+    <path android:fillColor="#BEA87E" android:pathData="M81,137 L109,137 Q119,137 119,148 L78,148Z M79,151 L118,151 Q129,154 130,166 L80,166Z"/>
+    <path android:fillColor="#153B37" android:pathData="M25,146 L119,146 L119,151 L25,151Z"/>
+</vector>

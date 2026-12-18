@@ -20,6 +20,23 @@ data class HistoryEdit(val basis: HistoryBasis, val ply: Int, val replacement: S
 enum class CandidateDecision { ACCEPT, REJECT }
 
 object HistoryEditing {
+    fun choices(fen:String):List<String> {
+        val board=Board().apply { loadFromFen(fen) }
+        return board.legalMoves().map { move ->
+            MoveList(fen).apply { add(move) }.toSanArray().single()
+        }.sorted()
+    }
+
+    /** Build a proposal only. A different move must not silently cut a working line. */
+    fun suggest(game:SavedGame,line:List<String>,ply:Int,san:String):String {
+        val copy=game.copy(moves=line.map { SavedMove(it,0) })
+        val edit=preview(copy,ply,san)
+        require(!edit.requiresDiscard) {
+            "После $san продолжение не подходит с полухода ${requireNotNull(edit.firstInvalidPly)+1}. Запись не изменена. Сверьте следующие ходы по видео."
+        }
+        return edit.sans.joinToString(" ")
+    }
+
     /** Null replacement means undo this move and the entire continuation. */
     fun preview(game: SavedGame, ply: Int, replacement: String?): HistoryEdit {
         require(ply in game.moves.indices) { "Выберите ход из истории" }
