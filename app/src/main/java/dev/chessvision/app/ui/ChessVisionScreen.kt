@@ -5,6 +5,9 @@ import androidx.activity.compose.BackHandler
 import dev.chessvision.app.recovery.WorkingHint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -53,7 +56,7 @@ fun ChessVisionScreen(
     onLoadWorking: (SavedGame, (Result<List<WorkingPgnCandidate>>) -> Unit) -> Unit = { _, callback -> callback(Result.success(emptyList())) },
     onFinish: (String, CandidateDecision?, HistoryBasis) -> Unit,
     onEdit: (HistoryEdit, Boolean) -> Unit, onExport: (SavedGame, ExportFormat, Boolean) -> Unit,
-    onReview: (ManualReview) -> Unit,
+    onDeep: () -> Unit,
     onHint:(WorkingHint)->Unit,
 ) {
     val current=sessions.current
@@ -168,7 +171,17 @@ fun ChessVisionScreen(
                                         Text("Ходы после полухода $from восстановлены по видео и могут быть неточными.",
                                             color=MaterialTheme.colorScheme.error)
                                     }
-                                    sessions.workingTranscript?.takeIf(String::isNotBlank)?.let { draft ->
+                                    val lite=sessions.liveLite
+                                    if(lite!=null && (sessions.workingConflict || lite.reviewFen!=current?.startFen)) {
+                                        val draft=lite.sans.joinToString(" ")
+                                        val sec=lite.analyzedThroughMs/1000
+                                        Text("Рабочая версия Lite · снимки до %d:%02d".format(sec/60,sec%60))
+                                        Text(draft,style=MaterialTheme.typography.titleMedium)
+                                        remember(lite.reviewFen,draft) {
+                                            runCatching { GameHistory.replay(requireNotNull(lite.reviewFen),draft) }
+                                        }.onSuccess { BoardGrid(squaresFromFen(it.fen)) }
+                                    } else if(sessions.workingConflict) Text("Позиция расходится с протоколом. Продолжаем запись и поиск вариантов.",color=MaterialTheme.colorScheme.error)
+                                    else sessions.workingTranscript?.takeIf(String::isNotBlank)?.let { draft ->
                                         Text("Рабочий протокол · предположение (${sessions.workingAlternatives} вариантов): $draft",
                                             style=MaterialTheme.typography.titleMedium)
                                         remember(current?.id,draft) { runCatching { GameHistory.replay(requireNotNull(current).startFen,draft) } }
@@ -185,6 +198,9 @@ fun ChessVisionScreen(
                                     Text("Вся доска должна быть в кадре. Закрепите телефон и пока не делайте ходов.")
                                     Text(if(visible) "Доска найдена" else "Ищем доску…")
                                     SetupStatus(state.setup, observedNow)
+                                    if(current?.moves.isNullOrEmpty() && current?.startFen==BayesianMoveTracker.START_FEN)
+                                        Text("Проверьте первый и восьмой ряды. Кони на b и g, слоны на c и f. Камера может их перепутать.",
+                                            style=MaterialTheme.typography.bodySmall)
                                     if (state.setup.stage == BoardSetupCheck.Stage.AWAIT_OCCLUSION) {
                                         OutlinedButton(onClick=onCheckOcclusion,
                                             enabled=observedNow-state.setup.observedAtMs in 0..BoardSetupCheck.MAX_GAP_MS,
@@ -209,6 +225,11 @@ fun ChessVisionScreen(
                                     Text(if(sessions.journal.frames==0L && current.moves.isEmpty()) "Готовимся к партии" else gameDate(current.createdAtMs),
                                         style=MaterialTheme.typography.titleLarge)
                                     Text(current.resultLabel(),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                                    sessions.setupWarning?.let { message ->
+                                        Surface(color=Color(0xFFFFEAC2),shape=RoundedCornerShape(12.dp)) {
+                                            Text(message,Modifier.padding(12.dp),color=Color(0xFF60400C))
+                                        }
+                                    }
                                     if(!current.emptyDraft() || sessions.journal.frames>0L) {
                                         Button(onClick={
                                             loadingWorking=true;workingError=null
@@ -255,14 +276,12 @@ fun ChessVisionScreen(
                                                 else if(sessions.postGameAnalysis=="VIDEO_ERROR") Text("Разбор прервался из-за ошибки. Новый протокол не сохранён.")
                                                 else if(sessions.postGameAnalysis=="VIDEO_CHANGED") Text("Данные партии изменились. Результат разбора не применён.")
                                                 else Text(if(pending==0) "Неразрешённых спорных участков нет" else "Осталось разобрать: $pending. Сессия уже сохранена; разбор можно отложить.")
-                                                if(analyzing || sessions.analysisEvents.isNotEmpty() || sessions.reviewMoments.isNotEmpty()) {
+                                                if(!analyzing && current.videos.singleOrNull()?.status==VideoStatus.READY) {
+                                                    OutlinedButton(onClick=onDeep,modifier=Modifier.fillMaxWidth()) { Text("Разобрать видео с начала") }
+                                                    Text("Создаст отдельный рабочий вариант, даже если прежние ходы уже подтверждены.",style=MaterialTheme.typography.bodySmall)
+                                                }
+                                                if(analyzing || sessions.journal.frames>0L || sessions.analysisEvents.isNotEmpty() || sessions.reviewMoments.isNotEmpty()) {
                                                     OutlinedButton(onClick={showLog=true},modifier=Modifier.fillMaxWidth()) { Text("Журнал разбора") }
-                                                    sessions.reviewMoments.firstOrNull()?.let { first ->
-                                                        TextButton(onClick={reviewing=first to sessions.journal.revisions},
-                                                            enabled=!analyzing) { Text("Помочь с первым спорным ходом") }
-                                                        if(analyzing) Text("Видео можно посмотреть в журнале. Правка доступна после завершения или остановки анализа.",
-                                                            style=MaterialTheme.typography.bodySmall)
-                                                    }
                                                 }
                                                 val restored=sessions.journal.issues.count { it.state=="RESOLVED" }
                                                 val manual=sessions.journal.issues.count { it.state=="RESOLVED_MANUAL" }
@@ -271,10 +290,10 @@ fun ChessVisionScreen(
                                             }
                                         }
                                     }
-                                    if(sessions.reviewMoments.isNotEmpty()) OutlinedButton(onClick={showIssues=!showIssues},modifier=Modifier.fillMaxWidth()) {
+                                    if(!analyzing && sessions.reviewMoments.isNotEmpty()) OutlinedButton(onClick={showIssues=!showIssues},modifier=Modifier.fillMaxWidth()) {
                                         Text(if(showIssues) "Скрыть спорные моменты" else "Спорные моменты (${sessions.reviewMoments.size})")
                                     }
-                                    if(showIssues) sessions.reviewMoments.forEachIndexed { index,moment ->
+                                    if(!analyzing && showIssues) sessions.reviewMoments.forEachIndexed { index,moment ->
                                         Card(Modifier.fillMaxWidth()) {
                                             Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
                                                 Text(issueReason(moment.issue.reason),style=MaterialTheme.typography.titleMedium)
@@ -325,7 +344,7 @@ fun ChessVisionScreen(
                 }
                 reviewing?.let { (moment,revisions) -> current?.let { game ->
                     ReviewMomentDialog(game,moment,revisions,{reviewing=null},
-                        { review -> reviewing=null;showLog=false;onReview(review) },{file,offset->playing=file to offset},
+                        {file,offset->playing=file to offset},
                         sessions.workingTranscript) { reviewing=null;showLog=false;onHint(it) }
                 } }
                 playing?.let { (file,offset) -> current?.let { LocalVideoDialog(it,file,offset) { playing=null } } }
@@ -344,9 +363,9 @@ private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandid
     var variant by remember(game.id,candidates) { mutableIntStateOf(0) }
     var ply by remember(game.id,candidates,variant) { mutableIntStateOf(0) }
     val candidate=candidates.getOrNull(variant)
-    val verified=minOf(GameExport.verifiedPrefixCount(game),inferredFromPly ?: Int.MAX_VALUE)
-    val position=remember(game.startFen,candidate?.sans,ply) {
-        runCatching { GameHistory.replay(game.startFen,candidate?.sans?.take(ply)?.joinToString(" ").orEmpty()) }
+    val verified=if(candidate?.reviewFen!=null) 0 else minOf(GameExport.verifiedPrefixCount(game),inferredFromPly ?: Int.MAX_VALUE)
+    val position=remember(game.startFen,candidate,ply) {
+        runCatching { GameHistory.replay(candidate?.reviewFen ?: game.startFen,candidate?.sans?.take(ply)?.joinToString(" ").orEmpty()) }
     }
     Dialog(onDismissRequest=onClose) {
         Surface(shape=MaterialTheme.shapes.large,modifier=Modifier.fillMaxWidth().heightIn(max=700.dp)) {
@@ -361,12 +380,22 @@ private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandid
                         TextButton(onClick={variant++},enabled=variant<candidates.lastIndex) { Text("Следующий →") }
                     }
                     val source=when {
+                        candidate.source=="live-lite" -> "Lite во время игры · снимки до %d:%02d".format(
+                            candidate.analyzedThroughMs/60000,candidate.analyzedThroughMs/1000%60)
+                        candidate.source=="live-independent" -> "Независимая запись во время игры"
+                        candidate.source.startsWith("deep-correction-") -> "После правки на доске"
+                        candidate.reviewFen!=null -> if(candidate.reviewFen==game.startFen) "Независимый разбор видео"
+                            else "По видео · изменена стартовая расстановка, проверьте доску"
                         candidate.source.startsWith("hint-") -> "Подсказка на полуходе ${candidate.source.removePrefix("hint-")}"
                         candidate.source=="before-hint" -> "До подсказки"
                         candidate.source=="replay" -> "После разбора"
                         candidate.source=="previous-replay" -> "Предыдущий разбор"
+                        candidate.source=="saved" -> "Основная запись"
                         candidate.source=="live" -> "Во время игры"
                         else -> "По видео"
+                    }
+                    dev.chessvision.app.recovery.VideoLineSearch.setupWarning(game.startFen,candidate.reviewFen)?.let {
+                        Text(it,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                     }
                     Text("$source · подтверждено полуходов: $verified",style=MaterialTheme.typography.bodySmall)
                     Text(if(ply==0) "Начальная позиция" else "После полухода $ply: ${candidate.sans[ply-1]} · ${if(ply<=verified) "подтверждено" else "предположение"}")
@@ -378,10 +407,13 @@ private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandid
                         OutlinedButton(onClick={ply--},enabled=ply>0) { Text("← Назад") }
                         Button(onClick={ply++},enabled=ply<candidate.sans.size) { Text("Далее →") }
                     }
+                    if(game.videos.any { it.status==VideoStatus.READY }) key(candidate) {
+                        PhotoAfterMove(game,candidate,ply)
+                    }
                     if(canHint && game.videos.singleOrNull()?.status==VideoStatus.READY) {
-                        if(ply>=game.moves.size && position.isSuccess) key(variant,ply) {
-                            HintPicker(game,revisions,candidate.sans.take(ply),position.getOrThrow().fen,onHint)
-                        } else Text("Перейдите к позиции перед ошибкой после сохранённых ходов (${game.moves.size} полуходов).")
+                        if(position.isSuccess) key(variant,ply) {
+                            HintPicker(game,revisions,candidate.sans.take(ply),position.getOrThrow().fen,onHint,candidate.reviewFen)
+                        }
                     }
                     val line=candidate.sans.mapIndexed { index,san ->
                         val move=if(index%2==0) "${index/2+1}. $san" else san
@@ -398,8 +430,35 @@ private fun WorkingHistoryDialog(game:SavedGame,candidates:List<WorkingPgnCandid
 internal fun wallTime(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
     .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM HH:mm"))
 
+internal fun boardIndex(p:Offset,width:Int,margin:Float):Int? {
+    val cell=(width-2*margin)/8
+    if(cell<=0 || p.x<margin || p.y<margin || p.x>=width-margin || p.y>=width-margin) return null
+    return ((p.y-margin)/cell).toInt()*8+((p.x-margin)/cell).toInt()
+}
+
 @Composable
-internal fun BoardGrid(squares: String,compact:Boolean=false) {
+internal fun BoardGrid(squares: String,compact:Boolean=false,selected:Int?=null,targets:Set<Int> = emptySet(),
+    canDrag:(Int)->Boolean={false},onSquare:((Int)->Unit)?=null) {
+    val currentSelected by rememberUpdatedState(selected)
+    val draggable by rememberUpdatedState(canDrag)
+    val currentTap by rememberUpdatedState(onSquare)
+    var drag by remember(squares) { mutableStateOf<Offset?>(null) }
+    val touch=if(onSquare==null) Modifier else Modifier.pointerInput(squares,compact) {
+        val margin=if(compact) 0f else 12.dp.toPx()
+        detectTapGestures { p -> boardIndex(p,size.width,margin)?.let { currentTap?.invoke(it) } }
+    }.pointerInput(squares,compact) {
+        val margin=if(compact) 0f else 12.dp.toPx()
+        var origin:Int?=null
+        detectDragGestures(onDragStart={ p ->
+            origin=boardIndex(p,size.width,margin)?.takeIf(draggable)
+            origin?.let { if(it!=currentSelected) currentTap?.invoke(it) }
+            drag=p
+        },onDragCancel={drag=null},onDragEnd={
+            val destination=drag?.let { boardIndex(it,size.width,margin) }
+            drag=null
+            if(origin!=null && destination!=null && destination!=origin) currentTap?.invoke(destination)
+        }) { change,_ -> change.consume();drag=change.position }
+    }
     val pieces=remember { mapOf('k' to "♚",'q' to "♛",'r' to "♜",'b' to "♝",'n' to "♞",'p' to "♟\uFE0E") }
     val paint=remember { android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         textAlign=android.graphics.Paint.Align.CENTER
@@ -409,14 +468,19 @@ internal fun BoardGrid(squares: String,compact:Boolean=false) {
     Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center) {
         Surface(Modifier.widthIn(max=280.dp).fillMaxWidth().aspectRatio(1f),
             shape=RoundedCornerShape(10.dp),color=Color(0xFF344A40),shadowElevation=2.dp) {
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription="Шахматная доска, белые снизу" }) {
+            Canvas(Modifier.fillMaxSize().then(touch).semantics { contentDescription="Шахматная доска, белые снизу" }) {
                 val margin=if(compact) 0f else 12.dp.toPx()
                 val cell=(size.minDimension-2*margin)/8
                 for(rank in 0 until 8) for(file in 0 until 8) {
                     val x=margin+file*cell;val y=margin+rank*cell
                     drawRect(if((rank+file)%2==0) Color(0xFFF2EBDD) else Color(0xFF93A58E),
                         topLeft=Offset(x,y),size=Size(cell,cell))
-                    val piece=squares.getOrNull(rank*8+file) ?: '.'
+                    val index=rank*8+file
+                    if(index==selected || index in targets)
+                        drawRect(if(index==selected) Color(0xFFE8B856) else Color(0x9955C696),
+                            topLeft=Offset(x,y),size=Size(cell,cell))
+                    if(index in targets) drawCircle(Color(0xBB184B3D),cell*.12f,Offset(x+cell/2,y+cell/2))
+                    val piece=squares.getOrNull(index) ?: '.'
                     val glyph=pieces[piece.lowercaseChar()] ?: continue
                     paint.textSize=cell*.83f
                     val baseline=y+cell/2-(paint.ascent()+paint.descent())/2
@@ -429,6 +493,12 @@ internal fun BoardGrid(squares: String,compact:Boolean=false) {
                     paint.style=android.graphics.Paint.Style.FILL
                     paint.color=if(piece.isUpperCase()) 0xFFFFFEF7.toInt() else 0xFF252D29.toInt()
                     drawContext.canvas.nativeCanvas.drawText(glyph,x+cell/2,baseline,paint)
+                }
+                drag?.let { p ->
+                    selected?.let { index ->
+                        drawLine(Color(0xCC235949),Offset(margin+(index%8+.5f)*cell,margin+(index/8+.5f)*cell),p,4.dp.toPx())
+                        drawCircle(Color(0xFF235949),cell*.25f,p)
+                    }
                 }
                 paint.style=android.graphics.Paint.Style.FILL
                 if(compact) return@Canvas

@@ -50,4 +50,13 @@ class ArchiveRetentionTest {
         assertTrue(ArchiveRetention.evictions(entries,1000).isEmpty())
         assertEquals(10,entries.size)
     }
+
+    @Test fun measuredMoveSurvivesThinningBeforeRecentUnmarkedImages() {
+        val frames=List(200){i-> ArchiveRetention.Entry(i.toLong(),i*101L,100L,1000L+i) }
+        val target=5000L
+        val victim=ArchiveRetention.evictions(frames,target).first()
+        val evicted=ArchiveRetention.evictions(frames,target,setOf(victim.timestampNs))
+        assertFalse(victim in evicted)
+        assertTrue((frames-evicted.toSet()).sumOf { it.bytes }<=target)
+    }
 }

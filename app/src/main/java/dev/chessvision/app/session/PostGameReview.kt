@@ -64,11 +64,12 @@ fun replayLabel(status:String):String {
     val count=status.substringAfterLast(':')
     val result=ReplayOutcome.parse(status.substringBeforeLast(':'))
         ?: return "В рабочем протоколе $count полуходов. Данных о точности разбора нет."
-    val change=if(result.changed) "Рабочая версия изменилась." else "Разбор не изменил протокол."
+    val change=if(":DEEP:" in status) "Отдельный вариант доступен в «Рабочий протокол и доска»." else if(result.changed) "Рабочая версия изменилась." else "Разбор не изменил протокол."
     val detail=when(result.end) {
         ReplayOutcome.End.NO_BOARD -> "Не удалось распознать доску. Восстановить ходы по кадрам не получилось."
         ReplayOutcome.End.NO_MOVES -> "За пределами подтверждённых ходов продолжение не найдено."
         ReplayOutcome.End.GAP -> "В конце записи доска потеряна. Последние ходы могли не попасть в протокол."
+        ReplayOutcome.End.HISTORY_CONFLICT -> "Кадры в середине партии расходятся с протоколом. Откройте журнал и проверьте ходы с первого расхождения."
         ReplayOutcome.End.CONFLICT -> "Не удалось согласовать конец протокола с кадрами. Проверьте последние ходы."
         ReplayOutcome.End.MATCH -> "Конечная позиция согласуется с кадром. Порядок ходов требует проверки."
     }

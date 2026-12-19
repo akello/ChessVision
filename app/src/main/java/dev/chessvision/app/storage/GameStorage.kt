@@ -75,7 +75,7 @@ class GameStorage(private val context:Context,private val db:GameDatabase) {
         val store=VideoAnalysisStore(db,File(context.cacheDir,"working-export-cache"))
         val variants=if(mode==DeleteMode.MEDIA) (game.videos.map { child("recordings/${it.fileName}") }
             .ifEmpty { listOf(File(root,"recordings/no-video")) }.flatMap { store.exportWorkingCandidates(game,it) })
-            .distinctBy { it.sans } else emptyList()
+            .distinctBy { it.reviewFen to it.sans } else emptyList()
         db.runInTransaction {
             check(RoomGameRepository(db).get(id)==game) { "Партия изменилась" }
             if(mode==DeleteMode.MEDIA) db.storage().variants(SavedWorkingVariantsRow(id,game.startFen,

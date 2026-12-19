@@ -19,18 +19,21 @@ class AnalysisLog(private val root:File) {
         if(game!=id) {
             game=id
             last=null
-            entries=runCatching { file(id).readLines().takeLast(120).mapNotNull { line ->
+            entries=runCatching { file(id).readLines().takeLast(360).mapNotNull { line ->
                 if('\t' !in line) null else AnalysisEvent(line.substringBefore('\t').toLongOrNull(),line.substringAfter('\t'))
             } }.getOrDefault(emptyList())
         }
         return entries
     }
     fun start(id:String,plies:Int) {
-        game=id;last=null;entries=emptyList()
+        read(id)
+        last=null
+        entries=entries.takeLast(240)
         add(id,"Начинаем разбор. В исходной рабочей версии $plies полуходов.")
     }
     fun add(id:String,text:String,offset:Long?=null) {
-        entries=(read(id)+AnalysisEvent(offset,text.replace('\n',' '))).takeLast(120)
+        val old=read(id)
+        entries=(old+AnalysisEvent(offset,text.replace('\n',' '))).takeLast(360)
         runCatching {
             val target=file(id)
             target.parentFile?.mkdirs()

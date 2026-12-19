@@ -5,7 +5,6 @@ import dev.chessvision.app.recovery.WorkingHint
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,11 +12,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import dev.chessvision.app.session.*
 import kotlinx.coroutines.delay
 import java.io.File
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import dev.chessvision.app.video.MovePhoto
+import dev.chessvision.app.video.MovePhotos
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.text.selection.SelectionContainer
 
 @Composable
@@ -28,15 +32,14 @@ fun AnalysisLogDialog(game:SavedGame,sessions:SessionState,analyzing:Boolean,onC
         Column(Modifier.heightIn(max=520.dp).verticalScroll(rememberScrollState()),
             verticalArrangement=Arrangement.spacedBy(8.dp)) {
             sessions.analysisProgress?.let { Text(analysisLabel(it)) }
-            sessions.reviewMoments.firstOrNull()?.let { first ->
+            if(!analyzing) sessions.reviewMoments.firstOrNull()?.let { first ->
                 Text("Первый открытый вопрос · "+issueReason(first.issue.reason),style=MaterialTheme.typography.titleSmall)
                 first.videoFile?.let { file ->
                     TextButton(onClick={onVideo(file,((first.offsetMs ?: 0)-3000).coerceAtLeast(0))}) {
                         Text("Посмотреть момент · "+videoTime(first.offsetMs ?: 0))
                     }
                 }
-                if(analyzing) Text("Можно продолжать без ответа. Чтобы исправить ходы, дождитесь конца разбора или остановите его.")
-                else OutlinedButton(onClick={onHelp(first)}) { Text(if(first.videoFile!=null) "Сверить ход с видео" else "Проверить ход") }
+                OutlinedButton(onClick={onHelp(first)}) { Text(if(first.videoFile!=null) "Сверить ход с видео" else "Проверить ход") }
             }
             if(sessions.analysisEvents.isEmpty()) Text(if(analyzing) "Ожидаем первые события."
                 else "Для этого разбора подробный журнал не сохранён. В старых версиях события не записывались.")
@@ -56,83 +59,37 @@ fun AnalysisLogDialog(game:SavedGame,sessions:SessionState,analyzing:Boolean,onC
 
 @Composable
 fun ReviewMomentDialog(game: SavedGame,moment: ReviewMoment,revisions: Long,onDismiss: ()->Unit,
-    onApply: (ManualReview)->Unit,onVideo: (String,Long)->Unit,working:String?=null,onHint:(WorkingHint)->Unit) {
+    onVideo: (String,Long)->Unit,working:String?=null,onHint:(WorkingHint)->Unit) {
     // Freeze the reviewed basis; a concurrent automatic correction must reject this edit.
     val basis=remember { HistoryBasis.of(game) }
     val anchor=remember { GameHistory.sans(moment.issue.anchorMoves) }
-    val draft=remember { GameHistory.sans(working.orEmpty()).takeIf {
-        it.size>anchor.size && it.take(anchor.size)==anchor && it.take(basis.sans.size)==basis.sans
-    } ?: basis.sans.takeIf { it.size>anchor.size && it.take(anchor.size)==anchor } }
-    var choosing by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    val choices=remember { HistoryEditing.choices(moment.issue.anchorFen) }
-    var choiceError by remember { mutableStateOf<String?>(null) }
-    var text by remember { mutableStateOf(game.snapshot().moves) }
-    var checked by remember { mutableStateOf<String?>(null) }
-    var acknowledged by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val line=remember { GameHistory.sans(working.orEmpty()).takeIf {
+        it.take(basis.sans.size)==basis.sans
+    } ?: basis.sans }
+    var ply by remember { mutableIntStateOf(if(line.take(anchor.size)==anchor) anchor.size else 0) }
+    val fen=remember(ply) { GameHistory.replay(game.startFen,line.take(ply).joinToString(" ")).fen }
     AlertDialog(onDismissRequest=onDismiss,title={Text("Разбор спорного участка")},text={
         Column(Modifier.heightIn(max=500.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text(issueReason(moment.issue.reason))
-            Text("Опора до спора: ${moment.issue.anchorMoves.ifBlank { "Начальная позиция" }}")
-            val turn=if(moment.issue.anchorFen.split(' ').getOrNull(1)=="b") "чёрных" else "белых"
-            Text("Какой ход был у $turn после этой позиции?",style=MaterialTheme.typography.titleMedium)
-            BoardGrid(squaresFromFen(moment.issue.anchorFen))
+            Text("Найдите позицию перед ошибкой и покажите правильные ходы на доске.")
+            BoardGrid(squaresFromFen(fen))
+            if(line.size>0) {
+                Slider(value=ply.toFloat(),onValueChange={ply=it.toInt().coerceIn(0,line.size)},
+                    valueRange=0f..line.size.toFloat())
+                Row {
+                    TextButton(onClick={ply--},enabled=ply>0) { Text("← Назад") }
+                    TextButton(onClick={ply++},enabled=ply<line.size) { Text("Далее →") }
+                }
+            }
+            line.getOrNull(ply)?.let { Text("Сейчас в записи — ${HistoryEditing.label(game.startFen,ply)} $it") }
+            if(game.videos.singleOrNull()?.status==VideoStatus.READY) key(ply) {
+                HintPicker(game,revisions,line.take(ply),fen,onHint)
+            } else Text("Для пересчёта нужна одна сохранённая видеозапись.")
             moment.videoFile?.let { file -> TextButton(onClick={onVideo(file,((moment.offsetMs ?: 0)-3000).coerceAtLeast(0))}) {
                 Text("Посмотреть с трёх секунд до момента · "+videoTime(moment.offsetMs ?: 0))
             } }
-            if(game.videos.singleOrNull()?.status==VideoStatus.READY && anchor.take(basis.sans.size)==basis.sans) {
-                HintPicker(game,revisions,anchor,moment.issue.anchorFen,onHint)
-                HorizontalDivider()
-                Text("Или исправить весь протокол вручную",style=MaterialTheme.typography.titleSmall)
-            } else Text("Чтобы пересчитать продолжение, откройте рабочую доску и перейдите к позиции после сохранённых ходов.")
-            if(draft!=null) {
-                Text("Рабочий вариант — ${draft[anchor.size]}. Можно взять его за основу и проверить продолжение.")
-                OutlinedButton(onClick={
-                    text=draft.joinToString(" ");selected=draft[anchor.size];checked=null;acknowledged=false;error=null;choiceError=null
-                }) { Text("Да, взять этот вариант") }
-            }
-            if(draft==null && anchor!=basis.sans) {
-                Text("Опора спора отличается от сохранённой истории. Сверьте полный протокол вручную.")
-            } else Box {
-                TextButton(onClick={choosing=true}) { Text(if(draft!=null) "Был другой ход" else "Выбрать ход") }
-                DropdownMenu(expanded=choosing,onDismissRequest={choosing=false}) {
-                    choices.forEach { san ->
-                        DropdownMenuItem(text={Text(san)},onClick={
-                            choosing=false;acknowledged=false;checked=null;error=null;choiceError=null
-                            runCatching {
-                                if(draft!=null) HistoryEditing.suggest(game,draft,anchor.size,san)
-                                else (anchor+san).joinToString(" ")
-                            }.onSuccess { text=it;selected=san }.onFailure { selected=null;choiceError=it.message }
-                        })
-                    }
-                }
-            }
-            selected?.let { Text("В черновике выбран ход $it. Проверьте продолжение ниже.") }
-            choiceError?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-            Text("Если не помните, выберите «Разобрать позже». Изменения сохраняются только после проверки всей записи.")
-            Text("Сверьте порядок ходов по видео или своим записям. Укажите полный протокол партии в SAN; если ходов не было, оставьте запись без изменений.")
-            OutlinedTextField(value=text,onValueChange={text=it;selected=null;checked=null;acknowledged=false;error=null;choiceError=null},
-                keyboardOptions=KeyboardOptions(capitalization=KeyboardCapitalization.None,autoCorrectEnabled=false,keyboardType=KeyboardType.Ascii),
-                label={Text("Полный протокол SAN")},modifier=Modifier.fillMaxWidth(),minLines=3,maxLines=6)
-            TextButton(onClick={
-                error=null;acknowledged=false
-                checked=try { GameHistory.replay(game.startFen,text).moves } catch(_:Exception) {error="Есть нелегальный ход или ошибка SAN. Проверьте протокол.";null}
-            },enabled=choiceError==null) { Text("Проверить протокол") }
-            error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
-            checked?.let { san ->
-                Text("Будет сохранено: ${san.ifBlank { "без ходов" }}")
-                val after=GameHistory.sans(san)
-                val shared=basis.sans.zip(after).takeWhile { it.first==it.second }.size
-                Text("Изменится прежних полуходов: ${basis.sans.size-shared}. Кандидат будет снят, результат сброшен. Остальные споры останутся для отдельной проверки.")
-                Row {
-                    Checkbox(checked=acknowledged,onCheckedChange={acknowledged=it})
-                    Text("Я сверил всю указанную последовательность. Подтверждаю правку и разрешение этого участка вручную.")
-                }
-            }
         }
-    },confirmButton={TextButton(onClick={onApply(ManualReview(basis,revisions,moment.issue,checked!!,acknowledged))},
-        enabled=checked!=null && acknowledged) {Text("Сохранить разбор")}},
+    },confirmButton={},
         dismissButton={TextButton(onClick=onDismiss) {Text("Разобрать позже")}})
 }
 
@@ -181,22 +138,117 @@ fun LocalVideoDialog(game: SavedGame,name: String,offsetMs: Long,onDismiss: ()->
 }
 
 @Composable
-internal fun HintPicker(game:SavedGame,revisions:Long,prefix:List<String>,fen:String,onHint:(WorkingHint)->Unit) {
+internal fun HintPicker(game:SavedGame,revisions:Long,prefix:List<String>,fen:String,onHint:(WorkingHint)->Unit,reviewFen:String?=null) {
+    var editing by remember { mutableStateOf(false) }
+    val start=reviewFen ?: game.startFen
+    val label=HistoryEditing.label(start,prefix.size)
+    OutlinedButton(onClick={editing=true},modifier=Modifier.fillMaxWidth()) {
+        Text("Исправить на доске · $label")
+    }
+    if(!editing) return
     val basis=remember { HistoryBasis.of(game) }
     val revision=remember { revisions }
-    var expanded by remember { mutableStateOf(false) }
-    var choice by remember { mutableStateOf<String?>(null) }
-    val label=HistoryEditing.label(game.startFen,prefix.size)
-    Box {
-        OutlinedButton(onClick={expanded=true}) { Text("Подсказать следующий ход · $label ${choice.orEmpty()}") }
-        DropdownMenu(expanded=expanded,onDismissRequest={expanded=false}) {
-            remember(fen) { HistoryEditing.choices(fen) }.forEach { san ->
-                DropdownMenuItem(text={Text("$label $san")},onClick={choice=san;expanded=false})
+    var moves by remember { mutableStateOf(emptyList<String>()) }
+    val position=remember(moves) { GameHistory.replay(fen,moves.joinToString(" ")).fen }
+    val legal=remember(position) { HistoryEditing.destinations(position) }
+    var selected by remember(position) { mutableStateOf<Int?>(null) }
+    var promotions by remember(position) { mutableStateOf(emptyList<HistoryEditing.Destination>()) }
+    val targets=legal.filter { it.from==selected }
+    Dialog(onDismissRequest={editing=false}) {
+        Surface(shape=MaterialTheme.shapes.large,modifier=Modifier.fillMaxWidth()) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("Исправление ходов",style=MaterialTheme.typography.titleLarge)
+                val side=if(position.substringAfter(' ').startsWith("w")) "белых" else "чёрных"
+                Text(if(legal.isEmpty()) "Нет легальных ходов" else "Ход $side · Нажмите на фигуру и поле назначения или перетащите её.")
+                BoardGrid(squaresFromFen(position),selected=selected,targets=targets.map { it.to }.toSet(),
+                    canDrag={ square -> legal.any { it.from==square } }) { square ->
+                    val options=legal.filter { it.from==selected && it.to==square }
+                    promotions=emptyList()
+                    when {
+                        options.size==1 -> moves=moves+options.single().san
+                        options.size>1 -> promotions=options
+                        else -> selected=square.takeIf { it!=selected && legal.any { m -> m.from==square } }
+                    }
+                }
+                if(promotions.isNotEmpty()) {
+                    Text("Выберите фигуру для превращения")
+                    promotions.forEach { option ->
+                        TextButton(onClick={moves=moves+option.san}) { Text(option.san) }
+                    }
+                }
+                if(moves.isNotEmpty()) {
+                    Text(moves.mapIndexed { i,san -> "${HistoryEditing.label(start,prefix.size+i)} $san" }.joinToString("  "))
+                    Text("Можно сделать ещё ход. Приложение пересчитает продолжение по видео и сохранит отдельный вариант.",
+                        style=MaterialTheme.typography.bodySmall)
+                    Button(onClick={onHint(WorkingHint(basis,revision,prefix,moves.first(),start,moves.drop(1)))},
+                        enabled=promotions.isEmpty(),modifier=Modifier.fillMaxWidth()) { Text("Пересчитать продолжение") }
+                }
+                Row {
+                    TextButton(onClick={moves=moves.dropLast(1)},enabled=moves.isNotEmpty()) { Text("Отменить ход") }
+                    TextButton(onClick={editing=false}) { Text("Закрыть") }
+                }
             }
         }
     }
-    choice?.let { san ->
-        Text("Оставим начало до этой позиции и ход $label $san. Остальные ходы заново найдём по кадрам. Подтверждённый протокол и результат останутся прежними.")
-        Button(onClick={onHint(WorkingHint(basis,revision,prefix,san))}) { Text("Пересчитать продолжение") }
+}
+
+@Composable
+internal fun PhotoAfterMove(game:SavedGame,candidate:WorkingPgnCandidate,ply:Int) {
+    val app=LocalContext.current.applicationContext
+    var frames by remember { mutableStateOf<Map<Int,MovePhoto>?>(null) }
+    var reviewed by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(game.id,candidate) {
+        try {
+            reviewed=withContext(Dispatchers.IO) { MovePhotos.audit(app,game,candidate) { ensureActive() } }
+        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+        catch(_:Exception) { /* Missing audit data must never block the working board. */ }
+    }
+    var failed by remember { mutableStateOf(false) }
+    var show by remember(ply) { mutableStateOf(false) }
+    LaunchedEffect(game.id,candidate) {
+        try {
+            frames=withContext(Dispatchers.IO) { MovePhotos.find(app,game,candidate) { ensureActive() } }
+        } catch(e:kotlinx.coroutines.CancellationException) { throw e }
+        catch(_:Exception) { failed=true }
+    }
+    frames?.let { matches ->
+        Text("Есть кадр после ${matches.keys.count { it>0 }} из ${candidate.sans.size} полуходов.",
+            style=MaterialTheme.typography.bodySmall)
+    }
+    reviewed?.let { count ->
+        Text("Отдельная строгая сверка по Lite совпала с началом варианта на $count полуходов. Основная запись не менялась.",
+            style=MaterialTheme.typography.bodySmall)
+    }
+    val photo=frames?.get(ply)
+    val label=if(ply==0) "Начальная позиция" else
+        "После ${HistoryEditing.label(candidate.reviewFen ?: game.startFen,ply-1)} ${candidate.sans[ply-1]}"
+    when {
+        failed -> Text("Не удалось прочитать архив снимков.")
+        frames==null -> Text("Сопоставляем ходы со снимками…")
+        photo==null -> Text("Для этой позиции нет совпавшего кадра.",style=MaterialTheme.typography.bodySmall)
+        else -> {
+            OutlinedButton(onClick={show=true},modifier=Modifier.fillMaxWidth()) {
+                Text("${if(photo.jpeg!=null) "Фото" else "Кадр видео"} · $label · ${videoTime(photo.ptsUs/1000)}")
+            }
+            if(show) Dialog(onDismissRequest={show=false}) {
+                var image by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
+                var done by remember { mutableStateOf(false) }
+                LaunchedEffect(photo) {
+                    image=withContext(Dispatchers.IO) { runCatching { photo.load(app) }.getOrNull() }
+                    done=true
+                }
+                Surface(shape=MaterialTheme.shapes.large) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(12.dp)) {
+                        Text("$label · ${videoTime(photo.ptsUs/1000)}",style=MaterialTheme.typography.titleMedium)
+                        image?.let { Image(it.asImageBitmap(),label,Modifier.fillMaxWidth().heightIn(max=480.dp)) }
+                            ?: if(done) Text("Кадр недоступен.") else LinearProgressIndicator()
+                        Text("Кадр подобран по цвету фигур и занятости полей. Проверьте сами фигуры.",
+                            style=MaterialTheme.typography.bodySmall)
+                        TextButton(onClick={show=false}) { Text("Закрыть") }
+                    }
+                }
+            }
+        }
     }
 }

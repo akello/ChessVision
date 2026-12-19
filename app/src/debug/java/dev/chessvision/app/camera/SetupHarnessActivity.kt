@@ -40,7 +40,7 @@ class SetupHarnessActivity : ComponentActivity() {
         setContent {
             ChessVisionScreen(preview,ui,state,preparing,onNew={},onOpen={},onPrepare={},
                 onCancelPreparation={},onStart={activate()},onPause={},onFinish={_,_,_->},
-                onEdit={_,_->},onExport={_,_,_->},onReview={},onHint={},onCheckOcclusion={camera.checkPreparedOcclusion()})
+                onEdit={_,_->},onExport={_,_,_->},onDeep={},onHint={},onCheckOcclusion={camera.checkPreparedOcclusion()})
         }
         val labels=HistoryRecovery.labels(BayesianMoveTracker.START_FEN)
         val classifier=object:FrameClassifier {

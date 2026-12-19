@@ -95,7 +95,7 @@ fun ExportDialog(game: SavedGame, onDismiss: () -> Unit, onExport: (SavedGame, E
             if (game.provisionalSan != null) Text("Предварительный ${game.provisionalSan} в экспорт не входит.")
             Text(if (game.uncertainties.isEmpty()) "PGN — подтверждённая история. FEN — текущая подтверждённая позиция." else
                 "Спорных участков: ${game.uncertainties.size}. Обычный PGN содержит проверенный префикс; при сохранённом доказательстве по видео добавит его как отдельный черновик. FEN — последняя сохранённая позиция.")
-            Text("Рабочий PGN содержит лучший легальный вариант каждого сохранённого анализа, включая недоказанные. Первый вариант — самый длинный; ходы после проверенного префикса помечены как предположение.")
+            Text("Рабочий PGN содержит лучший легальный вариант каждого сохранённого анализа, включая недоказанные. Первым идёт последний независимый разбор видео, если он есть. Непроверенные ходы отмечены как предположение.")
             for (format in listOf(ExportFormat.PGN,ExportFormat.FEN)) {
                 TextButton(onClick = { onExport(game, format, false) }) { Text("Сохранить ${format.name}") }
                 TextButton(onClick = { onExport(game, format, true) }) { Text("Поделиться ${format.name}") }

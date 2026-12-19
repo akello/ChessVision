@@ -52,4 +52,13 @@ class WorkingPgnExportTest {
         assertTrue(ordinary.text.contains("[ChessVisionVideoInferredFromPly \"2\"]"))
         assertTrue(ordinary.text.contains("moves after ply 1 were inferred from video"))
     }
+
+    @Test fun shorterLiveBranchSurvivesDisagreementWithoutChangingStrictExport() {
+        val game=SavedGame("game",0,0,moves=listOf(SavedMove("e4",0),SavedMove("e5",0)))
+        val candidate=requireNotNull(WorkingPgnCandidate.live(game.startFen,listOf("d4"),listOf("e4","e5"),16))
+        val working=GameExport.workingBundle(game,listOf(candidate)).text
+        assertTrue("1. d4" in working && "ChessVisionVerifiedPlies \"0\"" in working)
+        assertTrue("1. e4 e5" in GameExport.create(game,ExportFormat.PGN).text)
+        assertNull(WorkingPgnCandidate.live(game.startFen,listOf("e4"),listOf("e4"),16))
+    }
 }

@@ -44,6 +44,7 @@ class VideoAnalysisStore(private val db:GameDatabase,private val workingCache:Fi
         val videoHash=if(validVideo) sha256(file) else null
         val candidates=dev.chessvision.app.storage.PreservedWorking.read(db,game).toMutableList()
         for(pass in if(validVideo) db.videoAnalysis().allForGame(game.id) else emptyList()) {
+            if(pass.state.endsWith(":DEEP")) continue // stored with its own FEN in PreservedWorking
             if(dev.chessvision.app.video.ReplayOutcome.completed(pass.state) && pass.fileName==file.name && pass.fileSize==file.length() &&
                 pass.sha256==videoHash && pass.startFen==game.startFen && pass.revisions==db.journal().revisionCount(game.id) &&
                 pass.journalBoundary==boundary(game.id) && pass.basisMoves==confirmed.joinToString(" ") &&
@@ -96,16 +97,14 @@ class VideoAnalysisStore(private val db:GameDatabase,private val workingCache:Fi
         db.working().get(game.id)?.let { live ->
             runCatching {
                 val sans=GameHistory.sans(live.bestSans)
-                if(sans.size>confirmed.size && sans.take(confirmed.size)==confirmed) {
-                    GameHistory.replay(game.startFen,sans.joinToString(" "))
-                    candidates+=WorkingPgnCandidate(sans,"live",0,live.alternatives,0)
-                }
+                val revisions=db.journal().revisions(game.id)
+                if(live.revisionAtStart in 0..revisions.size.toLong() &&
+                    revisions.drop(live.revisionAtStart.toInt()).none { it.origin.startsWith("MANUAL_") })
+                    WorkingPgnCandidate.live(game.startFen,sans,confirmed,live.alternatives)?.let { candidates+=it }
             }
         }
-        return candidates.sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" || it.source.startsWith("hint-") }
-            .thenByDescending { it.sans.size }
-            .thenByDescending { it.checkpointPlies }.thenByDescending { it.analyzedThroughMs })
-            .distinctBy { it.sans }
+        return candidates.sortedWith(WorkingPgnCandidate.presentationOrder)
+            .distinctBy { it.reviewFen to it.sans }
     }
 
     /** Longest video-proven draft. It never changes the confirmed game or closes an

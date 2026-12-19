@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 onLoadWorking={game,callback->ExportFiles.workingCandidates(applicationContext,game,callback)},
                 onFinish={result, decision, basis -> controller.finish(result, decision, basis)},
                 onEdit={edit, discard -> controller.applyEdit(edit, discard)},onExport=::export,
-                onReview={controller.resolveReview(it)},onHint=controller::recalculate)
+                onDeep=controller::reviewFromVideo,onHint=controller::recalculate)
             if(showStorage) androidx.compose.material3.MaterialTheme(colorScheme=dev.chessvision.app.ui.ChessColors) {
                 dev.chessvision.app.ui.StorageDialog(
                 onClose={showStorage=false},onLoad=controller::storageSnapshot,

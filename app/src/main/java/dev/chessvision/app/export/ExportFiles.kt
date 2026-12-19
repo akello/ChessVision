@@ -27,16 +27,20 @@ object ExportFiles {
                 game.moves.map { it.san },"video-inferred",
                 db.videoAnalysis().latest(game.id)?.let { GameHistory.sans(it.proposedMoves).size } ?: 0,0,0)) else emptyList()
             (ongoing+applied)
-                .sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" || it.source.startsWith("hint-") }.thenByDescending { it.sans.size }
-                    .thenByDescending { it.checkpointPlies }.thenByDescending { it.analyzedThroughMs })
-                .distinctBy { it.sans }
+                .sortedWith(WorkingPgnCandidate.presentationOrder)
+                .distinctBy { it.reviewFen to it.sans }
         } finally { db.close() } }
 
     fun workingCandidates(context:Context,game:SavedGame,
         callback:(Result<List<WorkingPgnCandidate>>)->Unit) {
         val app=context.applicationContext
         worker.execute {
-            val result=runCatching { collectWorkingCandidates(app,game) }
+            val result=runCatching {
+                collectWorkingCandidates(app,game).let { options ->
+                    if(game.moves.isEmpty() || options.any { it.reviewFen==null }) options else options+listOf(
+                        WorkingPgnCandidate(game.moves.map { it.san },"saved",0,0,0))
+                }
+            }
             main.post { callback(result) }
         }
     }

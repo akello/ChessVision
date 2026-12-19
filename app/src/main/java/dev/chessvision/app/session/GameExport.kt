@@ -22,18 +22,18 @@ object GameExport {
      * Each line is legal, but only the verified prefix is a confirmed record. */
     fun workingBundle(game:SavedGame,candidates:List<WorkingPgnCandidate>,
         zone:ZoneId=ZoneId.systemDefault(),inferredFromPly:Int?=null):ExportPayload {
-        val verified=minOf(verifiedPrefixCount(game),inferredFromPly ?: Int.MAX_VALUE)
+        val verifiedPrefix=minOf(verifiedPrefixCount(game),inferredFromPly ?: Int.MAX_VALUE)
         val confirmed=game.moves.map { it.san }
-        val distinct=candidates.filter { it.sans.take(confirmed.size)==confirmed && it.sans.size>confirmed.size }
-            .sortedWith(compareByDescending<WorkingPgnCandidate> { it.source=="replay" || it.source.startsWith("hint-") }
-                .thenByDescending { it.sans.size }
-                .thenByDescending { it.checkpointPlies }.thenByDescending { it.analyzedThroughMs })
-            .distinctBy { it.sans }
-        val fallback=WorkingPgnCandidate(if(inferredFromPly!=null) confirmed else confirmed.take(verified),
+        val distinct=candidates.filter { it.reviewFen!=null || it.sans.take(confirmed.size)==confirmed && it.sans.size>confirmed.size }
+            .sortedWith(WorkingPgnCandidate.presentationOrder)
+            .distinctBy { it.reviewFen to it.sans }
+        val fallback=WorkingPgnCandidate(if(inferredFromPly!=null) confirmed else confirmed.take(verifiedPrefix),
             if(inferredFromPly!=null) "video-inferred" else "no-working-continuation",0,0,0)
         val pages=(distinct.ifEmpty { listOf(fallback) }).mapIndexed { index,candidate ->
-            val observation=GameHistory.replay(game.startFen,candidate.sans.joinToString(" "))
-            val snapshot=GameHistory.withObservation(game.copy(uncertainties=emptyList(),result=if(candidate.source=="replay" || candidate.source.startsWith("hint-")) game.result else "*",
+            val start=candidate.reviewFen ?: game.startFen
+            val verified=if(candidate.reviewFen==null) verifiedPrefix else 0
+            val observation=GameHistory.replay(start,candidate.sans.joinToString(" "))
+            val snapshot=GameHistory.withObservation(game.copy(startFen=start,moves=emptyList(),uncertainties=emptyList(),result=if(candidate.reviewFen!=null || candidate.source=="replay" || candidate.source.startsWith("hint-")) game.result else "*",
                 provisionalSan=null),observation,game.updatedAtMs)
             val plain=create(snapshot,ExportFormat.PGN,zone).text
             val tags="[ChessVisionWorking \"${index+1}/${distinct.size.coerceAtLeast(1)}\"]\n"+
@@ -46,7 +46,7 @@ object GameExport {
             else if(distinct.isEmpty())
                 "{ChessVision: video-inferred working history. Moves after ply $verified may be wrong.}\n"
             else "{ChessVision: working hypothesis, not a verified game. Moves after ply $verified may be wrong; " +
-                (if(candidate.source.startsWith("video:")) "video checkpoint through ply ${candidate.checkpointPlies}"
+                (if(candidate.source=="live-lite") "delayed Lite camera frames" else if(candidate.source=="live-independent") "independent camera history" else if(candidate.reviewFen!=null) "independent video reconstruction" else if(candidate.source.startsWith("video:")) "video checkpoint through ply ${candidate.checkpointPlies}"
                     else if(candidate.source.startsWith("hint-")) "user supplied move at ply ${candidate.source.removePrefix("hint-")}"
                     else if(candidate.source=="before-hint") "working version before the user hint"
                     else if(candidate.source.endsWith("replay")) "revised historical working hypothesis" else "live camera hypothesis") + "; source ${candidate.source}.}\n"

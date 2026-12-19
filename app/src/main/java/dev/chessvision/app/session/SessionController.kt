@@ -9,6 +9,8 @@ import dev.chessvision.app.data.*
 import dev.chessvision.app.journal.*
 import dev.chessvision.app.recovery.*
 import dev.chessvision.app.video.ArchiveReviewSession
+import dev.chessvision.app.video.WorkingArchiveLite
+import dev.chessvision.app.storage.PreservedWorking
 import dev.chessvision.app.video.AnalysisProgress
 import dev.chessvision.app.video.AnalysisTimer
 import dev.chessvision.app.video.ReplayOutcome
@@ -28,7 +30,7 @@ data class SessionState(val loaded: Boolean = false, val games: List<SavedGame> 
     val postGameAnalysis: String? = null,
     val workingTranscript: String? = null, val workingAlternatives: Int = 0,
     val inferredFromPly:Int? = null, val analysisProgress:AnalysisProgress? = null,
-    val analysisEvents:List<AnalysisEvent> = emptyList())
+    val analysisEvents:List<AnalysisEvent> = emptyList(),val workingConflict:Boolean=false,val setupWarning:String?=null,val liveLite:WorkingPgnCandidate?=null)
 class SessionController(private val application: Application,
     private val databaseFactory: () -> GameDatabase = { GameDatabase.open(application) }) : AutoCloseable {
     private val worker = Executors.newSingleThreadScheduledExecutor()
@@ -72,6 +74,15 @@ class SessionController(private val application: Application,
     private val videoGeneration=java.util.concurrent.atomic.AtomicLong()
     private var videoAttempt:String?=null
     private var workingBeam: SpeculativeMoveBeam? = null // session worker only
+    private var transcriptCheck=TranscriptCheck()
+    private val delayedWorker=Executors.newSingleThreadExecutor()
+    private var delayedReview=DelayedWorkingReview()
+    private var sampling=LiteSampling()
+    private var jpegReader:WorkingArchiveLite?=null // archiveWorker only
+    private var jpegBusy=false
+    private var jpegScheduledThrough=-1L
+    private var liveLite:WorkingPgnCandidate?=null
+    private var latestVideoMs=-1L
     private val workingGate = WorkingObservationGate()
     private var workingAnchorFen: String? = null
     private var workingAnchorMoves: String = ""
@@ -85,7 +96,7 @@ class SessionController(private val application: Application,
                 reloadAfterRecovery()
             } }
         worker.scheduleWithFixedDelay({
-            try { if (flushFrames()) publish(); maybeRecover(); maybeReviewPaused(); maybeReviewArchive() }
+            try { if (flushFrames()) publish(); maybeRecover(); maybeReviewPaused(); maybeReviewArchive(); maybeSampleLite() }
             catch (error: Exception) { fail(error) }
         }, 1, 1, TimeUnit.SECONDS)
     }
@@ -188,6 +199,8 @@ class SessionController(private val application: Application,
             "История изменилась. Откройте спорный участок заново."
         }
         reloadAfterRecovery()
+        analysisControl.edit().putBoolean(review.basis.id,true).apply()
+        analysisLog.add(review.basis.id,"Протокол сохранён вручную. Автоматический разбор приостановлен.")
     }
 
     private fun maybeReviewPaused() {
@@ -252,23 +265,37 @@ class SessionController(private val application: Application,
         }
     }
 
+    fun reviewFromVideo() {
+        worker.execute {
+            try {
+                check(service.runToken==null && !storageBusy && !recoveryBusy) { "Дождитесь остановки анализа." }
+                check(maybeReviewVideo(deep=true)) { "Нужна одна сохранённая видеозапись." }
+            } catch(error:Exception) { publish(error.message ?: "Не удалось начать разбор.") }
+        }
+    }
+
     fun recalculate(hint:WorkingHint) {
         worker.execute {
             try {
                 val game=requireNotNull(service.current)
                 check(service.runToken==null && !storageBusy && !recoveryBusy) { "Дождитесь остановки текущего анализа." }
                 hint.validate(game,database.journal().revisionCount(game.id))
-                check(maybeReviewVideo(hint)) { "Для пересчёта нужны одна видеозапись и журнал этой партии." }
+                check(maybeReviewVideo(hint,deep=hint.reviewFen!=null)) { "Для пересчёта нужны одна видеозапись и журнал этой партии." }
             } catch(error:Exception) { publish(error.message ?: "Не удалось запустить пересчёт.") }
         }
     }
 
-    private fun maybeReviewVideo(hint:WorkingHint?=null):Boolean {
+    private fun maybeReviewVideo(hint:WorkingHint?=null,deep:Boolean=false):Boolean {
         if(storageBusy) return true
         val game=service.current?.takeIf { it.status!=SessionStatus.ACTIVE } ?: return false
-        if(hint==null && analysisPaused(game.id)) return false
+        if(!deep && hint==null && analysisPaused(game.id)) return false
         val clip=game.videos.singleOrNull()?.takeIf { it.status==VideoStatus.READY } ?: return false
-        if(hint==null && game.moves.isNotEmpty() && game.provisionalSan==null && database.journal().pendingIssues(game.id).isEmpty()) return false
+        if(!deep && hint==null && game.moves.isNotEmpty() && game.provisionalSan==null &&
+            database.journal().pendingIssues(game.id).isEmpty()) {
+            val working=database.working().summary(game.id) ?: return false
+            if(GameHistory.sans(working.bestSans)==game.moves.map { it.san } ||
+                database.journal().revisions(game.id).any { it.origin.startsWith("MANUAL_") }) return false
+        }
         if(clip.fileName!=java.io.File(clip.fileName).name) return false
         val file=java.io.File(application.filesDir,"recordings/${clip.fileName}")
         if(!file.isFile) return false
@@ -283,7 +310,7 @@ class SessionController(private val application: Application,
         // Older APKs left a complete video proof unapplied solely because a
         // correlated original crop disagreed. Reuse that proof without decoding
         // the same video again; apply() still checks hash, basis and every proof.
-        if(hint==null && samePrior && prior.complete && prior.state in setOf("ORIGINAL_CONFLICT","LITE_ORIGINAL_CONFLICT")) {
+        if(!deep && hint==null && samePrior && prior.complete && prior.state in setOf("ORIGINAL_CONFLICT","LITE_ORIGINAL_CONFLICT")) {
             if(videoAttempt!="$key|storedApply") {
                 videoAttempt="$key|storedApply";analysisGameId=game.id
                 val applied=runCatching { store.apply(prior.id,file) }.getOrDefault(false)
@@ -295,8 +322,8 @@ class SessionController(private val application: Application,
             }
             return true
         }
-        if(database.working().get(game.id)!=null && database.journal().count(game.id)>0) {
-            if(hint==null && samePrior && ReplayOutcome.completed(prior.state)) {
+        if(deep || database.working().get(game.id)!=null && database.journal().count(game.id)>0) {
+            if(!deep && hint==null && samePrior && ReplayOutcome.completed(prior.state)) {
                 val status="${prior.state}:${GameHistory.sans(prior.proposedMoves).size}"
                 if(postGameAnalysis!=status || analysisGameId!=game.id) {
                     analysisGameId=game.id
@@ -306,23 +333,34 @@ class SessionController(private val application: Application,
                 return true
             }
             val attempt="$key|working-replay-v1"
-            if(hint==null && videoAttempt==attempt) return true
-            if(hint!=null) check(analysisControl.edit().remove(game.id).commit()) { "Не удалось запустить пересчёт." }
+            if(!deep && hint==null && videoAttempt==attempt) return true
+            if(deep || hint!=null) check(analysisControl.edit().remove(game.id).commit()) { "Не удалось запустить пересчёт." }
             videoAttempt=attempt;analysisGameId=game.id;postGameAnalysis="VIDEO_RUNNING";recoveryBusy=true
             val generation=videoGeneration.get()
             val timer=analysisTimer(game.id,generation)
-            if(hint!=null) analysisLog.add(game.id,"Подсказка — ${HistoryEditing.label(game.startFen,hint.prefix.size)} ${hint.move}. Ищем позицию в записи и пересчитываем продолжение.")
+            if(deep) analysisLog.add(game.id,"Пересчитываем с начала видео. Основная запись останется без изменений.")
+            if(hint!=null) analysisLog.add(game.id,"Подсказка — ${HistoryEditing.label(game.startFen,hint.prefix.size)} ${hint.entered.joinToString(" ")}. Ищем позицию в записи и пересчитываем продолжение.")
             publish()
             recoveryWorker.execute {
                 val result=runCatching {
-                    dev.chessvision.app.video.WorkingPostGameRecovery(application,database,timer,hint).analyze(game,
+                    dev.chessvision.app.video.WorkingPostGameRecovery(application,database,timer,hint,deep) { message,ms ->
+                        worker.execute {
+                            if(!closed && videoGeneration.get()==generation && service.current?.id==game.id) {
+                                analysisLog.add(game.id,message,ms)
+                                publish()
+                            }
+                        }
+                    }.analyze(game,
                         {closed || videoGeneration.get()!=generation})
                 }
                 worker.execute {
                     recoveryBusy=false
                     if(!closed && videoGeneration.get()==generation && service.runToken==null &&
                         service.current?.id==game.id && !analysisPaused(game.id)) {
-                        postGameAnalysis=result.fold({ if(it.saved) "${it.outcome.state}:${it.sans.size}" else "VIDEO_CHANGED" },{"VIDEO_ERROR"})
+                        postGameAnalysis=result.fold({ if(it.saved) "${it.outcome.state}${if(it.independent) ":DEEP" else ""}:${it.sans.size}" else "VIDEO_CHANGED" },{"VIDEO_ERROR"})
+                        result.getOrNull()?.conflictMs?.let { ms ->
+                            analysisLog.add(game.id,"Устойчивое расхождение с рабочей линией. Проверьте видео перед этим моментом.",ms)
+                        }
                         analysisLog.add(game.id,result.fold({ r ->
                             if(!r.saved) "Данные изменились. Пересчёт не применён."
                             else "Кадров из кэша — ${r.metrics.cachedFrames}, из снимков — ${r.metrics.jpegFrames}, из видео — ${r.metrics.videoFrames}. Пересмотров истории — ${r.rollbacks}. "+replayLabel(postGameAnalysis!!)
@@ -384,27 +422,12 @@ class SessionController(private val application: Application,
         }
     }
     private fun updateWorking(token: String, frames: List<FrameEvidence>) {
-        var beam = workingBeam ?: return
+        val beam = workingBeam ?: return
         val game = service.current ?: return
-        var anchor = workingAnchorFen ?: return
-        val oldConfirmed = GameHistory.sans(workingAnchorMoves)
-        val confirmed = game.moves.map { it.san }
-        if (confirmed != oldConfirmed) {
-            val snapshot = game.snapshot()
-            beam = if (confirmed.size >= oldConfirmed.size &&
-                confirmed.take(oldConfirmed.size) == oldConfirmed)
-                beam.rebase(confirmed.drop(oldConfirmed.size), snapshot.fen)
-            else SpeculativeMoveBeam(snapshot.fen)
-            workingBeam = beam
-            anchor = snapshot.fen
-            workingAnchorFen = anchor
-            workingAnchorMoves = snapshot.moves
-            workingGate.reset()
-            database.working().save(WorkingTranscriptRow(game.id, token, frames.first().sequence,
-                anchor, snapshot.moves, database.journal().revisionCount(game.id),
-                frames.first().wallMs, (confirmed + beam.best()).joinToString(" "), beam.alternativeCount(),
-                beam.checkpoint()))
-        }
+        val anchor = workingAnchorFen ?: return
+        // Automatic strict updates must not prune a live working branch.
+        // Keep its own starting position until the recording ends. A manual
+        // revision still invalidates the checkpoint on the next transition.
         for (frame in frames) {
             // A bounded journal may accept a batch but omit its tail. Never
             // advance a revisable hypothesis from a frame we cannot replay.
@@ -418,10 +441,24 @@ class SessionController(private val application: Application,
                 (listOfNotNull(selected)+valid.filterNot { it===selected }).take(4)
             } else emptyList()
             beam.retainObservation(inputs.mapNotNull { it.probabilities })
-            val settled = workingGate.offerAlternatives(inputs.mapNotNull { it.probabilities },frame.elapsedMs) ?: continue
-            val step = beam.observeAlternatives(settled)
+            val reads=inputs.mapNotNull { it.probabilities }
+            val settled=workingGate.offerAlternatives(reads,frame.elapsedMs)
+            val step=settled?.let { beam.observeAlternatives(it) }
+            delayedReview.record(frame.sequence,frame.elapsedMs,frame.imageTimestampNs,beam,
+                settled?.takeIf { step?.status==SpeculativeMoveBeam.Status.UPDATED })
+            transcriptCheck.observe(frame.elapsedMs,if(reads.isEmpty()) null else WorkingPathRepair.cost(beam.bestFen(),reads)<=1.25)
+            frame.videoOffsetMs?.let { ms ->
+                latestVideoMs=ms
+                sampling.observe(ms,reads.firstOrNull(),transcriptCheck.divergenceMs!=null,frame.elapsedMs)
+            }
+            if(step==null) continue
             if (step.status != SpeculativeMoveBeam.Status.UPDATED) continue
             val all = GameHistory.sans(workingAnchorMoves) + step.provisionalSans
+            frame.videoFile?.let { clip ->
+                val position=HistoricalMoveGraph.colors(beam.bestFen())
+                if(reads.any { WorkingObservationGate.colors(it)==position && WorkingPathRepair.cost(beam.bestFen(),listOf(it))<=1.25 })
+                    FrameArchive.preferMove(game.id,clip,all.size,frame.imageTimestampNs)
+            }
             val row = WorkingTranscriptRow(game.id,token,frame.sequence,anchor,workingAnchorMoves,
                 database.journal().revisionCount(game.id),frame.wallMs,all.joinToString(" "),
                 step.alternatives,beam.checkpoint())
@@ -463,7 +500,13 @@ class SessionController(private val application: Application,
         lost = null
         historyEpoch = 0; handoff = null
         rawEndpointReady=false;lastRawStatus=null;lastRawAttempt=0
-        workingBeam=null;workingAnchorFen=null;workingAnchorMoves="";workingGate.reset()
+        workingBeam=null;workingAnchorFen=null;workingAnchorMoves="";workingGate.reset();transcriptCheck=TranscriptCheck()
+        delayedReview=DelayedWorkingReview()
+        sampling=LiteSampling()
+        liveLite=null
+        latestVideoMs=-1
+        jpegScheduledThrough=-1
+        if(previous!=null) archiveWorker.execute { jpegReader?.close();jpegReader=null }
         if (next != null) {
             journal.start(next, requireNotNull(service.current), SystemClock.elapsedRealtime(), System.currentTimeMillis())
             val game=requireNotNull(service.current)
@@ -471,7 +514,7 @@ class SessionController(private val application: Application,
             val revised=prior?.let { row ->
                 val revisions=database.journal().revisions(game.id)
                 revisions.drop(row.revisionAtStart.coerceIn(0,revisions.size.toLong()).toInt()).any { revision ->
-                    revision.origin.startsWith("MANUAL_") || revision.origin.startsWith("RECOVERY_")
+                    revision.origin.startsWith("MANUAL_")
                 }
             } ?: false
             val restored=prior?.takeUnless { revised }?.let { row ->
@@ -497,11 +540,55 @@ class SessionController(private val application: Application,
                 publish()
             }.getOrDefault(false)) {
                 android.util.Log.i("ChessVision","LITE_REVIEW_SAVED batch=${batch.id}")
+                sampling.review(batch)
+                scheduleWorkingReview(token,batch)
                 lastRecoveryAttempt=0
                 maybeRecover()
             }
         }
     }
+    private fun scheduleWorkingReview(token:String,batch:ReviewedBatch,retry:Boolean=true) {
+        val review=delayedReview
+        val plan=review.plan(batch) ?: return
+        val game=service.current ?: return
+        val beam=workingBeam ?: return
+        val anchor=workingAnchorFen ?: return
+        val revision=database.journal().revisionCount(game.id)
+        delayedWorker.execute {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            val paths=runCatching { plan.solve { closed } }.onFailure {
+                android.util.Log.w("ChessVision","WORKING_LITE_SEARCH_FAILED",it)
+            }.getOrNull() ?: return@execute
+            worker.execute apply@{
+                if(closed || service.runToken!=token || service.current?.id!=game.id ||
+                    historyEpoch!=batch.historyEpoch || delayedReview!==review || workingBeam!==beam ||
+                    lost!=null || database.journal().revisionCount(game.id)!=revision) return@apply
+                if(review.needsCatchUp(plan)) {
+                    if(retry) scheduleWorkingReview(token,batch,false)
+                    return@apply
+                }
+                runCatching {
+                    val next=review.merge(plan,beam,paths) ?: return@apply
+                    val last=database.journal().lastFrame(token) ?: return@apply
+                    if(last.sequence<plan.end) return@apply
+                    val prefix=GameHistory.sans(workingAnchorMoves)
+                    val line=prefix+next.best()
+                    val old=prefix+beam.best()
+                    check(GameHistory.replay(game.startFen,line.joinToString(" ")).fen==next.bestFen())
+                    database.working().save(WorkingTranscriptRow(game.id,token,last.sequence,anchor,workingAnchorMoves,
+                        revision,last.wallMs,line.joinToString(" "),next.alternativeCount(),next.checkpoint()))
+                    workingBeam=next
+                    val changed=old.zip(line).takeWhile { it.first==it.second }.size
+                    val source=database.journal().frame(token,batch.frames.first().sequence)
+                    analysisLog.add(game.id,"Lite пересмотрела рабочую линию с полухода ${changed+1}. "+
+                        "Было: ${old.drop(changed).take(4).joinToString(" ")}. Стало: ${line.drop(changed).take(4).joinToString(" ")}.",
+                        source?.videoOffsetMs)
+                    publish()
+                }.onFailure { android.util.Log.w("ChessVision","WORKING_LITE_APPLY_FAILED",it) }
+            }
+        }
+    }
+
     private fun maybeRecover() {
         if(storageBusy) return
         if (closed) return
@@ -546,7 +633,7 @@ class SessionController(private val application: Application,
                         if (service.runToken == token && repository.applyRecovery(database,basis,revisions,issue,proof,System.currentTimeMillis(),token,SystemClock.elapsedRealtime())) {
                             service.reloadAfterRecovery()
                             journal.resetAfterRecovery(token)
-                            historyEpoch++
+                            historyEpoch++;delayedReview=DelayedWorkingReview()
                             rawEndpointReady=false
                             handoff = RecoveryHandoff(token,historyEpoch,requireNotNull(service.current).snapshot().moves,proof.historical)
                             android.util.Log.i("ChessVision", "RECOVERY_APPLIED epoch=$historyEpoch moves=${handoff!!.moves}")
@@ -559,8 +646,53 @@ class SessionController(private val application: Application,
         }
     }
 
-    /** Historical JPEG inference runs alongside the current camera. It never
-     * offers an old tensor to the live tracker; only a complete proof can revise Room. */
+    /** Read the archive serially with the existing historical worker, never on
+     * the camera thread. Keep the separate FEN even for a nonstandard setup. */
+    private fun maybeSampleLite() {
+        if(closed || jpegBusy || storageBusy || !sampling.requested || lost!=null) return
+        val token=service.runToken ?: return
+        val game=service.current ?: return
+        val clip=game.videos.singleOrNull()?.takeIf { it.status==VideoStatus.RECORDING } ?: return
+        if(workingAnchorMoves.isNotBlank() || workingAnchorFen!=game.startFen) return
+        val revision=database.journal().revisionCount(game.id)
+        val generation=videoGeneration.get()
+        val source=sampling
+        val window=source.window()
+        if(window.through<1000 || window.through<=jpegScheduledThrough) return
+        jpegBusy=true
+        jpegScheduledThrough=window.through
+        archiveWorker.execute {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            val result=runCatching {
+                val rows=FrameArchive.scan(application,game.id,clip.fileName).rows
+                val reader=jpegReader ?: WorkingArchiveLite(application,game.startFen).also { jpegReader=it }
+                val anchor=FrameArchive.anchor(application,game.id,clip.fileName)
+                val line=reader.advance(rows,anchor,window=window,
+                    cancelled={closed || videoGeneration.get()!=generation}) ?: return@runCatching null
+                if(line.sans.isEmpty()) return@runCatching null
+                WorkingPgnCandidate(line.sans,"live-lite",0,0,reader.measuredThrough,line.fen)
+            }
+            worker.execute apply@{
+                jpegBusy=false
+                val candidate=result.onFailure { android.util.Log.w("ChessVision","JPEG_LITE_FAILED",it) }
+                    .getOrNull() ?: return@apply
+                if(closed || service.runToken!=token || sampling!==source || videoGeneration.get()!=generation ||
+                    service.current?.id!=game.id || lost!=null || latestVideoMs-candidate.analyzedThroughMs !in 0..30000 ||
+                    database.journal().revisionCount(game.id)!=revision) return@apply
+                runCatching {
+                    val current=requireNotNull(service.current)
+                    PreservedWorking.saveLiveLite(database,current,revision,candidate)
+                    if(liveLite?.sans!=candidate.sans) analysisLog.add(game.id,
+                        "Lite по снимкам · ${candidate.sans.size} полуходов. ${candidate.sans.takeLast(4).joinToString(" ")}",
+                        candidate.analyzedThroughMs)
+                    liveLite=candidate
+                    publish()
+                }.onFailure { android.util.Log.w("ChessVision","JPEG_LITE_SAVE_FAILED",it) }
+            }
+        }
+    }
+
+    /** The separate strict search may only revise confirmed history on complete proof. */
     private fun maybeReviewArchive() {
         if(storageBusy) return
         if(closed || archiveBusy) return
@@ -620,7 +752,7 @@ class SessionController(private val application: Application,
                 if(applied) {
                     service.reloadAfterRecovery()
                     journal.resetAfterRecovery(token)
-                    historyEpoch++
+                    historyEpoch++;delayedReview=DelayedWorkingReview()
                     rawEndpointReady=false
                     handoff=RecoveryHandoff(token,historyEpoch,requireNotNull(service.current).snapshot().moves,true)
                     android.util.Log.i("ChessVision","ARCHIVE_RECOVERY_APPLIED epoch=$historyEpoch moves=${handoff!!.moves}")
@@ -662,7 +794,11 @@ class SessionController(private val application: Application,
         val next = SessionState(true, service.games(), current, service.runToken, error, summary, journalWarning, handoff,
             moments,analysis,
             working?.bestSans,working?.alternatives ?: 0,inferred,analysisProgress.takeIf { analysis=="VIDEO_RUNNING" },
-            if(current!=null && service.runToken==null) analysisLog.read(current.id) else emptyList())
+            if(current!=null && service.runToken==null) analysisLog.read(current.id) else emptyList(),
+            service.runToken!=null && transcriptCheck.divergenceMs!=null,
+            if(current!=null && service.runToken==null) VideoLineSearch.setupWarning(current.startFen,
+                dev.chessvision.app.storage.PreservedWorking.latestStart(database,current,summary.revisions)) else null,
+            liveLite?.takeIf { latestVideoMs-it.analyzedThroughMs in 0..30000 })
         main.post { state = next; listeners.toList().forEach { it(next) } }
     }
     private fun fail(error: Exception, previous: String? = service.runToken) {
@@ -677,9 +813,11 @@ class SessionController(private val application: Application,
     override fun close() {
         check(Looper.myLooper() != Looper.getMainLooper())
         closed = true
+        delayedWorker.shutdown()
+        check(delayedWorker.awaitTermination(10, TimeUnit.SECONDS))
         recoveryWorker.shutdown()
         check(recoveryWorker.awaitTermination(10, TimeUnit.SECONDS))
-        archiveWorker.execute { archiveSession?.close();archiveSession=null }
+        archiveWorker.execute { archiveSession?.close();archiveSession=null;jpegReader?.close();jpegReader=null }
         archiveWorker.shutdown()
         check(archiveWorker.awaitTermination(30, TimeUnit.SECONDS))
         worker.shutdown()

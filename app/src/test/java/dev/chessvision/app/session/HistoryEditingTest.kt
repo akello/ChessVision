@@ -116,4 +116,15 @@ class HistoryEditingTest {
         assertTrue(GameExport.create(promoted, ExportFormat.PGN).text.endsWith("1. a8=Q+ Kh7 *\n"))
         assertTrue(GameExport.create(game(""), ExportFormat.PGN).text.endsWith("\n\n*\n"))
     }
+
+    @Test fun boardTargetsRespectOrientationSpecialMovesAndCheck() {
+        fun options(fen:String,from:Int,to:Int)=HistoryEditing.destinations(fen)
+            .filter { it.from==from && it.to==to }.map { it.san }
+        assertEquals(listOf("e4"),options(BayesianMoveTracker.START_FEN,52,36))
+        assertTrue(options(BayesianMoveTracker.START_FEN,52,28).isEmpty())
+        assertEquals(listOf("O-O"),options("4k3/8/8/8/8/8/8/4K2R w K - 0 1",60,62))
+        assertEquals(4,options("4k3/P7/8/8/8/8/8/4K3 w - - 0 1",8,0).size)
+        assertEquals(listOf("exd6"),options("4k3/8/8/3pP3/8/8/8/4K3 w - d6 0 2",28,19))
+        assertTrue(options("k3r3/8/8/8/8/8/4R3/4K3 w - - 0 1",52,53).isEmpty())
+    }
 }

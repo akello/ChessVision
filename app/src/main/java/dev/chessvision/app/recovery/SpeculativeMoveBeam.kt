@@ -16,9 +16,9 @@ import kotlin.math.ln
  */
 class SpeculativeMoveBeam(private val startFen: String, private val width: Int = 256,
     private val maxGenerated: Int = 100_000, private val protectDepths: Boolean = true,
-    private val allowRollback: Boolean = true) {
+    private val allowRollback: Boolean = true, private val offlineFit:Boolean=false) {
     init { require(width > 1 && maxGenerated > width) }
-    private data class Candidate(val fen: String, val sans: List<String>, val score: Double)
+    internal data class Candidate(val fen: String, val sans: List<String>, val score: Double)
     private data class Transition(val fen:String,val san:String)
     private val transitions=object:LinkedHashMap<String,List<Transition>>(256,.75f,true) {
         override fun removeEldestEntry(eldest:MutableMap.MutableEntry<String,List<Transition>>?)=size>2048
@@ -81,9 +81,34 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
     enum class Status { UPDATED, NO_OBSERVATION, BUDGET_EXHAUSTED }
     data class Step(val status: Status, val alternatives: Int, val provisionalSans: List<String>)
 
+    internal var pathScore=0.0
+        private set
     fun best(): List<String> = candidates.first().sans
     fun bestFen(): String = candidates.first().fen
     fun alternativeCount(): Int = candidates.size
+
+    // Candidates and their SAN lists are immutable. Keep no images, mutable
+    // search tables or camera state in deferred snapshots.
+    internal fun branches():List<Candidate> = candidates
+
+    private var reviewSteps=0
+    internal fun withHistoricalReview(reviewed:List<Candidate>):SpeculativeMoveBeam {
+        require(reviewed.isNotEmpty())
+        val result=SpeculativeMoveBeam(startFen,width,maxGenerated,protectDepths,allowRollback,offlineFit)
+        // Temporary damping for correlated Nano errors, never a permanent
+        // anchor. A restarted camera returns to the normal scoring policy.
+        result.reviewSteps=8
+        // A finite advantage of two strong square observations. The old
+        // leader remains available, and subsequent frames can reverse this.
+        val retained=candidates.map { it.copy(score=it.score+2*ln(1e-6)) }
+        result.candidates=(reviewed.take(width/2)+retained).sortedByDescending { it.score }
+            .distinctBy { it.sans }.take(width)
+        result.sequence=sequence
+        result.observations.addAll(observations)
+        result.anchors.addAll(anchors)
+        result.rollbacks=rollbacks
+        return result
+    }
 
     /** A committed legal prefix is stronger than every speculative score.
      * Preserve compatible tails and their distinct SAN histories only. */
@@ -188,7 +213,8 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
                 p.any { !it.isFinite() || it < 0f } })
             return Step(Status.NO_OBSERVATION, candidates.size, best())
         require(maxPlies in 1..2)
-        val grouped = reads.map { probabilities -> Array(64) { square ->
+        val limited=reviewSteps>0
+        val grouped = if(offlineFit || limited) emptyList() else reads.map { probabilities -> Array(64) { square ->
             val offset = square * 13
             val values=doubleArrayOf(probabilities[offset].toDouble(),
                 (1..6).sumOf { probabilities[offset + it].toDouble() },
@@ -198,14 +224,15 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         } }
         fun inputLikelihood(colors: String, groups: Array<DoubleArray>): Double =
             colors.indices.sumOf { index -> groups[index][when(colors[index]) { '.'->0;'W'->1;else->2 }] }
-        val conflicts=WorkingTypeConflict(bestFen(),reads)
+        val conflicts=if(offlineFit) null else WorkingTypeConflict(bestFen(),reads)
         val scores=HashMap<String,Double>()
         fun likelihood(fen: String): Double = scores.getOrPut(fen.substringBefore(' ')) {
+            if(offlineFit) return@getOrPut -WorkingPathRepair.cost(fen,reads).coerceAtMost(5.0)
             val colors = HistoricalMoveGraph.colors(fen)
-            val score=grouped.maxOf { inputLikelihood(colors,it) }
+            val score=if(limited) -WorkingPathRepair.cost(fen,reads).coerceAtMost(5.0) else grouped.maxOf { inputLikelihood(colors,it) }
             // Cancel at most the gain from one extra occupied square (the
             // same probability floor as above), without pruning the path.
-            if(conflicts.unsupported(fen,colors)) score+ln(1e-6) else score
+            if(conflicts!!.unsupported(fen,colors)) score+ln(1e-6) else score
         }
         val expanded = ArrayList<Candidate>()
         var layer = candidates
@@ -240,7 +267,9 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         val ranked = (protected + sorted.asSequence().filter { it.sans !in reserved }
             .take(width - protected.size).toList()).sortedByDescending { it.score }
         val topScore = ranked.first().score
+        if(offlineFit) pathScore+=topScore
         candidates = ranked.map { it.copy(score = it.score - topScore) }
+        if(limited) reviewSteps--
         if(allowRollback) reconsider(reads)
         return Step(Status.UPDATED, candidates.size, best())
     }

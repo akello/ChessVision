@@ -2,22 +2,26 @@ package dev.chessvision.app.recovery
 
 import dev.chessvision.app.session.*
 
-/** A user-selected branch and exactly one move. No continuation or expected times. */
-data class WorkingHint(val basis:HistoryBasis,val revisions:Long,val prefix:List<String>,val move:String) {
-    val line get()=prefix+move
+/** Only the user-entered segment constrains the continuation. No expected times. */
+data class WorkingHint(val basis:HistoryBasis,val revisions:Long,val prefix:List<String>,val move:String,val reviewFen:String?=null,
+    val following:List<String> = emptyList()) {
+    val entered get()=listOf(move)+following
+    val line get()=prefix+entered
     fun validate(game:SavedGame,currentRevision:Long) {
         require(HistoryBasis.of(game)==basis && revisions==currentRevision &&
-            prefix.take(basis.sans.size)==basis.sans) { "История изменилась. Откройте рабочий протокол заново." }
-        require(move in HistoryEditing.choices(GameHistory.replay(game.startFen,prefix.joinToString(" ")).fen)) {
-            "Ход недоступен в этой позиции."
+            (if(reviewFen!=null) reviewFen in VideoLineSearch.starts(game.startFen) else prefix.take(basis.sans.size)==basis.sans)) { "История изменилась. Откройте рабочий протокол заново." }
+        var fen=GameHistory.replay(reviewFen ?: game.startFen,prefix.joinToString(" ")).fen
+        for(san in entered) {
+            require(san in HistoryEditing.choices(fen)) { "Ход недоступен в этой позиции." }
+            fen=GameHistory.replay(fen,san).fen
         }
     }
 
     /** Locate the move from a complete crop. A skipped move may first be visible
      * with its reply, but only after the preceding board was actually seen. */
     fun locate(frames:List<WorkingHistoryReplay.Frame>,checkActive:()->Unit):Long {
-        val before=GameHistory.replay(basis.startFen,prefix.joinToString(" ")).fen
-        val after=GameHistory.replay(before,move).fen
+        val before=GameHistory.replay(reviewFen ?: basis.startFen,line.dropLast(1).joinToString(" ")).fen
+        val after=GameHistory.replay(before,line.last()).fen
         val original=HistoricalMoveGraph.colors(before)
         val target=HistoricalMoveGraph.colors(after)
         val changed=target.indices.filter { original[it]!=target[it] }

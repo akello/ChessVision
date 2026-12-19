@@ -29,6 +29,7 @@ class FrameArchive(private val context: Context, private val gameId: String, pri
     private val directory = File(context.filesDir, "frame-archives/$gameId/${clipName.removeSuffix(".mp4")}")
     private val index = File(directory, "frames.tsv")
     private val selector = FrameSamplePolicy()
+    private val moveFrames=java.util.concurrent.ConcurrentHashMap<Int,Long>()
     private val worker = Executors.newSingleThreadExecutor()
     private var pending = 0
     private var closed = false
@@ -49,14 +50,14 @@ class FrameArchive(private val context: Context, private val gameId: String, pri
     }
 
     @Synchronized fun offer(bitmap: Bitmap, elapsedMs: Long, timestampNs: Long, rotation: Int,
-        captureElapsedMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        captureElapsedMs: Long = android.os.SystemClock.elapsedRealtime(),measured:Boolean=false) {
         if (closed || elapsedMs < 0 || timestampNs <= 0) return
         val number = ++sequence
         val gray = IntArray(256) { i ->
             val color = bitmap.getPixel(i % 16 * bitmap.width / 16, i / 16 * bitmap.height / 16)
             (((color shr 16) and 255) + ((color shr 8) and 255) + (color and 255)) / 3
         }
-        if (!selector.accept(elapsedMs, gray)) return
+        if (!selector.accept(elapsedMs, gray) && !measured) return
         if (pending >= 4) {
             if(droppedStart==null) droppedStart=number
             droppedEnd=number
@@ -129,7 +130,8 @@ class FrameArchive(private val context: Context, private val gameId: String, pri
         } } finally { if (image !== bitmap) image.recycle() }
         if(bytes+data.size>limit) {
             val overhead=(bytes-retained.sumOf { it.bytes }).coerceAtLeast(0)
-            val victims=ArchiveRetention.evictions(retained+ArchiveRetention.Entry(number,elapsedMs,data.size.toLong()),(limit*85/100-overhead).coerceAtLeast(0))
+            val victims=ArchiveRetention.evictions(retained+ArchiveRetention.Entry(number,elapsedMs,data.size.toLong()),(limit*85/100-overhead).coerceAtLeast(0),
+                moveFrames.values.toSet())
             // Publish eviction markers before removing files. A crash can leave
             // an unused JPEG, but never a dangling observation presented as valid.
             FileOutputStream(index,true).use { out -> victims.forEach { out.write("EVICT\t${it.sequence}\n".toByteArray()) } }
@@ -151,7 +153,7 @@ class FrameArchive(private val context: Context, private val gameId: String, pri
             check(temporary.renameTo(target))
             FileOutputStream(index, true).use { it.write("$number\t$elapsedMs\t$captureElapsedMs\t$timestampNs\t$rotation\t$name\t${data.size}\n".toByteArray()) }
             bytes += data.size
-            retained+=ArchiveRetention.Entry(number,elapsedMs,data.size.toLong())
+            retained+=ArchiveRetention.Entry(number,elapsedMs,data.size.toLong(),timestampNs)
         } catch (error: Exception) { target.delete(); throw error }
         finally { temporary.delete() }
     }
@@ -176,6 +178,12 @@ class FrameArchive(private val context: Context, private val gameId: String, pri
 
     companion object {
         private val writers=java.util.concurrent.ConcurrentHashMap<String,MutableSet<FrameArchive>>()
+        fun preferMove(gameId:String,clipName:String,ply:Int,timestampNs:Long) {
+            if(timestampNs<=0 || ply<0) return
+            writers[gameId]?.forEach { writer ->
+                if(writer.clipName==clipName) writer.moveFrames[ply]=timestampNs
+            }
+        }
         fun awaitForGame(gameId:String,timeoutMs:Long=15_000):Boolean {
             val end=android.os.SystemClock.elapsedRealtime()+timeoutMs
             for(writer in writers[gameId]?.toList().orEmpty()) {

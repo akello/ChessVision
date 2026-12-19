@@ -20,12 +20,16 @@ data class HistoryEdit(val basis: HistoryBasis, val ply: Int, val replacement: S
 enum class CandidateDecision { ACCEPT, REJECT }
 
 object HistoryEditing {
-    fun choices(fen:String):List<String> {
+    // Canvas indices run a8..h1, Chesslib squares a1..h8.
+    data class Destination(val from:Int,val to:Int,val san:String)
+    fun destinations(fen:String):List<Destination> {
         val board=Board().apply { loadFromFen(fen) }
         return board.legalMoves().map { move ->
-            MoveList(fen).apply { add(move) }.toSanArray().single()
-        }.sorted()
+            val san=MoveList(fen).apply { add(move) }.toSanArray().single()
+            Destination(move.from.ordinal xor 56,move.to.ordinal xor 56,san)
+        }
     }
+    fun choices(fen:String)=destinations(fen).map { it.san }.sorted()
 
     /** Build a proposal only. A different move must not silently cut a working line. */
     fun suggest(game:SavedGame,line:List<String>,ply:Int,san:String):String {

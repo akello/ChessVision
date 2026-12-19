@@ -20,10 +20,11 @@ class AnalysisLogTest {
         assertEquals(14000L,log.read("one").last().offsetMs)
         assertTrue(log.read("two").isEmpty())
         assertEquals(3,AnalysisLog(dir.root).read("one").size)
-        repeat(125) { log.add("one","Ход $it") }
-        assertEquals(120,log.read("one").size)
+        repeat(365) { log.add("one","Ход $it") }
+        assertEquals(360,log.read("one").size)
         log.start("one",7)
-        assertEquals(1,log.read("one").size)
+        assertEquals(241,log.read("one").size)
+        assertEquals("Ход 364",AnalysisLog(dir.root).read("one")[239].text)
     }
     @Test fun legalChoicePreservesTheRestOrRefusesWithoutTruncation() {
         val game=SavedGame("game",0,0)

@@ -159,9 +159,11 @@ class CameraSession(
         catch(error: Exception) { Log.w(tag,"CAMERA_COPY_FAILED",error);return }
         finally { image.close() }
         val clock=videoClock
-        try { if(clock!=null) frameArchive?.offer(frame.bitmap,now-clock.elapsed,frame.timestampNs,frame.rotation,now) }
+        val analyzeNow=now-lastAnalyzedAt>=250 && processing.compareAndSet(false,true)
+        try { if(clock!=null) frameArchive?.offer(frame.bitmap,now-clock.elapsed,frame.timestampNs,frame.rotation,now,
+            measured=analyzeNow) }
         catch(error: Exception) { Log.w(tag,"FRAME_ARCHIVE_OFFER_FAILED",error) }
-        if (now-lastAnalyzedAt<250 || !processing.compareAndSet(false,true)) { frame.bitmap.recycle();return }
+        if (!analyzeNow) { frame.bitmap.recycle();return }
         try { executor.execute {
             try { analyze(frame) } finally { processing.set(false) }
         } } catch(error: java.util.concurrent.RejectedExecutionException) {
