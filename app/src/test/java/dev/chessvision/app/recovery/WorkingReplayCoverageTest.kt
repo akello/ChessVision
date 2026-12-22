@@ -208,4 +208,34 @@ class WorkingReplayCoverageTest {
         repeat.offer(9,"return",read(""),true)
         assertEquals(mapOf(0 to "original",1 to "knight",4 to "return"),repeat.resolve())
     }
+
+    @Test fun unsupportedRepetitionNeedsDistinctOrderedPicturesAndRespectsUserInput() {
+        val start=SavedGame("cycles",0,0).startFen
+        val line=listOf("Nf3","Nf6","Ng1","Ng8","e4")
+        val samples=line.indices.map { i -> position(1000L*i,line.take(i+1).joinToString(" ")) }
+        fun audit(frames:List<WorkingHistoryReplay.Frame>,locked:Int=0)=
+            WorkingLineAudit.withoutUnseenCycles(start,line,locked,frames)
+        assertEquals(line,audit(samples))
+        assertEquals(listOf("e4"),audit(samples.drop(1)))
+        assertEquals(listOf("e4"),audit(samples.map { it.copy(elapsedMs=100) }))
+        assertEquals(line,audit(emptyList(),2))
+    }
+
+    @Test fun independentSearchUsesCropAndRejectsRepeatedSameColourSubstitutions() {
+        val start=SavedGame("views",0,0).startFen
+        val right=position(0,"e4").inputs.single().copy(pieceInput="lite-crop")
+        val wrong=position(0,"d4").inputs.single().copy(pieceInput="lite-full")
+        val frames=(1L..5L).map { n ->
+            val bad=if(n%2L==1L) wrong else position(0,"Nf3").inputs.single().copy(pieceInput="lite-full")
+            WorkingHistoryReplay.Frame(1000*n,listOf(bad,right))
+        }
+        assertEquals(listOf("e4"),VideoLineSearch.solve(start,frames,{}) {}.sans)
+        val swapped=start.replace("RNB","RBN")
+        val initial=listOf(position(100,""),position(900,""))
+        assertNull(WorkingLineAudit.typeConflict(swapped,initial.take(1)))
+        assertEquals(100L,WorkingLineAudit.typeConflict(swapped,initial))
+        assertNull(WorkingLineAudit.typeConflict(start,initial))
+        val score=WorkingLineAudit.Cost(listOf(requireNotNull(initial.first().inputs.single().probabilities)))
+        assertTrue(score.cost(swapped)>score.cost(start))
+    }
 }

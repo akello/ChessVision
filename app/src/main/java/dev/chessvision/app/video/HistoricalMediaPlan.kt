@@ -7,10 +7,20 @@ object HistoricalMediaPlan {
     data class Range(val source:Source,val fromMs:Long,val throughMs:Long)
 
     fun plan(measuredTimes:List<Long>,jpegTimes:List<Long>,durationMs:Long,
-        fromMs:Long=0,throughMs:Long=durationMs,unavailableJpeg:List<LongRange> = emptyList()):List<Range> {
+        fromMs:Long=0,throughMs:Long=durationMs,unavailableJpeg:List<LongRange> = emptyList(),
+        refineJpegTimes:List<Long>?=null):List<Range> {
         require(fromMs>=0 && throughMs>=0 && durationMs>=0)
         val end=minOf(durationMs,throughMs)
         if(fromMs>end) return emptyList()
+        // When a video-only measurement missed a transition, seek an
+        // independent JPEG view. Never re-decode covered MP4 intervals.
+        if(refineJpegTimes!=null && jpegTimes.isNotEmpty()) {
+            val images=plan(refineJpegTimes,jpegTimes,durationMs,fromMs,end,unavailableJpeg)
+            return images.flatMap { range ->
+                if(range.source!=Source.VIDEO) listOf(range)
+                else plan(measuredTimes,emptyList(),durationMs,range.fromMs,range.throughMs)
+            }
+        }
         // Plan the full cache first, then intersect: starting BETWEEN two cached
         // samples must not turn their already measured interval into a new hole.
         val cache=ArchiveCoverage.plan(measuredTimes.distinct().sorted(),durationMs,maxGapMs=4000)

@@ -51,4 +51,13 @@ class HistoricalMediaPlanTest {
         assertEquals(listOf(r(jpeg,292090,298231),r(video,298232,306231)),
             HistoricalMediaPlan.plan(emptyList(),rows.map { it.second },2091200,292090,306231,gaps))
     }
+
+    @Test fun refinementUsesPhotosInsideVideoCacheWithoutDecodingVideoAgain() {
+        val cacheTimes=listOf(0L,2000L,4000L,6000L)
+        val photos=listOf(1000L,2000L,3000L)
+        assertEquals(listOf(r(cache,0,999),r(jpeg,1000,3000),r(cache,3001,6000)),
+            HistoricalMediaPlan.plan(cacheTimes,photos,6000,refineJpegTimes=emptyList()))
+        assertFalse(HistoricalMediaPlan.plan(cacheTimes,photos,6000,refineJpegTimes=photos)
+            .any { it.source!=cache })
+    }
 }

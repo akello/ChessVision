@@ -48,8 +48,15 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
     private var anchorVotes=0
     /** Retain the original chronological context, including frames omitted by
      * the live scheduling gate. Historical reads never become fresh votes. */
-    fun retainObservation(reads:List<FloatArray>) {
+    private var lastCaptureMs:Long?=null
+    private var consecutiveCaptures=false
+    fun retainObservation(reads:List<FloatArray>,captureMs:Long?=null) {
+        val previous=lastCaptureMs
+        lastCaptureMs=null
+        consecutiveCaptures=false
         if(!allowRollback || reads.isEmpty() || reads.any { it.size!=832 || it.any { v->!v.isFinite() || v<0 } }) return
+        lastCaptureMs=captureMs
+        consecutiveCaptures=previous!=null && captureMs!=null && captureMs-previous in 500..6000
         suppliedFrame=true
         val distinct=reads.fold(mutableListOf<FloatArray>()) { out,p ->
             if(out.none { it.contentEquals(p) }) out+=p.copyOf()
@@ -60,6 +67,23 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         while(anchors.isNotEmpty() && anchors.first().sequence<observations.first().sequence-1) anchors.removeFirst()
         rememberAnchor(reads)
     }
+    /** A scheduling skip may hide two good, consecutive readings while a
+     * previous repair is still catching up. Rewind the working history
+     * only. Do not feed either reading to the live tracker again. */
+    fun repairSkipped():Step? {
+        if(!consecutiveCaptures || rollbacks==0 || badFrames<2 || observations.size<2 ||
+            sequence-lastAttempt<3 || !suppliedFrame) return null
+        val pair=observations.takeLast(2)
+        if(pair.any { WorkingPathRepair.cost(bestFen(),it.reads)<=1.25 }) return null
+        fun maps(o:WorkingPathRepair.Observation)=o.reads.mapNotNull { p ->
+            WorkingObservationGate.colors(p)?.takeIf { WorkingPathRepair.colorCost(it,p)<=.75 }
+        }.toSet()
+        val supported=maps(pair.first()).intersect(maps(pair.last())).singleOrNull() ?: return null
+        lastAttempt=sequence
+        if(!attemptRepair(supported)) return null
+        return Step(Status.UPDATED,candidates.size,best())
+    }
+
     private fun rememberAnchor(reads:List<FloatArray>) {
         if(WorkingPathRepair.cost(bestFen(),reads)>1.25 || anchorVoteSequence==sequence) return
         anchorVotes=if(anchorVoteSans==best() && sequence-anchorVoteSequence<=12) anchorVotes+1 else 1
@@ -85,6 +109,13 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         private set
     fun best(): List<String> = candidates.first().sans
     fun bestFen(): String = candidates.first().fen
+    internal fun finishLine(sans:List<String>) {
+        if(sans==best()) return
+        val fen=GameHistory.replay(startFen,sans.joinToString(" ")).fen
+        candidates=listOf(Candidate(fen,sans,0.0))
+        anchors.clear()
+        anchorVotes=0
+    }
     fun alternativeCount(): Int = candidates.size
 
     // Candidates and their SAN lists are immutable. Keep no images, mutable
@@ -224,16 +255,20 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         } }
         fun inputLikelihood(colors: String, groups: Array<DoubleArray>): Double =
             colors.indices.sumOf { index -> groups[index][when(colors[index]) { '.'->0;'W'->1;else->2 }] }
+        val offline=if(offlineFit) WorkingLineAudit.Cost(reads) else null
         val conflicts=if(offlineFit) null else WorkingTypeConflict(bestFen(),reads)
         val scores=HashMap<String,Double>()
         fun likelihood(fen: String): Double = scores.getOrPut(fen.substringBefore(' ')) {
-            if(offlineFit) return@getOrPut -WorkingPathRepair.cost(fen,reads).coerceAtMost(5.0)
+            if(offline!=null) return@getOrPut -offline.cost(fen)
             val colors = HistoricalMoveGraph.colors(fen)
             val score=if(limited) -WorkingPathRepair.cost(fen,reads).coerceAtMost(5.0) else grouped.maxOf { inputLikelihood(colors,it) }
             // Cancel at most the gain from one extra occupied square (the
             // same probability floor as above), without pruning the path.
             if(conflicts!!.unsupported(fen,colors)) score+ln(1e-6) else score
         }
+        // One isolated colour error should not pay for an excursion
+        // and its reply when sampling a dense independent video stream.
+        val moveCost=if(offlineFit) 1.25 else .5
         val expanded = ArrayList<Candidate>()
         var layer = candidates
         var generated = 0
@@ -245,7 +280,7 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
                 for (edge in successors(candidate.fen)) {
                     if (++generated > maxGenerated)
                         return Step(Status.BUDGET_EXHAUSTED, candidates.size, best())
-                    next += Candidate(edge.fen, candidate.sans + edge.san, candidate.score - .5)
+                    next += Candidate(edge.fen, candidate.sans + edge.san, candidate.score - moveCost)
                 }
             }
             layer = next
@@ -257,7 +292,7 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
             require(path.sans.size in 1..6)
             require(GameHistory.replay(leader.fen,path.sans.joinToString(" ")).fen==path.fen)
             expanded+=Candidate(path.fen,leader.sans+path.sans,
-                leader.score-.5*path.sans.size+likelihood(path.fen)-(path.cost-bestPathCost))
+                leader.score-moveCost*path.sans.size+likelihood(path.fen)-(path.cost-bestPathCost))
         }
         // Keep distinct SAN histories even when they reach the same full FEN.
         val sorted = expanded.sortedByDescending { it.score }.distinctBy { it.sans }
@@ -292,12 +327,20 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         singleConflictFrames=0
         badFrames++
         val targets=reads.mapNotNull(WorkingObservationGate::colors).toSet()
-        if(badFrames<6 || (targets==lastTargets && sequence-lastAttempt<3)) return
+        // Settling may skip many camera observations. Try an early
+        // rewind only when the leader is well off a clean endpoint and
+        // the search is in danger of falling behind a rapid sequence.
+        val delayed=anchors.lastOrNull()?.let { sequence-it.sequence>=6 }==true
+        val strong=reads.any { p -> WorkingObservationGate.colors(p)?.let {
+            WorkingPathRepair.colorCost(it,p)<=.5
+        }==true }
+        val early=badFrames==2 && delayed && strong && fit>=3.0
+        if((badFrames<6 && !early) || (targets==lastTargets && sequence-lastAttempt<3)) return
         lastAttempt=sequence;lastTargets=targets
         attemptRepair()
     }
 
-    private fun attemptRepair():Boolean {
+    private fun attemptRepair(supported:String?=null):Boolean {
         // A recently visited alternative is not necessarily an ancestor of the
         // current leader. Rewinding from it cannot score the incumbent fairly.
         // Try older compatible anchors too: a speculative capture in the newest
@@ -309,13 +352,13 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         val diagnostics=mutableListOf<String>()
         var applied=false
         for(anchor in eligible) {
-            if(repairAt(anchor,300_000/eligible.size,diagnostics)) { applied=true;break }
+            if(repairAt(anchor,300_000/eligible.size,diagnostics,supported)) { applied=true;break }
         }
         repairDiagnostic+=" attempts=${diagnostics.joinToString(";")}"
         return applied
     }
 
-    private fun repairAt(anchor:Anchor,nodeBudget:Int,diagnostics:MutableList<String>):Boolean {
+    private fun repairAt(anchor:Anchor,nodeBudget:Int,diagnostics:MutableList<String>,supported:String?):Boolean {
         repairStartSequence=minOf(repairStartSequence ?: anchor.sequence,anchor.sequence)
         val window=observations.filter { it.sequence>anchor.sequence }
         var remaining=nodeBudget
@@ -324,15 +367,17 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
             val result=WorkingPathRepair(maxPlies=horizon,maxNodes=remaining).search(anchor.fen,window)
             remaining-=result.nodes
             diagnostics+="anchor=${anchor.sans.size}@${anchor.sequence} horizon=$horizon nodes=${result.nodes} cutoff=${result.cutoff} found=${result.paths.size}"
-            if(!result.cutoff && result.paths.isNotEmpty() && applyRepair(anchor,window,result,diagnostics)) return true
+            if(!result.cutoff && result.paths.isNotEmpty() && applyRepair(anchor,window,result,diagnostics,supported)) return true
         }
         return false
     }
 
-    private fun applyRepair(anchor:Anchor,window:List<WorkingPathRepair.Observation>,result:WorkingPathRepair.Result,diagnostics:MutableList<String>):Boolean {
+    private fun applyRepair(anchor:Anchor,window:List<WorkingPathRepair.Observation>,result:WorkingPathRepair.Result,diagnostics:MutableList<String>,supported:String?):Boolean {
         // Keep every retained alternative; this is a revision of the working
         // frontier only. No UNIQUE/confirmed claim follows from a scored path.
-        val repaired=result.paths.map { p -> Candidate(p.fen,anchor.sans+p.sans,-p.cost) }
+        val repaired=result.paths.filter {
+            it.sans.size<3 || WorkingPathRepair.observedDetours(anchor.fen,it.sans,window)
+        }.map { p -> Candidate(p.fen,anchor.sans+p.sans,-p.cost) }
         // A noisy endpoint is not permission to discard "no move" or every
         // incumbent. Compare all explanations on exactly the same time window.
         val scoring=WorkingPathRepair.ScoreTable(window)
@@ -352,11 +397,21 @@ class SpeculativeMoveBeam(private val startFen: String, private val width: Int =
         diagnostics+="gain=${bestScore-incumbentScore} candidate=${ranked.first().sans.drop(anchor.sans.size).joinToString(" ")}"
         if(bestScore-incumbentScore<5.0) return false
         val proposed=ranked.first().fen
+        if(supported!=null && HistoricalMoveGraph.colors(proposed)!=supported) return false
         if(WorkingTypeConflict(bestFen(),window.last().reads).unsupported(proposed,HistoricalMoveGraph.colors(proposed)))
             return false
         val changed=best()!=ranked.first().sans
         candidates=ranked.map { it.copy(score=it.score-bestScore) }
-        if(changed) { rollbacks++;lastRollbackFrom=anchor.sans.size }
+        if(changed) {
+            rollbacks++
+            lastRollbackFrom=anchor.sans.size
+            // Retained readings are distinct exposures. A recovered board
+            // already witnessed twice can anchor the next short rewind.
+            if(consecutiveCaptures && window.size>=2 && window.takeLast(2).all { WorkingPathRepair.cost(proposed,it.reads)<=.5 }) {
+                anchors.addLast(Anchor(sequence,proposed,best()))
+                while(anchors.size>16) anchors.removeFirst()
+            }
+        }
         badFrames=0
         return true
     }

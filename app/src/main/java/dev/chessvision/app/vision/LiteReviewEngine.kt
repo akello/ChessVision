@@ -10,6 +10,7 @@ import kotlin.math.exp
 class LiteReviewEngine(context: Context, intraOpThreads:Int=1,
     private val onTiming:(String,Long)->Unit={_,_->}): AutoCloseable {
     companion object {
+        internal const val ASSET="chessq-lite-v6.onnx"
         // Opt-in for the stopped game's working analysis, not live camera work.
         val postGameThreads:Int get()=minOf(4,Runtime.getRuntime().availableProcessors().coerceAtLeast(1))
     }
@@ -19,7 +20,7 @@ class LiteReviewEngine(context: Context, intraOpThreads:Int=1,
         setIntraOpNumThreads(intraOpThreads);setInterOpNumThreads(1)
     }
     private val session=try {
-        environment.createSession(context.assets.open("chessq-lite-v6.onnx").use { it.readBytes() },options)
+        environment.createSession(context.assets.open(ASSET).use { it.readBytes() },options)
     } catch(error:Exception) { options.close();throw error }
     private fun <T> timed(stage:String,block:()->T):T {
         val started=System.nanoTime()

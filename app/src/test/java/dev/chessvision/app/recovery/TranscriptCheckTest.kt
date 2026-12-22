@@ -27,4 +27,21 @@ class TranscriptCheckTest {
         assertEquals(ReplayOutcome.End.HISTORY_CONFLICT,end.end)
         assertEquals(end,ReplayOutcome.parse(end.state))
     }
+
+    @Test fun transientExchangeClearsOnlyAfterTwoTimelyMatches() {
+        fun exchange()=TranscriptCheck.HistoricalGuard().apply {
+            for(ms in listOf(0L,3991L,7245L,10867L,13995L))
+                assertNull(accept(ms,false,setOf("occlusion-$ms")))
+        }
+        val check=exchange()
+        assertNull(check.accept(17242,true,emptySet()))
+        assertEquals(0L,check.finish())
+        assertNull(check.accept(20993,true,emptySet()))
+        assertNull(check.finish())
+        assertEquals(0L,exchange().accept(25000,true,emptySet()))
+        val stable=TranscriptCheck.HistoricalGuard()
+        assertNull(stable.accept(10,false,setOf("other")))
+        assertNull(stable.accept(2010,false,setOf("other")))
+        assertEquals(10L,stable.accept(4010,false,setOf("other")))
+    }
 }

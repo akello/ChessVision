@@ -36,17 +36,15 @@ internal object VideoLineSearch {
         prefix:List<String> = emptyList(),width:Int=16,bridge:Boolean=false,tick:(Long)->Unit):Choice {
         val samples=frames.mapNotNull { f ->
             val reads=f.inputs.filter { it.source=="video-lite" && WorkingHistoryReplay.valid(it) }
-            val input=reads.firstOrNull { it.pieceInput=="lite-full" } ?: reads.firstOrNull()
-            input?.probabilities?.let { f.elapsedMs to it }
+            reads.mapNotNull { it.probabilities }.takeIf { it.isNotEmpty() }?.let { f.elapsedMs to it }
         }
         require(samples.size>=3 || prefix.isNotEmpty() && samples.isNotEmpty()) { "Слишком мало кадров с найденной доской" }
         return starts(startFen).mapNotNull { fen ->
             val position=try { GameHistory.replay(fen,prefix.joinToString(" ")).fen }
                 catch(_:Exception) { return@mapNotNull null }
             val beam=SpeculativeMoveBeam(position,width=width,protectDepths=false,allowRollback=false,offlineFit=true)
-            for((ms,p) in samples) {
+            for((ms,reads) in samples) {
                 checkActive()
-                val reads=listOf(p)
                 if(bridge && WorkingPathRepair.cost(beam.bestFen(),reads)>1.25) {
                     // A reply may already be present. Only add complete legal
                     // pairs ending on a measured occupancy map.
@@ -60,7 +58,8 @@ internal object VideoLineSearch {
                 } else beam.observeAlternatives(reads)
                 tick(ms)
             }
-            choice(startFen,fen,beam,prefix)
+            val raw=choice(startFen,fen,beam,prefix)
+            raw.copy(sans=WorkingLineAudit.withoutUnseenCycles(fen,raw.sans,prefix.size,frames))
         }.maxBy { it.score }
     }
 

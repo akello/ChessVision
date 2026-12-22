@@ -33,6 +33,10 @@ class WorkingHistoryReplay(private val startFen:String) {
     val rollbacks get()=previousRollbacks+beam.rollbacks
     val repairDiagnostic get()=beam.repairDiagnostic
     fun best()=anchorMoves+beam.best()
+    internal fun finish(frames:List<Frame>,protected:Int) {
+        val line=WorkingLineAudit.withoutUnseenCycles(startFen,best(),maxOf(anchorMoves.size,protected),frames)
+        beam.finishLine(line.drop(anchorMoves.size))
+    }
     fun frontier()=beam.checkpoint()
     fun alternatives()=beam.alternativeCount()
 
@@ -48,9 +52,10 @@ class WorkingHistoryReplay(private val startFen:String) {
         }
         val ordered=(listOfNotNull(frame.inputs.getOrNull(frame.selected))+
             frame.inputs.filterIndexed { i,_->i!=frame.selected }).filter(::valid).take(4).mapNotNull { it.probabilities }
+        beam.retainObservation(ordered,frame.elapsedMs)
         if(ordered.isNotEmpty()) {
             lastUsableMs=frame.elapsedMs
-            beam.retainObservation(ordered);times[++retained]=frame.elapsedMs
+            times[++retained]=frame.elapsedMs
             while(times.size>192) times.remove(times.keys.first())
             lastFit=WorkingPathRepair.cost(beam.bestFen(),ordered)
             lastStrongConflict=WorkingPathRepair.strongConflict(beam.bestFen(),ordered)
@@ -63,8 +68,9 @@ class WorkingHistoryReplay(private val startFen:String) {
         if(advance.awaiting) { gate.reset();return }
         val continuations=advance.paths
         val settled=if(continuations.isNotEmpty()) { gate.reset();ordered }
-            else gate.offerAlternatives(ordered,frame.elapsedMs+1) ?: return
-        beam.observeHistoricalAlternatives(settled,continuations)
+            else gate.offerAlternatives(ordered,frame.elapsedMs+1)
+        if(settled!=null) beam.observeHistoricalAlternatives(settled,continuations)
+        else if(historicalLite || beam.repairSkipped()==null) return
         lastFit=WorkingPathRepair.cost(beam.bestFen(),ordered)
         lastStrongConflict=WorkingPathRepair.strongConflict(beam.bestFen(),ordered)
         if(lastFit<=1.25 && !lastStrongConflict) lastMatchingMs=frame.elapsedMs

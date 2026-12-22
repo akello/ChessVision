@@ -30,15 +30,27 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
 
     fun read(gameId:String,clipName:String,passId:String,cancelled:()->Boolean,endMs:Long=Long.MAX_VALUE,
         startMs:Long=0, laterFrames:Long=0, sharedGeometry:NanoChessQEngine?=null,
-        progress:(RecoveryFrame)->Unit):VideoFrames.End {
+        sampleSpacingMs:Long?=null,progress:(RecoveryFrame)->Unit):VideoFrames.End {
         val scan=FrameArchive.scan(context,gameId,clipName)
         require(scan.malformedRows==0 && scan.droppedIntervals.none { it.first<=endMs && it.last>=startMs })
         val rows=scan.rows.filter { it.elapsedMs in startMs..endMs }
         if(rows.isEmpty()) return VideoFrames.End(-1,false)
         timer?.begin(AnalysisProgress.Stage.SELECT,rows.size.toLong(),startMs)
-        val selected=select(rows,FrameArchive.anchor(context,gameId,clipName),cancelled)
+        val selected=if(sampleSpacingMs==null) select(rows,FrameArchive.anchor(context,gameId,clipName),cancelled)
+            else spaced(rows,sampleSpacingMs)
         timer?.media(AnalysisProgress.Stage.JPEG,selected.size.toLong(),laterFrames,startMs)
         android.util.Log.i("ChessVision","ARCHIVE_LITE_SELECTION rows=${rows.size} selected=${selected.size}")
+        val chosen=selected.map { rows[it] }
+        measure(gameId,clipName,chosen,cancelled,sharedGeometry) { row,index,evidence ->
+            progress(evidence.copy(sequence=index+1L,elapsedMs=row.elapsedMs,imageTimestampNs=row.elapsedMs*1_000_000,runId=passId))
+        }
+        return VideoFrames.End((chosen.lastOrNull()?.elapsedMs ?: -1000L)*1000,endMs==Long.MAX_VALUE)
+    }
+
+    /** Only the targeted audit keeps original CameraX sequence and capture time.
+     * Video replay above has its own dense sequence and clip-relative clock. */
+    internal fun measure(gameId:String,clipName:String,rows:List<FrameArchive.Row>,cancelled:()->Boolean,
+        sharedGeometry:NanoChessQEngine?=null,progress:(FrameArchive.Row,Int,RecoveryFrame)->Unit) {
         val geometry=sharedGeometry ?: NanoChessQEngine(context,historical=true)
         try {
             if(sharedGeometry==null) FrameArchive.anchor(context,gameId,clipName)?.let { anchor ->
@@ -48,24 +60,18 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
             }
             LiteReviewEngine(context,liteThreads).use { lite ->
                 val evidence=LiteFrameEvidence(lite,"archive-lite")
-                var sequence=0L
-                var lastChosen=-1_000L
-                for(index in selected) {
-                    val row=rows[index]
+                for((index,row) in rows.withIndex()) {
                     check(!cancelled()) { "VIDEO_CANCELLED" }
-                    if(row.elapsedMs>endMs) break
                     val raw=requireNotNull(BitmapFactory.decodeFile(row.file.absolutePath)) { "ARCHIVE_IMAGE_MISSING" }
                     val upright=if(row.rotation==0) raw else Bitmap.createBitmap(raw,0,0,raw.width,raw.height,
                         Matrix().apply { postRotate(row.rotation.toFloat()) },true)
                     try {
                         val fit=geometry.locate(raw,row.rotation)
-                        val frame=evidence.read(upright,fit,++sequence,row.elapsedMs,
-                            row.elapsedMs*1_000_000,passId)
-                        progress(frame)
+                        val frame=evidence.read(upright,fit,row.sequence,row.captureElapsedMs ?: row.elapsedMs,
+                            row.timestampNs,clipName)
+                        progress(row,index,frame)
                     } finally { if(upright!==raw) upright.recycle();raw.recycle() }
-                    lastChosen=row.elapsedMs
                 }
-                return VideoFrames.End(lastChosen*1_000,endMs==Long.MAX_VALUE)
             }
         } finally { if(sharedGeometry==null) geometry.close() }
     }
@@ -112,10 +118,12 @@ class ArchiveLiteObservations(private val context:Context,private val liteThread
             .takeIf { it.size>=2 } ?: everySecond(rows)
     }
 
-    private fun everySecond(rows:List<FrameArchive.Row>):IntArray {
-        var last=-1_000L
+    private fun everySecond(rows:List<FrameArchive.Row>)=spaced(rows,1000)
+    private fun spaced(rows:List<FrameArchive.Row>,spacing:Long):IntArray {
+        require(spacing>0)
+        var last=-spacing
         return rows.indices.filter { index ->
-            (rows[index].elapsedMs-last>=1_000 || index==rows.lastIndex).also { if(it) last=rows[index].elapsedMs }
+            (rows[index].elapsedMs-last>=spacing || index==rows.lastIndex).also { if(it) last=rows[index].elapsedMs }
         }.toIntArray()
     }
 }

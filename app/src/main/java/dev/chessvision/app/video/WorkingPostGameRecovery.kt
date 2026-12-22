@@ -8,6 +8,27 @@ import dev.chessvision.app.session.*
 import dev.chessvision.app.storage.PreservedWorking
 import java.io.File
 
+/** Only for reading raw Lite inputs into a new working replay. Never resume
+ * an old pass or import any proposed moves, scores, proofs or decisions. */
+internal fun compatibleMeasurements(old:VideoAnalysisRow,pass:VideoAnalysisRow,last:HistoryRevisionRow?):Boolean {
+    if(old.id==pass.id || old.gameId!=pass.gameId || old.sha256!=pass.sha256 ||
+        old.fileName!=pass.fileName || old.fileSize!=pass.fileSize || old.startFen!=pass.startFen ||
+        old.journalBoundary!=pass.journalBoundary) return false
+    if(old.revisions==pass.revisions) return old.basisMoves==pass.basisMoves &&
+        old.basisResult==pass.basisResult && old.basisCandidate==pass.basisCandidate &&
+        old.basisFinished==pass.basisFinished
+    // One automatic append invalidates the old proof but not the pixels.
+    // A score entered without changing moves cannot affect these measurements.
+    return old.revisions+1==pass.revisions && last!=null && last.gameId==pass.gameId &&
+        (last.origin.startsWith("RECOVERY_OBSERVED_V3 ") || last.origin.startsWith("RECOVERY_OBSERVED_V4 ")) && last.runId!=null &&
+        !pass.basisFinished && !old.basisFinished && pass.basisResult=="*" && last.result=="*" &&
+        old.basisCandidate==null && pass.basisCandidate==null &&
+        last.beforeCandidate==null && last.afterCandidate==null &&
+        last.beforeMoves==old.basisMoves && last.afterMoves==pass.basisMoves &&
+        last.afterMoves.isNotBlank() && (last.beforeMoves.isEmpty() ||
+            last.afterMoves.startsWith(last.beforeMoves+" "))
+}
+
 /** Historical working repair, separate from the proof-based PGN reducer. */
 class WorkingPostGameRecovery(private val context:Context,private val db:GameDatabase,
     private val timer:AnalysisTimer?=null,private val hint:WorkingHint?=null,private val deep:Boolean=false,
@@ -18,29 +39,48 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
     data class Result(val sans:List<String>,val rollbacks:Int,val measured:Int,val saved:Boolean,val metrics:Metrics,
         val outcome:ReplayOutcome,val conflictMs:Long?=null,val independent:Boolean=false)
     fun analyze(game:SavedGame,cancelled:()->Boolean,measureMissing:Boolean=true,
-        progress:(Long,Int)->Unit={_,_->}):Result {
+        prefixFrames:List<RecoveryFrame> = emptyList(),progress:(Long,Int)->Unit={_,_->}):Result {
         val started=System.nanoTime()
         fun elapsed(since:Long)=(System.nanoTime()-since)/1_000_000
         require(game.status!=SessionStatus.ACTIVE)
         val clip=game.videos.single();require(clip.status==VideoStatus.READY && clip.fileName==File(clip.fileName).name)
         val file=File(context.filesDir,"recordings/${clip.fileName}")
         val store=VideoAnalysisStore(db)
-        val pass=store.start(game,file)
+        var pass=store.start(game,file)
         val confirmed=game.moves.map { it.san }
         val previous=GameHistory.sans(db.working().summary(game.id)?.bestSans.orEmpty())
         fun checkActive() { check(!cancelled()) { "WORKING_REPLAY_CANCELLED" } }
         try {
-            if(deep) {
-                hint?.validate(game,pass.revisions)
-                return independent(game,file,pass,store,previous,cancelled,started,progress)
-            }
             hint?.validate(game,pass.revisions)
+            val runs=db.journal().runs(game.id)
+            val last=db.journal().revisions(game.id).lastOrNull()?.takeIf { hint==null && it.runId==runs.lastOrNull()?.id }
+            val duration by lazy {
+                android.media.MediaMetadataRetriever().use { reader ->
+                    reader.setDataSource(file.absolutePath)
+                    requireNotNull(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)).toLong()
+                }
+            }
+            val prior=db.videoAnalysis().allForGame(game.id)
+            val modelHash by lazy {
+                VideoAnalysisStore.sha256(context.assets.open(dev.chessvision.app.vision.LiteReviewEngine.ASSET))
+            }
+            val series by lazy {
+                prior.filter { DeepMeasurements.eligible(it,pass,last) }.firstNotNullOfOrNull { old ->
+                    checkActive()
+                    timer?.begin(AnalysisProgress.Stage.CACHE,old.frameCount)
+                    DeepMeasurements.read(old,duration,modelHash,{ next ->
+                        checkActive()
+                        db.videoAnalysis().frames(old.id,next)
+                    }) { timer?.advance(it) }
+                }?.also { report("Кадров Lite из кэша полного видео — ${it.size}. Заново ищем ходы.",null) }
+            }
+            fun rebuild()=independent(game,file,pass,store,previous,cancelled,started,progress,duration,series)
+            if(deep) return rebuild()
             if(hint==null && measureMissing && previous.isNotEmpty() && previous.take(confirmed.size)!=confirmed) {
                 report("Основная и рабочая записи расходятся. Сверяем видео независимо от обеих версий.",null)
-                return independent(game,file,pass,store,previous,cancelled,started,progress)
+                return rebuild()
             }
             val originals=mutableListOf<WorkingHistoryReplay.Frame>()
-            val runs=db.journal().runs(game.id)
             for(run in runs) {
                 val end=db.journal().lastFrame(run.id)?.sequence ?: continue
                 var since=1L
@@ -53,7 +93,7 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
                         if(row.videoFile!=clip.fileName || row.videoOffsetMs==null || row.videoOffsetMs<0) continue
                         val prefix=GameHistory.sans(row.anchorMoves)
                         if(prefix!=confirmed.take(prefix.size) && measureMissing && hint==null)
-                            return independent(game,file,pass,store,previous,cancelled,started,progress)
+                            return rebuild()
                         check(prefix==confirmed.take(prefix.size)) { "WORKING_CHANGED_PREFIX" }
                         val inputs=if(row.kind!="STALE_HISTORY") row.evidence?.let(EvidenceCodec::decode) ?: emptyList() else emptyList()
                         originals+=WorkingHistoryReplay.Frame(row.videoOffsetMs,inputs,row.selectedInput,prefix)
@@ -62,12 +102,16 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
             }
             check(originals.isNotEmpty()) { "NO_WORKING_VIDEO_OBSERVATIONS" }
             val cached=mutableListOf<WorkingHistoryReplay.Frame>()
-            for(old in db.videoAnalysis().allForGame(game.id)) {
-                if(old.id==pass.id || old.sha256!=pass.sha256 || old.fileName!=pass.fileName ||
-                    old.startFen!=pass.startFen || old.basisMoves!=pass.basisMoves ||
-                    old.revisions!=pass.revisions || old.journalBoundary!=pass.journalBoundary ||
-                    old.basisResult!=pass.basisResult || old.basisCandidate!=pass.basisCandidate ||
-                    old.basisFinished!=pass.basisFinished) continue
+            // One-shot handoff from the paused audit of this exact session.
+            // Reuse only measurements, never its SAN hypothesis or live votes.
+            for(frame in prefixFrames) {
+                require(frame.runId=="prefix-${clip.fileName}" && frame.elapsedMs==frame.imageTimestampNs/1_000_000 &&
+                    frame.inputs.all { it.source=="archive-lite" || it.source=="video-lite" })
+                if(frame.inputs.any(WorkingHistoryReplay::valid))
+                    cached+=WorkingHistoryReplay.Frame(frame.elapsedMs,frame.inputs)
+            }
+            for(old in prior) {
+                if(old.state.endsWith(":DEEP") || !compatibleMeasurements(old,pass,last)) continue
                 var since=1L
                 while(since<=old.frameCount) {
                     checkActive()
@@ -81,6 +125,23 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
                             cached+=WorkingHistoryReplay.Frame(row.ptsUs/1000,inputs)
                     }
                 }
+            }
+            // Try the complete recording before seeking local JPEGs. A
+            // mismatch must still get the normal journal and media fallback.
+            val full=series
+            var initial:VideoLineSearch.Choice?=null
+            if(full!=null) {
+                if(measureMissing && hint==null && prior.none { ":HINT-" in it.state } &&
+                    PreservedWorking.read(db,game).none { it.source.startsWith("deep-correction-") }) {
+                    timer?.begin(AnalysisProgress.Stage.FINAL,full.size.toLong()*VideoLineSearch.starts(game.startFen).size)
+                    val choice=VideoLineSearch.solve(game.startFen,full,::checkActive) { timer?.advance(it) }
+                    initial=choice
+                    if(DeepMeasurements.matches(choice,game.startFen,confirmed,full,originals,cached,::checkActive)) {
+                        return independent(game,file,pass,store,previous,cancelled,started,progress,duration,full,choice)
+                    }
+                    report("Линия по кэшу требует дополнительной проверки. Сверяем журнал и снимки.",null)
+                }
+                cached+=full
             }
             val ordered=WorkingHistoryReplay.ordered(originals+cached.distinctBy { it.elapsedMs })
             val hintMs=hint?.locate(ordered,::checkActive)
@@ -102,14 +163,21 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
             var measured=0;var jpegFrames=0;var videoFrames=0
             var measurementMs=0L;var finalReplayMs=0L
             val ranges=mutableListOf<HistoricalMediaPlan.Range>()
+            val protected=hint?.line?.size ?: confirmed.size
+            reducer.finish(base,protected)
             var conflictMs=TranscriptCheck.firstConflict(game.startFen,reducer.best(),base,::checkActive)
+            // A dense video cache can hide a short move (even when its
+            // endpoint is correct). Also check the live line against its
+            // original journal before deciding that no new images are needed.
+            val liveConflict=if(hint==null && previous.isNotEmpty())
+                TranscriptCheck.firstConflict(game.startFen,previous,originals,::checkActive) else null
+            val conflict=listOfNotNull(conflictMs,liveConflict).minOrNull()
             val tail=reducer.additionalEvidenceFromMs
-            if(measureMissing && hint==null && conflictMs!=null && (tail==null || conflictMs+30000<base.last().elapsedMs)) {
-                report("Кадры не укладываются в порядок ходов. Проверяем видео независимо от прежней линии.",conflictMs)
-                return independent(game,file,pass,store,previous,cancelled,started,progress)
-            }
-            val from=listOfNotNull(tail,conflictMs?.minus(3000)).minOrNull()?.coerceAtLeast(hintMs ?: 0L)
-            val until=Long.MAX_VALUE
+            val from=(conflict?.minus(3000) ?: tail)?.coerceAtLeast(hintMs ?: 0L)
+            // Resolve a local contradiction before deciding whether to
+            // rebuild the entire recording independently.
+            val until=if(conflict!=null && hint==null && conflict+90_000<base.last().elapsedMs)
+                (conflict+90_000)*1000 else Long.MAX_VALUE
             var lastTime=base.last().elapsedMs
             if(measureMissing && from!=null) {
                 // Reuse all saved measurements and seek only the suspect suffix.
@@ -119,10 +187,16 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
                 val fresh=mutableListOf<WorkingHistoryReplay.Frame>()
                 var sequence=0L
                 val measurementStarted=System.nanoTime()
+                if(conflict!=null) report("Проверяем спорный участок по снимкам. Сверяем оба входа Lite.",from)
                 HistoricalLiteSource(context,dev.chessvision.app.vision.LiteReviewEngine.postGameThreads,timer)
                     .read(game.id,clip.fileName,file,pass.id,cancelled,
                     fromUs=from*1000,throughUs=until,measuredTimes=cached.map { it.elapsedMs }.distinct().sorted(),
-                    videoStepUs=3_000_000,denseTerminal=false,allowOpeningReferenceScan=false,
+                    videoStepUs=if(conflict!=null) 1_000_000 else 3_000_000,
+                    jpegSpacingMs=if(conflict!=null) 1000 else null,
+                    refineJpegTimes=if(conflict!=null) cached.filter { f ->
+                        f.inputs.any { it.source=="archive-lite" }
+                    }.map { it.elapsedMs } else null,
+                    denseTerminal=false,allowOpeningReferenceScan=false,
                     onRange={ ranges+=it }) { frame ->
                     checkActive()
                     store.append(pass.id,frame.copy(sequence=++sequence))
@@ -145,12 +219,24 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
                     checkActive();reducer.accept(frame)
                     timer?.advance(frame.elapsedMs,reducer.lastUsableMs==frame.elapsedMs,reducer.needsAdditionalEvidence,reducer::best)
                 }
+                reducer.finish(combined,protected)
                 conflictMs=TranscriptCheck.firstConflict(game.startFen,reducer.best(),combined,::checkActive)
                 finalReplayMs=elapsed(finalReplayStarted)
             }
             checkActive()
-            if(hint==null && measureMissing && reducer.best().take(confirmed.size)!=confirmed)
-                return independent(game,file,pass,store,previous,cancelled,started,progress)
+            if(hint==null && measureMissing && (reducer.best().take(confirmed.size)!=confirmed ||
+                conflictMs!=null && until!=Long.MAX_VALUE)) {
+                // Deep frames restart at sequence 1 and PTS zero. They must
+                // never be appended to a partially populated local pass.
+                if(measured>0) {
+                    store.finish(pass.id,"WORKING_REPLAY_LOCAL",false)
+                    val local=pass
+                    pass=store.start(game,file)
+                    check(compatibleMeasurements(local,pass,null) &&
+                        local.modifiedMs==pass.modifiedMs) { "WORKING_CHANGED_PREFIX" }
+                }
+                return independent(game,file,pass,store,previous,cancelled,started,progress,duration,full,initial)
+            }
             timer?.saving()
             val sans=reducer.best()
             val outcome=ReplayOutcome.assess(previous,sans,confirmed.size,reducer.lastUsableMs,
@@ -199,39 +285,13 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
     // A bad manual prefix or even the wrong initial setup can make every
     // continuation impossible. Keep this pass entirely outside that history.
     private fun independent(game:SavedGame,file:File,pass:VideoAnalysisRow,store:VideoAnalysisStore,
-        previous:List<String>,cancelled:()->Boolean,started:Long,progress:(Long,Int)->Unit):Result {
+        previous:List<String>,cancelled:()->Boolean,started:Long,progress:(Long,Int)->Unit,
+        duration:Long,cache:List<WorkingHistoryReplay.Frame>?,initial:VideoLineSearch.Choice?=null):Result {
         fun checkActive() { check(!cancelled()) { "WORKING_REPLAY_CANCELLED" } }
-        val frames=mutableListOf<WorkingHistoryReplay.Frame>()
-        val duration=android.media.MediaMetadataRetriever().use { reader ->
-            reader.setDataSource(file.absolutePath)
-            requireNotNull(reader.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)).toLong()
-        }
+        val frames=cache?.toMutableList() ?: mutableListOf()
         val measurement=System.nanoTime()
-        // A completed deep pass contains only full-video measurements. Never
-        // fill a gap with the output of a different model or partial pass.
-        val cache=db.videoAnalysis().allForGame(game.id).firstOrNull {
-            it.state.endsWith(":DEEP") && it.frameCount>0 && it.error==null &&
-                it.sha256==pass.sha256 && it.fileName==pass.fileName && it.startFen==pass.startFen &&
-                it.revisions==pass.revisions && it.basisMoves==pass.basisMoves &&
-                it.basisResult==pass.basisResult && it.basisFinished==pass.basisFinished &&
-                it.basisCandidate==pass.basisCandidate && it.journalBoundary==pass.journalBoundary
-        }
         var caching=true
-        if(cache!=null) {
-            timer?.begin(AnalysisProgress.Stage.CACHE,cache.frameCount)
-            while(frames.size<cache.frameCount) {
-                checkActive()
-                val page=db.videoAnalysis().frames(cache.id,frames.size+1L)
-                check(page.isNotEmpty())
-                for(row in page) {
-                    check(row.sequence==frames.size+1L)
-                    val inputs=EvidenceCodec.decode(VideoAnalysisStore.unpack(row.evidence))
-                    check(inputs.all { it.source=="video-lite" })
-                    frames+=WorkingHistoryReplay.Frame(row.ptsUs/1000,inputs)
-                    timer?.advance(row.ptsUs/1000)
-                }
-            }
-        } else {
+        if(cache==null) {
             timer?.media(AnalysisProgress.Stage.VIDEO,1+duration/2000,0,0)
             val anchor=dev.chessvision.app.camera.FrameArchive.anchor(context,game.id,file.name)
             val end=VideoLiteObservations(context,dev.chessvision.app.vision.LiteReviewEngine.postGameThreads)
@@ -262,7 +322,7 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
             timer?.begin(AnalysisProgress.Stage.FINAL,suffix.size.toLong()*VideoLineSearch.starts(start).size)
             return VideoLineSearch.solve(start,suffix,::checkActive,prefix,width,bridge=width>16) { timer?.advance(it) }
         }
-        var choice=solve(valid)
+        var choice=initial ?: solve(valid)
         var conflict=TranscriptCheck.firstConflict(choice.fen,choice.sans,frames,::checkActive)
         // A fast exchange can fit between samples. Seek locally once, with
         // context before the first contradiction. Both lines face the same audit.
@@ -322,7 +382,7 @@ class WorkingPostGameRecovery(private val context:Context,private val db:GameDat
         }
         if(!saved) store.finish(pass.id,"WORKING_REPLAY_CHANGED",false)
         val now=System.nanoTime()
-        return Result(sans,0,decoded,saved,Metrics((now-started)/1000000,0,(search-measurement)/1000000,
+        return Result(sans,0,decoded,saved,Metrics((now-started)/1000000,(measurement-started)/1000000,(search-measurement)/1000000,
             (now-search)/1000000,cached,0,decoded,0L,Double.NaN,emptyList()),outcome,conflict,true)
     }
 }

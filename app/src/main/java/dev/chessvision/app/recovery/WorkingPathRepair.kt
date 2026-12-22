@@ -109,12 +109,14 @@ class WorkingPathRepair(private val maxPlies:Int=6,private val maxNodes:Int=300_
          * unbounded log penalty. Each whole crop is an alternative, not a vote. */
         fun cost(fen:String,reads:List<FloatArray>):Double {
             val colors=HistoricalMoveGraph.colors(fen)
-            return reads.minOfOrNull { p -> colors.indices.sumOf { i ->
+            return reads.minOfOrNull { p -> colorCost(colors,p) } ?: 64.0
+        }
+        internal fun colorCost(colors:String,p:FloatArray):Double =
+            colors.indices.sumOf { i ->
                 val offset=i*13;val total=(0..12).sumOf { p[offset+it].toDouble() }
                 val mass=when(colors[i]) { '.'->p[offset].toDouble();'W'->(1..6).sumOf { p[offset+it].toDouble() };else->(7..12).sumOf { p[offset+it].toDouble() } }
                 1.0-mass/total.coerceAtLeast(1e-12)
-            } } ?: 64.0
-        }
+            }
         fun alignmentCost(positions:List<String>,observations:List<Observation>):Double = ScoreTable(observations).alignmentCost(positions)
     }
 

@@ -15,7 +15,7 @@ class HistoricalLiteSource(private val context:Context,private val liteThreads:I
         fromUs:Long=0,throughUs:Long=Long.MAX_VALUE,measuredTimes:List<Long> = emptyList(),
         videoStepUs:Long=1_000_000,denseTerminal:Boolean=true,
         allowOpeningReferenceScan:Boolean=true,
-        onRange:(HistoricalMediaPlan.Range)->Unit={},
+        jpegSpacingMs:Long?=null,refineJpegTimes:List<Long>?=null,onRange:(HistoricalMediaPlan.Range)->Unit={},
         onVideoRead:(Long,Long)->Unit={_,_->},consume:(RecoveryFrame)->Unit):VideoFrames.End {
         require(fromUs>=0 && throughUs>=fromUs)
         val duration=MediaMetadataRetriever().use { reader ->
@@ -26,9 +26,15 @@ class HistoricalLiteSource(private val context:Context,private val liteThreads:I
         // Queue DROP uncertainty is bounded by neighboring image timestamps.
         // Corrupt index metadata remains conservative: its times cannot be trusted.
         val rows=if(scan.malformedRows==0) scan.rows else emptyList()
-        val ranges=HistoricalMediaPlan.plan(measuredTimes,rows.map { it.elapsedMs },duration,
-            (fromUs+999)/1000,if(throughUs==Long.MAX_VALUE) duration else throughUs/1000,
-            unavailableJpeg=scan.droppedIntervals)
+        val start=(fromUs+999)/1000
+        val end=if(throughUs==Long.MAX_VALUE) duration else throughUs/1000
+        // The targeted pass may start/end between two photos. Do not open
+        // a decoder just for sub-second margins at a covered window edge.
+        val local=if(jpegSpacingMs!=null) rows.filter { it.elapsedMs in start..end } else emptyList()
+        val first=local.firstOrNull()?.elapsedMs?.takeIf { it-start<1000 } ?: start
+        val last=local.lastOrNull()?.elapsedMs?.takeIf { end-it<1000 } ?: end
+        val ranges=HistoricalMediaPlan.plan(measuredTimes,rows.map { it.elapsedMs },duration,first,last,
+            unavailableJpeg=scan.droppedIntervals,refineJpegTimes=refineJpegTimes)
         val anchor=FrameArchive.anchor(context,gameId,clipName)
         // Estimate unopened ranges at the nominal sampling interval. Replace the
         // current JPEG estimate with the actual count after motion selection.
@@ -75,7 +81,7 @@ class HistoricalLiteSource(private val context:Context,private val liteThreads:I
                 val end=when(range.source) {
                     HistoricalMediaPlan.Source.JPEG -> ArchiveLiteObservations(context,liteThreads,timer).read(gameId,clipName,passId,
                         cancelled,endMs=range.throughMs,startMs=range.fromMs,laterFrames=later,
-                        sharedGeometry=geometry(),progress=::accept)
+                        sharedGeometry=geometry(),sampleSpacingMs=jpegSpacingMs,progress=::accept)
                     HistoricalMediaPlan.Source.VIDEO -> VideoLiteObservations(context,liteThreads).read(file,passId,cancelled,
                         endUs=if(final && throughUs==Long.MAX_VALUE) Long.MAX_VALUE else minOf(throughUs,(range.throughMs+1)*1000-1),
                         startUs=range.fromMs*1000,anchor=anchor,sampleStepUs=videoStepUs,denseTerminal=denseTerminal,

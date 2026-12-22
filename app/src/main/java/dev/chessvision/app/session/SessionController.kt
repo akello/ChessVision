@@ -67,6 +67,10 @@ class SessionController(private val application: Application,
     private data class PausedAttempt(val basis: HistoryBasis, val revisions: Long, val issue: ProtocolIssueRow,
         val boundary: PausedRecoveryBoundary)
     private var pausedAttempt: PausedAttempt? = null
+    private var prefixAttempt: PausedPrefixAudit? = null
+    private data class PrefixBatch(val basis:HistoryBasis,val revision:Long,val generation:Long,
+        val frames:List<RecoveryFrame>)
+    private var prefixBatch:PrefixBatch?=null
     private var postGameAnalysis: String? = null
     private var analysisProgress: AnalysisProgress? = null
     private val analysisLog by lazy { AnalysisLog(application.filesDir) }
@@ -203,12 +207,92 @@ class SessionController(private val application: Application,
         analysisLog.add(review.basis.id,"Протокол сохранён вручную. Автоматический разбор приостановлен.")
     }
 
+    private fun maybeAuditPrefix():Boolean {
+        val game=service.current ?: return false
+        val audit=PausedPrefixAudit.capture(database,game) ?: return false
+        if(audit==prefixAttempt) return false
+        prefixAttempt=audit
+        recoveryBusy=true
+        val generation=videoGeneration.get()
+        analysisGameId=game.id
+        val timer=analysisTimer(game.id,generation)
+        postGameAnalysis="VIDEO_RUNNING"
+        analysisLog.add(game.id,"Сверяем ходы по порядку на последовательных кадрах.")
+        publish()
+        recoveryWorker.execute {
+            val measured=mutableListOf<RecoveryFrame>()
+            val result=runCatching { audit.examine(database,application,{ ms,index ->
+                worker.execute {
+                    if(!closed && videoGeneration.get()==generation && service.current?.id==game.id) {
+                        analysisLog.add(game.id,"Проверка Lite по JPEG из архива, кадр $index из 3.",ms)
+                        publish()
+                    }
+                }
+            },onMedia={ _,frames -> measured.addAll(frames) },timer=timer,onExpand={ extra ->
+                worker.execute {
+                    if(!closed && videoGeneration.get()==generation && service.current?.id==game.id) {
+                        analysisLog.add(game.id,"Ход виден у границы участка. Ищем ответ соперника на следующих кадрах.",extra.fromMs)
+                        publish()
+                    }
+                }
+            },onPass={ window,was,now ->
+                worker.execute {
+                    if(!closed && videoGeneration.get()==generation && service.current?.id==game.id) {
+                        val message=if(now>was) "Lite проверила участок. До сохранения в PGN проверено полуходов — $now."
+                            else "Следующий ход пока не подтверждён. Проверку начала партии завершаем."
+                        analysisLog.add(game.id,message,window.fromMs)
+                        publish()
+                    }
+                }
+            }) { closed || videoGeneration.get()!=generation } }
+            worker.execute apply@{
+                recoveryBusy=false
+                if(closed || service.runToken!=null || service.current?.id!=game.id ||
+                    videoGeneration.get()!=generation || analysisPaused(game.id)) {
+                    prefixAttempt=null
+                    return@apply
+                }
+                postGameAnalysis=null
+                runCatching {
+                    val proof=result.getOrThrow()
+                    if(proof!=null) {
+                        if(!audit.apply(database,proof,System.currentTimeMillis())) return@runCatching
+                        service.reloadAfterRecovery()
+                    } else if(PausedPrefixAudit.capture(database,requireNotNull(service.current))!=audit) return@runCatching
+                    if(measured.isNotEmpty()) {
+                        val jpeg=measured.count { f -> f.inputs.any { it.source=="archive-lite" } }
+                        val video=measured.count { f -> f.inputs.any { it.source=="video-lite" } }
+                        analysisLog.add(game.id,"Проверка участка завершена. Кадров с доской из JPEG — $jpeg, из MP4 — $video.")
+                        prefixBatch=PrefixBatch(HistoryBasis.of(requireNotNull(service.current)),
+                            database.journal().revisionCount(game.id),generation,measured)
+                    }
+                    if(proof==null) {
+                        analysisLog.add(game.id,"Подтвердить продолжение пока не удалось. Спор остаётся в журнале.")
+                        return@runCatching
+                    }
+                    val count=GameExport.verifiedPrefixCount(requireNotNull(service.current))
+                    val pending=proof.reply?.takeIf {
+                        count==GameHistory.sans(audit.issue.anchorMoves).size+proof.moves.size
+                    }?.let {
+                        " На кадрах виден ход ${HistoryEditing.label(game.startFen,count)} ${it.san}. " +
+                            "Для включения в PGN не хватило подтверждённого ответа."
+                    }.orEmpty()
+                    analysisLog.add(game.id,if(proof.result==null)
+                        "По кадрам подтверждено полуходов: $count.$pending"
+                        else "Мат подтверждён по кадрам. Спор закрыт. Результат ${proof.result}.")
+                }.onFailure { android.util.Log.w("ChessVision","PREFIX_AUDIT_FAILED",it) }
+                publish()
+            }
+        }
+        return true
+    }
+
     private fun maybeReviewPaused() {
         if(storageBusy) return
         if (closed) return
         if(recoveryBusy || service.runToken!=null) return
         if(service.current?.let { analysisPaused(it.id) }==true) return
-        if(maybeReviewVideo()) return
+        if(maybeAuditPrefix() || maybeReviewVideo()) return
         val game=service.current?.takeIf { it.status==SessionStatus.PAUSED } ?: return
         val issue=database.journal().pendingIssues(game.id).firstOrNull() ?: return
         val run=database.journal().runs(game.id).lastOrNull() ?: return
@@ -292,6 +376,7 @@ class SessionController(private val application: Application,
         val clip=game.videos.singleOrNull()?.takeIf { it.status==VideoStatus.READY } ?: return false
         if(!deep && hint==null && game.moves.isNotEmpty() && game.provisionalSan==null &&
             database.journal().pendingIssues(game.id).isEmpty()) {
+            if(game.result!="*" && game.moves.last().san.endsWith("#")) return false
             val working=database.working().summary(game.id) ?: return false
             if(GameHistory.sans(working.bestSans)==game.moves.map { it.san } ||
                 database.journal().revisions(game.id).any { it.origin.startsWith("MANUAL_") }) return false
@@ -322,8 +407,10 @@ class SessionController(private val application: Application,
             }
             return true
         }
-        if(deep || database.working().get(game.id)!=null && database.journal().count(game.id)>0) {
-            if(!deep && hint==null && samePrior && ReplayOutcome.completed(prior.state)) {
+        val extra=prefixBatch?.takeIf { !deep && hint==null && it.basis==basis &&
+            it.revision==revisions && it.generation==videoGeneration.get() }?.frames.orEmpty()
+        if(deep || (extra.isNotEmpty() || database.working().get(game.id)!=null) && database.journal().count(game.id)>0) {
+            if(extra.isEmpty() && !deep && hint==null && samePrior && ReplayOutcome.completed(prior.state)) {
                 val status="${prior.state}:${GameHistory.sans(prior.proposedMoves).size}"
                 if(postGameAnalysis!=status || analysisGameId!=game.id) {
                     analysisGameId=game.id
@@ -333,7 +420,8 @@ class SessionController(private val application: Application,
                 return true
             }
             val attempt="$key|working-replay-v1"
-            if(!deep && hint==null && videoAttempt==attempt) return true
+            if(extra.isEmpty() && !deep && hint==null && videoAttempt==attempt) return true
+            prefixBatch=null
             if(deep || hint!=null) check(analysisControl.edit().remove(game.id).commit()) { "Не удалось запустить пересчёт." }
             videoAttempt=attempt;analysisGameId=game.id;postGameAnalysis="VIDEO_RUNNING";recoveryBusy=true
             val generation=videoGeneration.get()
@@ -351,7 +439,7 @@ class SessionController(private val application: Application,
                             }
                         }
                     }.analyze(game,
-                        {closed || videoGeneration.get()!=generation})
+                        {closed || videoGeneration.get()!=generation},prefixFrames=extra)
                 }
                 worker.execute {
                     recoveryBusy=false
@@ -440,10 +528,11 @@ class SessionController(private val application: Application,
                 val selected=frame.inputs.getOrNull(frame.selectedInput)?.takeIf(::validWorkingInput)
                 (listOfNotNull(selected)+valid.filterNot { it===selected }).take(4)
             } else emptyList()
-            beam.retainObservation(inputs.mapNotNull { it.probabilities })
             val reads=inputs.mapNotNull { it.probabilities }
+            beam.retainObservation(reads,frame.elapsedMs)
             val settled=workingGate.offerAlternatives(reads,frame.elapsedMs)
             val step=settled?.let { beam.observeAlternatives(it) }
+                ?: if(reads.isNotEmpty()) beam.repairSkipped() else null
             delayedReview.record(frame.sequence,frame.elapsedMs,frame.imageTimestampNs,beam,
                 settled?.takeIf { step?.status==SpeculativeMoveBeam.Status.UPDATED })
             transcriptCheck.observe(frame.elapsedMs,if(reads.isEmpty()) null else WorkingPathRepair.cost(beam.bestFen(),reads)<=1.25)

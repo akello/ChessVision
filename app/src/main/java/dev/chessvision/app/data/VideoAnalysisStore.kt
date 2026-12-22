@@ -272,9 +272,10 @@ class VideoAnalysisStore(private val db:GameDatabase,private val workingCache:Fi
         return applied
     }
     companion object {
-        fun sha256(file:File):String {
+        fun sha256(file:File)=sha256(file.inputStream())
+        internal fun sha256(stream:java.io.InputStream):String {
             val digest=MessageDigest.getInstance("SHA-256")
-            file.inputStream().buffered().use { input -> val buffer=ByteArray(128*1024);while(true) { val n=input.read(buffer);if(n<0)break;digest.update(buffer,0,n) } }
+            stream.buffered().use { input -> val buffer=ByteArray(128*1024);while(true) { val n=input.read(buffer);if(n<0)break;digest.update(buffer,0,n) } }
             return digest.digest().joinToString(""){"%02x".format(it)}
         }
         fun pack(bytes:ByteArray)=ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()

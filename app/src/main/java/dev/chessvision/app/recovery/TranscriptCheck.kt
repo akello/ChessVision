@@ -30,6 +30,32 @@ class TranscriptCheck {
         }
     }
 
+    /** A brief exchange may obscure several successive frames. Wait for two
+     * clean matches in the same short interval. A persistent alternative board
+     * or an unresolved gap must not be erased by a much later transposition. */
+    internal class HistoricalGuard {
+        private val guard=TranscriptCheck()
+        private var unresolved:Long?=null
+        private var last=-1L
+        private var previous=emptySet<String>()
+        private var repeated=emptySet<String>()
+
+        fun accept(ms:Long,consistent:Boolean?,strongMaps:Set<String>):Long? {
+            if(ms<=last) return null
+            val gap=last>=0 && ms-last>6000
+            last=ms
+            unresolved?.let { if(gap || ms-it>24000) return it }
+            val current=if(consistent==false) strongMaps else emptySet()
+            val persistent=!gap && repeated.any { it in current }
+            repeated=if(gap) emptySet() else current.intersect(previous)
+            previous=current
+            guard.observe(ms,consistent)
+            unresolved=guard.divergenceMs
+            return if(persistent) unresolved else null
+        }
+        fun finish()=unresolved
+    }
+
     companion object {
         /** Earliest compatible ply preserves repetitions. A single bad
          * frame cannot move the lower bound past the actual game. */
@@ -40,7 +66,7 @@ class TranscriptCheck {
             val states=mutableListOf(HistoricalMoveGraph.colors(board.fen))
             for(move in line) { check(board.doMove(move));states+=HistoricalMoveGraph.colors(board.fen) }
             val targets=states.map { colors -> IntArray(64) { ".Wb".indexOf(colors[it]) } }
-            val guard=TranscriptCheck()
+            val guard=HistoricalGuard()
             var minimum=0
             var pending=0
             var last=-1L
@@ -72,15 +98,21 @@ class TranscriptCheck {
                         cost<=1.25
                     } ?: Int.MAX_VALUE
                 }
-                guard.observe(f.elapsedMs,earliest?.let { it!=Int.MAX_VALUE })
+                val consistent=earliest?.let { it!=Int.MAX_VALUE }
+                val strong=if(consistent==false) valid.mapNotNull { input ->
+                    val p=requireNotNull(input.probabilities)
+                    WorkingObservationGate.colors(p)?.takeIf { colors ->
+                        WorkingPathRepair.colorCost(colors,p)<=.5
+                    }
+                }.toSet() else emptySet()
+                guard.accept(f.elapsedMs,consistent,strong)?.let { return it }
                 if(earliest==null || earliest==Int.MAX_VALUE) pending=minimum
                 else {
                     minimum=minOf(pending,earliest)
                     pending=earliest
                 }
-                guard.divergenceMs?.let { return it }
             }
-            return null
+            return guard.finish() ?: WorkingLineAudit.typeConflict(board.fen,frames)
         }
     }
 }
